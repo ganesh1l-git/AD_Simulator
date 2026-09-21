@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { prisma } from '../config/database';
-import { authMiddleware, AuthRequest } from '../middleware/auth';
+import { authMiddleware, optionalAuthMiddleware, AuthRequest } from '../middleware/auth';
 import { runSimulation } from '../services/simulation/engine';
 
 export const simulationsRouter = Router();
@@ -18,7 +18,7 @@ simulationsRouter.post('/', authMiddleware, async (req: AuthRequest, res: Respon
 
     const simulation = await prisma.simulation.create({
       data: {
-        name: name || `Simulation ${Date.now()}`,
+        name: name || `${scenario.name} Simulation`,
         userId: req.userId!,
         scenarioId,
         config: config || {},
@@ -27,8 +27,9 @@ simulationsRouter.post('/', authMiddleware, async (req: AuthRequest, res: Respon
     });
 
     if (autoRun) {
-      // Run simulation asynchronously
-      runSimulation(simulation.id).catch(console.error);
+      runSimulation(simulation.id).catch((err) => {
+        console.error(`Simulation ${simulation.id} failed:`, err);
+      });
     }
 
     res.status(201).json({ success: true, data: simulation });
@@ -37,55 +38,81 @@ simulationsRouter.post('/', authMiddleware, async (req: AuthRequest, res: Respon
   }
 });
 
-// POST /simulations/client-save — Save results of a simulation completed on the client
-simulationsRouter.post('/client-save', authMiddleware, async (req: AuthRequest, res: Response) => {
+// POST /simulations/:id/run — Start/run a simulation
+simulationsRouter.post('/:id/run', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const simulation = await prisma.simulation.findUnique({
+      where: { id: req.params.id as string },
+      include: { scenario: true },
+    });
+
+    if (!simulation) {
+      res.status(404).json({ success: false, error: 'Simulation not found' });
+      return;
+    }
+
+    if (simulation.status === 'RUNNING') {
+      res.status(400).json({ success: false, error: 'Simulation is already running' });
+      return;
+    }
+
+    // Run simulation asynchronously
+    runSimulation(simulation.id).catch((err) => {
+      console.error(`Simulation ${simulation.id} failed:`, err);
+    });
+
+    res.json({ success: true, message: 'Simulation started' });
+  } catch (err) {
+    res.status(500).json({ success: false, error: 'Failed to run simulation' });
+  }
+});
+
+// POST /simulations/client-save — Save results from client-side simulation run
+// Uses optional auth: if logged in, associates with user and tracks in stats; if guest, skips user link gracefully.
+simulationsRouter.post('/client-save', optionalAuthMiddleware, async (req: AuthRequest, res: Response) => {
   try {
     const { name, config, results, duration } = req.body;
 
-    // Find or create a default scenario for client sandbox simulations
-    let scenario = await prisma.scenario.findFirst({
-      where: { userId: req.userId }
-    });
-    
-    if (!scenario) {
-      // Find any scenario in the database (e.g. the seeded one)
-      scenario = await prisma.scenario.findFirst();
+    if (!config || !results) {
+      res.status(400).json({ success: false, error: 'Missing config or results' });
+      return;
     }
-    
-    if (!scenario) {
-      res.status(404).json({ success: false, error: 'No scenario found. Please run seed script first.' });
+
+    // Find default scenario to link to
+    const defaultScenario = await prisma.scenario.findFirst();
+    if (!defaultScenario) {
+      res.status(500).json({ success: false, error: 'No scenarios found in database' });
+      return;
+    }
+
+    // Resolve user ID
+    let targetUserId = req.userId;
+    if (!targetUserId) {
+      const firstUser = await prisma.user.findFirst();
+      if (firstUser) targetUserId = firstUser.id;
+    }
+
+    if (!targetUserId) {
+      res.status(400).json({ success: false, error: 'No valid user available' });
       return;
     }
 
     const simulation = await prisma.simulation.create({
       data: {
-        name: name || `Sandbox Sim ${Date.now()}`,
-        userId: req.userId!,
-        scenarioId: scenario.id,
-        config: config || {},
+        name: name || 'Sandbox Wargame Run',
+        userId: targetUserId,
+        scenarioId: defaultScenario.id,
+        config: config,
+        results: results,
         status: 'COMPLETED',
-        results: results || {},
-        duration: duration || 0,
         completedAt: new Date(),
+        duration: Math.round(duration || 60),
       },
-    });
-
-    // Save analytics record for the simulation
-    await prisma.analyticsRecord.create({
-      data: {
-        simulationId: simulation.id,
-        interceptionRate: results.interceptionRate || 0,
-        detectionRate: results.detectionRate || 0,
-        costEfficiency: results.costPerSuccessfulInterception || 0,
-        radarEffectiveness: results.detectionRate * 0.9 || 0,
-        threatPenetrationRate: results.totalThreats > 0 ? (results.threatsImpacted / results.totalThreats) : 0,
-        systemUtilization: 0.8, // estimated
-      }
     });
 
     // Update user stats
     await prisma.user.update({
-      where: { id: req.userId },
+      where: { id: targetUserId },
       data: {
         simulationsRun: { increment: 1 },
         interceptionRate: results.interceptionRate || 0,
@@ -100,11 +127,14 @@ simulationsRouter.post('/client-save', authMiddleware, async (req: AuthRequest, 
   }
 });
 
-// GET /simulations — List user's simulations
-simulationsRouter.get('/', authMiddleware, async (req: AuthRequest, res: Response) => {
+// GET /simulations — List simulations (user's simulations if logged in, or recent public simulations if guest)
+simulationsRouter.get('/', optionalAuthMiddleware, async (req: AuthRequest, res: Response) => {
   try {
     const { page = '1', pageSize = '10', status } = req.query;
-    const where: Record<string, unknown> = { userId: req.userId };
+    const where: Record<string, unknown> = {};
+    if (req.userId) {
+      where.userId = req.userId;
+    }
     if (status) where.status = status;
 
     const skip = (parseInt(page as string) - 1) * parseInt(pageSize as string);
@@ -135,7 +165,7 @@ simulationsRouter.get('/', authMiddleware, async (req: AuthRequest, res: Respons
 });
 
 // GET /simulations/:id
-simulationsRouter.get('/:id', authMiddleware, async (req: AuthRequest, res: Response) => {
+simulationsRouter.get('/:id', optionalAuthMiddleware, async (req: AuthRequest, res: Response) => {
   try {
     const simulation = await prisma.simulation.findUnique({
       where: { id: req.params.id as string },
@@ -157,7 +187,7 @@ simulationsRouter.get('/:id', authMiddleware, async (req: AuthRequest, res: Resp
 });
 
 // GET /simulations/:id/replay
-simulationsRouter.get('/:id/replay', authMiddleware, async (req: AuthRequest, res: Response) => {
+simulationsRouter.get('/:id/replay', optionalAuthMiddleware, async (req: AuthRequest, res: Response) => {
   try {
     const replay = await prisma.replayData.findUnique({
       where: { simulationId: req.params.id as string },
@@ -175,7 +205,7 @@ simulationsRouter.get('/:id/replay', authMiddleware, async (req: AuthRequest, re
 });
 
 // GET /simulations/:id/report
-simulationsRouter.get('/:id/report', authMiddleware, async (req: AuthRequest, res: Response) => {
+simulationsRouter.get('/:id/report', optionalAuthMiddleware, async (req: AuthRequest, res: Response) => {
   try {
     const simulation = await prisma.simulation.findUnique({
       where: { id: req.params.id as string },

@@ -146,16 +146,33 @@ export const api = {
       });
     },
     list: async () => {
-      return fetcher<any[]>('/simulations');
+      try {
+        const res = await fetcherSilent<any>('/simulations');
+        return res || { success: true, data: [] };
+      } catch {
+        return { success: true, data: [] };
+      }
     },
     get: async (id: string) => {
-      return fetcher<any>(`/simulations/${id}`);
+      try {
+        return await fetcherSilent<any>(`/simulations/${id}`);
+      } catch {
+        return null;
+      }
     },
     getReplay: async (id: string) => {
-      return fetcher<any>(`/simulations/${id}/replay`);
+      try {
+        return await fetcherSilent<any>(`/simulations/${id}/replay`);
+      } catch {
+        return null;
+      }
     },
     getReport: async (id: string) => {
-      return fetcher<any>(`/simulations/${id}/report`);
+      try {
+        return await fetcherSilent<any>(`/simulations/${id}/report`);
+      } catch {
+        return null;
+      }
     },
     clientSave: async (simulationData: { name?: string; config: any; results: any; duration: number }) => {
       // Use fetcherSilent so a 401 / network error never redirects away from the results screen
@@ -180,7 +197,7 @@ export const api = {
         body: JSON.stringify(scenarioData),
       });
     },
-    import: async (scenarioJson: string) => {
+    import: async (scenarioJson: any) => {
       return fetcher<any>('/scenarios/import', {
         method: 'POST',
         body: scenarioJson,
@@ -200,10 +217,19 @@ export const api = {
       });
     },
     list: async () => {
-      return fetcher<any[]>('/campaigns');
+      try {
+        const res = await fetcherSilent<any>('/campaigns');
+        return res || { success: true, data: [] };
+      } catch {
+        return { success: true, data: [] };
+      }
     },
     get: async (id: string) => {
-      return fetcher<any>(`/campaigns/${id}`);
+      try {
+        return await fetcherSilent<any>(`/campaigns/${id}`);
+      } catch {
+        return null;
+      }
     },
     advance: async (id: string, dailyOutcome: any) => {
       return fetcher<any>(`/campaigns/${id}/advance`, {

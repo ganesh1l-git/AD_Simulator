@@ -43,20 +43,21 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="card p-6 border-white/[0.06] bg-[#0d1117]/80 backdrop-blur-md">
-      <h2 className="text-sm font-semibold text-[#9ca3af] uppercase tracking-wider text-center mb-6">
+    <div className="card p-7 border-white/[0.1] bg-[#0c1220]/75 backdrop-blur-2xl shadow-[0_20px_50px_rgba(0,0,0,0.7),inset_0_1px_0_0_rgba(255,255,255,0.1)] rounded-3xl">
+      <h2 className="text-xs font-semibold text-slate-300 uppercase tracking-widest text-center mb-6 font-sans">
         Personnel Sign In
       </h2>
 
       {error && (
-        <div className="mb-4 p-3 rounded bg-[#ef4444]/10 border border-[#ef4444]/20 text-xs text-[#ef4444] font-mono">
-          ⚠️ {error}
+        <div className="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs text-rose-300 flex items-center gap-2">
+          <span>⚠️</span>
+          <span>{error}</span>
         </div>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label className="block text-[10px] text-[#6b7280] uppercase tracking-widest font-semibold mb-1.5">
+          <label className="block text-[11px] text-slate-400 uppercase tracking-wider font-semibold mb-1.5">
             Operational Email
           </label>
           <input
@@ -65,12 +66,12 @@ export default function LoginPage() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="name@domain.edu.in"
-            className="w-full px-3 py-2 rounded bg-[#070b12] border border-white/10 text-sm text-white placeholder-[#4b5563] focus:border-[#00ff88]/30 outline-none transition-colors"
+            className="input-field"
           />
         </div>
 
         <div>
-          <label className="block text-[10px] text-[#6b7280] uppercase tracking-widest font-semibold mb-1.5">
+          <label className="block text-[11px] text-slate-400 uppercase tracking-wider font-semibold mb-1.5">
             HQ Keyphrase (Password)
           </label>
           <input
@@ -79,32 +80,32 @@ export default function LoginPage() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="••••••••"
-            className="w-full px-3 py-2 rounded bg-[#070b12] border border-white/10 text-sm text-white placeholder-[#4b5563] focus:border-[#00ff88]/30 outline-none transition-colors"
+            className="input-field"
           />
         </div>
 
         <button
           type="submit"
           disabled={loading}
-          className="w-full py-2.5 rounded bg-[#00ff88] text-[#0a0e17] font-bold text-xs tracking-wider uppercase hover:bg-[#00e676] transition-colors flex items-center justify-center gap-2"
+          className="btn-primary w-full py-2.5 rounded-xl text-xs tracking-wider uppercase font-bold mt-2 shadow-[0_4px_16px_rgba(56,189,248,0.35)]"
         >
           {loading ? (
-            <span className="w-4 h-4 rounded-full border-2 border-[#0a0e17] border-t-transparent animate-spin" />
+            <span className="w-4 h-4 rounded-full border-2 border-slate-900 border-t-transparent animate-spin" />
           ) : (
             'AUTHENTICATE'
           )}
         </button>
       </form>
 
-      <div className="mt-4 flex items-center justify-between text-[11px] text-[#6b7280]">
+      <div className="mt-5 flex items-center justify-between text-xs text-slate-400">
         <button
           type="button"
           onClick={handleDemoAccess}
-          className="hover:text-white transition-colors underline"
+          className="hover:text-sky-400 transition-colors underline"
         >
-          Request Declassified Guest Pass
+          Request Guest Pass
         </button>
-        <Link href="/register" className="text-[#00b4d8] hover:underline">
+        <Link href="/register" className="text-sky-400 hover:text-sky-300 font-medium hover:underline">
           Register Cadet
         </Link>
       </div>

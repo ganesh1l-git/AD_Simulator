@@ -1,457 +1,565 @@
 'use client';
 
-import { useRef, useState, useMemo } from 'react';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { OrbitControls, Text, Html } from '@react-three/drei';
-import * as THREE from 'three';
+import { useState } from 'react';
+import Link from 'next/link';
+import dynamic from 'next/dynamic';
+import StrategyMap2D from '@/components/map/StrategyMap2D';
+import {
+  STRATEGIC_AIRBASES,
+  STRATEGIC_ARMY_BASES,
+  STRATEGIC_DEFENCE_SYSTEMS,
+  STRATEGIC_METROS,
+  IAF_COMMANDS
+} from '@/components/map/IndiaGeoData';
+import {
+  INITIAL_AIRCRAFT_ROSTER,
+  TACTICAL_SATELLITES,
+  FOREIGN_FORWARD_AIRBASES,
+  TacticalAircraft
+} from '@/components/map/OpenSourceTacticalFeed';
 
-// ---- India boundary (simplified educational coordinates) ----
-const INDIA_OUTLINE: [number, number][] = [
-  [68.7, 23.6], [70.0, 20.7], [72.8, 19.0], [74.8, 15.4], [74.5, 12.8],
-  [77.0, 8.1], [78.0, 8.2], [80.2, 9.8], [80.0, 13.5], [82.2, 16.5],
-  [87.0, 21.5], [88.0, 22.0], [89.0, 26.0], [88.1, 27.5], [85.0, 28.2],
-  [81.0, 30.0], [78.0, 31.5], [76.0, 32.7], [74.5, 35.5], [74.0, 34.0],
-  [72.0, 33.0], [70.5, 28.0], [68.5, 25.5], [68.7, 23.6],
-];
+const GodsEyeLeafletMap = dynamic(() => import('@/components/map/GodsEyeLeafletMap'), {
+  ssr: false,
+  loading: () => (
+    <div className="w-full h-full flex flex-col items-center justify-center bg-[#02060f] text-cyan-400 font-mono text-xs gap-3">
+      <div className="w-8 h-8 rounded-full border-2 border-cyan-400 border-t-transparent animate-spin shadow-[0_0_12px_#00f0ff]" />
+      <span className="tracking-widest uppercase">Initializing God's Eye View Geospatial Battlespace...</span>
+    </div>
+  )
+});
 
-// Strategic zones (educational, approximate)
-const STRATEGIC_ZONES = [
-  // Major Cities
-  { id: 'delhi', name: 'New Delhi', lat: 28.6, lng: 77.2, type: 'CITY', radius: 2.0, value: 100, color: '#ef4444' },
-  { id: 'mumbai', name: 'Mumbai', lat: 19.0, lng: 72.8, type: 'CITY', radius: 1.8, value: 90, color: '#ef4444' },
-  { id: 'bengaluru', name: 'Bengaluru', lat: 12.9, lng: 77.5, type: 'CITY', radius: 1.5, value: 75, color: '#ef4444' },
-  { id: 'kolkata', name: 'Kolkata', lat: 22.5, lng: 88.3, type: 'CITY', radius: 1.5, value: 70, color: '#ef4444' },
-  { id: 'chennai', name: 'Chennai', lat: 13.0, lng: 80.2, type: 'CITY', radius: 1.3, value: 65, color: '#ef4444' },
+const StrategyMap3D = dynamic(() => import('@/components/map/StrategyMap3D'), {
+  ssr: false,
+  loading: () => (
+    <div className="w-full h-full flex flex-col items-center justify-center bg-[#02060f] text-cyan-400 font-mono text-xs gap-3">
+      <div className="w-8 h-8 rounded-full border-2 border-cyan-400 border-t-transparent animate-spin shadow-[0_0_12px_#00f0ff]" />
+      <span className="tracking-widest uppercase">Initializing 3D Orbital Earth...</span>
+    </div>
+  )
+});
 
-  // Air Bases (18)
-  { id: 'srinagar', name: 'Srinagar AFB', lat: 34.00, lng: 74.80, type: 'AIRBASE', radius: 0.8, value: 85, color: '#00b4d8' },
-  { id: 'jammu', name: 'Jammu AFB', lat: 32.69, lng: 74.84, type: 'AIRBASE', radius: 0.8, value: 80, color: '#00b4d8' },
-  { id: 'pathankot', name: 'Pathankot AFB', lat: 32.23, lng: 75.64, type: 'AIRBASE', radius: 0.8, value: 90, color: '#00b4d8' },
-  { id: 'amritsar', name: 'Amritsar AFB', lat: 31.71, lng: 74.80, type: 'AIRBASE', radius: 0.8, value: 85, color: '#00b4d8' },
-  { id: 'adampur', name: 'Adampur AFB', lat: 31.43, lng: 75.76, type: 'AIRBASE', radius: 0.8, value: 85, color: '#00b4d8' },
-  { id: 'halwara', name: 'Halwara AFB', lat: 30.75, lng: 75.63, type: 'AIRBASE', radius: 0.8, value: 85, color: '#00b4d8' },
-  { id: 'bathinda', name: 'Bathinda AFB', lat: 30.26, lng: 74.75, type: 'AIRBASE', radius: 0.8, value: 80, color: '#00b4d8' },
-  { id: 'ambala', name: 'Ambala AFB', lat: 30.38, lng: 76.82, type: 'AIRBASE', radius: 0.8, value: 90, color: '#00b4d8' },
-  { id: 'sirsa', name: 'Sirsa AFB', lat: 29.58, lng: 75.03, type: 'AIRBASE', radius: 0.8, value: 80, color: '#00b4d8' },
-  { id: 'nal', name: 'Nal (Bikaner) AFB', lat: 28.07, lng: 73.21, type: 'AIRBASE', radius: 0.8, value: 85, color: '#00b4d8' },
-  { id: 'phalodi', name: 'Phalodi AFB', lat: 27.25, lng: 72.53, type: 'AIRBASE', radius: 0.8, value: 80, color: '#00b4d8' },
-  { id: 'jaisalmer', name: 'Jaisalmer AFB', lat: 26.89, lng: 70.86, type: 'AIRBASE', radius: 0.8, value: 85, color: '#00b4d8' },
-  { id: 'jodhpur', name: 'Jodhpur AFB', lat: 26.25, lng: 73.05, type: 'AIRBASE', radius: 0.8, value: 85, color: '#00b4d8' },
-  { id: 'uttarlai', name: 'Uttarlai AFB', lat: 25.75, lng: 71.48, type: 'AIRBASE', radius: 0.8, value: 80, color: '#00b4d8' },
-  { id: 'deesa', name: 'Deesa AFB', lat: 24.26, lng: 72.19, type: 'AIRBASE', radius: 0.8, value: 75, color: '#00b4d8' },
-  { id: 'bhuj', name: 'Bhuj AFB', lat: 23.29, lng: 69.67, type: 'AIRBASE', radius: 0.8, value: 80, color: '#00b4d8' },
-  { id: 'naliya', name: 'Naliya AFB', lat: 23.22, lng: 68.90, type: 'AIRBASE', radius: 0.8, value: 75, color: '#00b4d8' },
-  { id: 'jamnagar', name: 'Jamnagar AFB', lat: 22.48, lng: 70.01, type: 'AIRBASE', radius: 0.8, value: 85, color: '#00b4d8' },
-];
-
-// Placed defence systems (coordinates represent approximate airbase locations)
-const DEFENCE_PLACEMENTS = [
-  // S-400 Squadrons (Range: 4.0 = 400km)
-  { id: 's400-punjab', name: 'S-400 Sqdn 1 (Punjab)', lat: 31.43, lng: 75.20, range: 4.0, color: '#ef4444', category: 'LONG_RANGE' },
-  { id: 's400-china-front', name: 'S-400 Sqdn 2 (China Front)', lat: 27.50, lng: 88.80, range: 4.0, color: '#ef4444', category: 'LONG_RANGE' },
-  { id: 's400-rajasthan', name: 'S-400 Sqdn 3 (Rajasthan)', lat: 26.00, lng: 71.50, range: 4.0, color: '#ef4444', category: 'LONG_RANGE' },
-  { id: 's400-raj-punjab', name: 'S-400 Sqdn 4 (Raj-Punjab)', lat: 28.80, lng: 73.80, range: 4.0, color: '#ef4444', category: 'LONG_RANGE' },
-
-  // Barak-8 SAM Systems (Range: 1.0 = 100km)
-  { id: 'barak-jaisalmer', name: 'Barak-8 (Jaisalmer)', lat: 26.89, lng: 70.86, range: 1.0, color: '#f59e0b', category: 'MEDIUM_RANGE' },
-  { id: 'barak-adampur', name: 'Barak-8 (Adampur)', lat: 31.43, lng: 75.76, range: 1.0, color: '#f59e0b', category: 'MEDIUM_RANGE' },
-  { id: 'barak-bathinda', name: 'Barak-8 (Bathinda)', lat: 30.26, lng: 74.75, range: 1.0, color: '#f59e0b', category: 'MEDIUM_RANGE' },
-  { id: 'barak-pathankot', name: 'Barak-8 (Pathankot)', lat: 32.23, lng: 75.64, range: 1.0, color: '#f59e0b', category: 'MEDIUM_RANGE' },
-  { id: 'barak-halwara', name: 'Barak-8 (Halwara)', lat: 30.75, lng: 75.63, range: 1.0, color: '#f59e0b', category: 'MEDIUM_RANGE' },
-  { id: 'barak-ambala', name: 'Barak-8 (Ambala)', lat: 30.38, lng: 76.82, range: 1.0, color: '#f59e0b', category: 'MEDIUM_RANGE' },
-  { id: 'barak-sirsa', name: 'Barak-8 (Sirsa)', lat: 29.58, lng: 75.03, range: 1.0, color: '#f59e0b', category: 'MEDIUM_RANGE' },
-  { id: 'barak-nal', name: 'Barak-8 (Nal)', lat: 28.07, lng: 73.21, range: 1.0, color: '#f59e0b', category: 'MEDIUM_RANGE' },
-  { id: 'barak-uttarlai', name: 'Barak-8 (Uttarlai)', lat: 25.75, lng: 71.48, range: 1.0, color: '#f59e0b', category: 'MEDIUM_RANGE' },
-
-  // Akash / Spyder / QRSAM (Short/Medium Range)
-  // Deployed in rest of the air bases (less threat) & complementary to S-400/Barak-8
-  { id: 'akash-bhuj', name: 'Akash (Bhuj)', lat: 23.29, lng: 69.67, range: 0.8, color: '#00ff88', category: 'SHORT_RANGE' },
-  { id: 'spyder-naliya', name: 'Spyder (Naliya)', lat: 23.22, lng: 68.90, range: 0.35, color: '#00ff88', category: 'SHORT_RANGE' },
-  { id: 'qrsam-jamnagar', name: 'QRSAM (Jamnagar)', lat: 22.48, lng: 70.01, range: 0.3, color: '#00ff88', category: 'SHORT_RANGE' },
-  { id: 'akash-deesa', name: 'Akash (Deesa)', lat: 24.26, lng: 72.19, range: 0.8, color: '#00ff88', category: 'SHORT_RANGE' },
-  { id: 'spyder-phalodi', name: 'Spyder (Phalodi)', lat: 27.25, lng: 72.53, range: 0.35, color: '#00ff88', category: 'SHORT_RANGE' },
-  { id: 'akash-amritsar', name: 'Akash (Amritsar)', lat: 31.71, lng: 74.80, range: 0.8, color: '#00ff88', category: 'SHORT_RANGE' },
-  { id: 'akash-srinagar', name: 'Akash (Srinagar)', lat: 34.00, lng: 74.80, range: 0.8, color: '#00ff88', category: 'SHORT_RANGE' },
-  { id: 'spyder-srinagar', name: 'Spyder (Srinagar)', lat: 34.02, lng: 74.82, range: 0.35, color: '#00ff88', category: 'SHORT_RANGE' },
-  { id: 'qrsam-jammu', name: 'QRSAM (Jammu)', lat: 32.69, lng: 74.84, range: 0.3, color: '#00ff88', category: 'SHORT_RANGE' },
-
-  // Complementary systems in key cities/bases
-  { id: 'akash-delhi', name: 'Akash (New Delhi)', lat: 28.60, lng: 77.20, range: 0.8, color: '#00ff88', category: 'SHORT_RANGE' },
-  { id: 'spyder-delhi', name: 'Spyder (New Delhi)', lat: 28.58, lng: 77.10, range: 0.35, color: '#00ff88', category: 'SHORT_RANGE' },
-  { id: 'akash-mumbai', name: 'Akash (Mumbai)', lat: 19.00, lng: 72.80, range: 0.8, color: '#00ff88', category: 'SHORT_RANGE' },
-  { id: 'spyder-mumbai', name: 'Spyder (Mumbai)', lat: 19.05, lng: 72.85, range: 0.35, color: '#00ff88', category: 'SHORT_RANGE' },
-  { id: 'akash-jodhpur', name: 'Akash (Jodhpur)', lat: 26.25, lng: 73.05, range: 0.8, color: '#00ff88', category: 'SHORT_RANGE' },
-  { id: 'spyder-jodhpur', name: 'Spyder (Jodhpur)', lat: 26.20, lng: 73.00, range: 0.35, color: '#00ff88', category: 'SHORT_RANGE' },
-  { id: 'akash-pathankot', name: 'Akash (Pathankot)', lat: 32.25, lng: 75.60, range: 0.8, color: '#00ff88', category: 'SHORT_RANGE' },
-  { id: 'qrsam-jaisalmer', name: 'QRSAM (Jaisalmer)', lat: 26.87, lng: 70.82, range: 0.3, color: '#00ff88', category: 'SHORT_RANGE' },
-  { id: 'spyder-ambala', name: 'Spyder (Ambala)', lat: 30.40, lng: 76.80, range: 0.35, color: '#00ff88', category: 'SHORT_RANGE' },
-];
-
-// ---- 3D Components ----
-function latLngTo3D(lat: number, lng: number, scale: number = 1): [number, number, number] {
-  const x = (lng - 78.5) * scale * 0.8;
-  const z = -(lat - 22) * scale * 0.8;
-  return [x, 0.01, z];
-}
-
-function IndiaOutline() {
-  const points = useMemo(() => {
-    return INDIA_OUTLINE.map(([lng, lat]) => {
-      const [x, , z] = latLngTo3D(lat, lng);
-      return new THREE.Vector3(x, 0.02, z);
-    });
-  }, []);
-
-  const geometry = useMemo(() => {
-    const geo = new THREE.BufferGeometry().setFromPoints(points);
-    return geo;
-  }, [points]);
-
-  return (
-    <line>
-      <bufferGeometry attach="geometry" {...geometry} />
-      <lineBasicMaterial attach="material" color="#00ff88" opacity={0.4} transparent linewidth={2} />
-    </line>
-  );
-}
-
-function GridFloor() {
-  return (
-    <gridHelper args={[40, 40, '#00ff88', '#00ff8810']} position={[0, 0, 0]} />
-  );
-}
-
-function StrategicZone({ zone }: { zone: typeof STRATEGIC_ZONES[0] }) {
-  const [hovered, setHovered] = useState(false);
-  const [x, , z] = latLngTo3D(zone.lat, zone.lng);
-  const meshRef = useRef<THREE.Mesh>(null);
-
-  useFrame((_, delta) => {
-    if (meshRef.current) {
-      meshRef.current.rotation.y += delta * 0.5;
-    }
-  });
-
-  return (
-    <group position={[x, 0, z]}>
-      {/* Zone marker */}
-      <mesh
-        ref={meshRef}
-        position={[0, 0.3, 0]}
-        onPointerEnter={() => setHovered(true)}
-        onPointerLeave={() => setHovered(false)}
-      >
-        <octahedronGeometry args={[0.15, 0]} />
-        <meshStandardMaterial
-          color={zone.color}
-          emissive={zone.color}
-          emissiveIntensity={hovered ? 0.8 : 0.3}
-          transparent
-          opacity={0.9}
-        />
-      </mesh>
-      {/* Label */}
-      {hovered && (
-        <Html position={[0, 0.8, 0]} center>
-          <div className="px-3 py-2 rounded-lg bg-[#111827]/95 border border-white/10 backdrop-blur-sm whitespace-nowrap">
-            <div className="text-xs font-bold text-white">{zone.name}</div>
-            <div className="text-[10px] text-[#6b7280]">{zone.type} • Value: {zone.value}</div>
-          </div>
-        </Html>
-      )}
-      {/* Base circle */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}>
-        <ringGeometry args={[zone.radius * 0.08, zone.radius * 0.1, 32]} />
-        <meshBasicMaterial color={zone.color} transparent opacity={0.3} side={THREE.DoubleSide} />
-      </mesh>
-    </group>
-  );
-}
-
-function DefenceCoverage({ system }: { system: typeof DEFENCE_PLACEMENTS[0] }) {
-  const [x, , z] = latLngTo3D(system.lat, system.lng);
-  const ringRef = useRef<THREE.Mesh>(null);
-
-  useFrame((_, delta) => {
-    if (ringRef.current) {
-      ringRef.current.rotation.z += delta * 0.3;
-    }
-  });
-
-  return (
-    <group position={[x, 0, z]}>
-      {/* Coverage circle */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, 0]}>
-        <circleGeometry args={[system.range, 64]} />
-        <meshBasicMaterial color={system.color} transparent opacity={0.06} side={THREE.DoubleSide} />
-      </mesh>
-      {/* Coverage ring */}
-      <mesh ref={ringRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}>
-        <ringGeometry args={[system.range - 0.05, system.range, 64]} />
-        <meshBasicMaterial color={system.color} transparent opacity={0.2} side={THREE.DoubleSide} />
-      </mesh>
-      {/* System marker */}
-      <mesh position={[0, 0.2, 0]}>
-        <boxGeometry args={[0.12, 0.12, 0.12]} />
-        <meshStandardMaterial color={system.color} emissive={system.color} emissiveIntensity={0.5} />
-      </mesh>
-    </group>
-  );
-}
-
-function RadarSweep() {
-  const sweepRef = useRef<THREE.Mesh>(null);
-  
-  useFrame((_, delta) => {
-    if (sweepRef.current) {
-      sweepRef.current.rotation.y += delta * 1.5;
-    }
-  });
-
-  const [x, , z] = latLngTo3D(28.6, 77.2);
-  
-  return (
-    <group position={[x, 0.03, z]} ref={sweepRef}>
-      <mesh rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[5, 64, 0, 0.3]} />
-        <meshBasicMaterial color="#00ff88" transparent opacity={0.1} side={THREE.DoubleSide} />
-      </mesh>
-    </group>
-  );
-}
-
-function Scene({ showCoverage, showZones }: { showCoverage: boolean; showZones: boolean }) {
-  return (
-    <>
-      <ambientLight intensity={0.3} />
-      <directionalLight position={[10, 10, 5]} intensity={0.5} />
-      <pointLight position={[0, 5, 0]} intensity={0.3} color="#00ff88" />
-
-      <GridFloor />
-      <IndiaOutline />
-      <RadarSweep />
-
-      {showZones && STRATEGIC_ZONES.map(zone => (
-        <StrategicZone key={zone.id} zone={zone} />
-      ))}
-
-      {showCoverage && DEFENCE_PLACEMENTS.map(sys => (
-        <DefenceCoverage key={sys.id} system={sys} />
-      ))}
-
-      <OrbitControls
-        enableDamping
-        dampingFactor={0.05}
-        maxPolarAngle={Math.PI / 2.2}
-        minDistance={5}
-        maxDistance={25}
-        target={[0, 0, -2]}
-      />
-    </>
-  );
-}
-
-// ---- Main Page ----
 export default function MapPage() {
-  const [showCoverage, setShowCoverage] = useState(true);
-  const [showZones, setShowZones] = useState(true);
-  const [selectedLayer, setSelectedLayer] = useState<string>('all');
-  const [viewMode, setViewMode] = useState<'3d' | 'simulator'>('3d');
+  // View Modes: Leaflet God's Eye View vs 3D Earth Globe vs 2D Tactical Vector C2
+  const [viewMode, setViewMode] = useState<'leaflet' | '3d-globe' | '2d'>('leaflet');
 
-  const [hoverCoord, setHoverCoord] = useState<{x: number, y: number, cx: number, cy: number} | null>(null);
-  const hoverTimerRef = useRef<NodeJS.Timeout | null>(null);
+  // Tile Provider for Leaflet Map
+  const [tileProvider, setTileProvider] = useState<'satellite' | 'dark' | 'street'>('satellite');
 
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
-    setHoverCoord(null);
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = Math.round(((e.clientX - rect.left) / rect.width) * 100);
-    const y = Math.round(((e.clientY - rect.top) / rect.height) * 100);
+  // Sensor Optics Mode: Normal, NVG (Night Vision), FLIR (Thermal Ironbow), CRT (Vector Wireframe)
+  const [sensorMode, setSensorMode] = useState<'normal' | 'nvg' | 'flir' | 'crt'>('normal');
 
-    hoverTimerRef.current = setTimeout(() => {
-      setHoverCoord({ x, y, cx: e.clientX, cy: e.clientY });
-    }, 2000);
-  };
+  // Active Chase Aircraft ID for Cockpit Mode
+  const [chaseAircraftId, setChaseAircraftId] = useState<string | null>(null);
 
-  const handleMouseLeave = () => {
-    if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
-    setHoverCoord(null);
+  // Layer Toggles
+  const [showDomes, setShowDomes] = useState(true);
+  const [domeMode, setDomeMode] = useState<'focus' | 'all' | 'off'>('focus');
+  const [showAirbases, setShowAirbases] = useState(true);
+  const [showArmyBases, setShowArmyBases] = useState(true);
+  const [showSystems, setShowSystems] = useState(true);
+  const [showMetros, setShowMetros] = useState(true);
+  const [showCommands, setShowCommands] = useState(true);
+  const [rulerActive, setRulerActive] = useState(false);
+
+  // Filter Category for SAM & Radar Systems
+  const [filterCategory, setFilterCategory] = useState<string>('ALL');
+
+  // Camera Presets for Quick Jump
+  const [cameraPreset, setCameraPreset] = useState<
+    'national' | 'western' | 'northern' | 'eastern' | 'peninsular' | 'topdown'
+  >('national');
+
+  // Simulated Incursion Vector
+  const [simIncursion, setSimIncursion] = useState(false);
+
+  // Selected Entity for Inspection Card
+  const [selectedEntity, setSelectedEntity] = useState<any>(STRATEGIC_DEFENCE_SYSTEMS[0]);
+
+  // Handle Scramble Sortie
+  const handleScrambleSortie = () => {
+    const fighter = INITIAL_AIRCRAFT_ROSTER.find(a => a.callsign === 'GOLDEN-01') || INITIAL_AIRCRAFT_ROSTER[0];
+    setChaseAircraftId(fighter.id);
+    setSelectedEntity(fighter);
   };
 
   return (
     <div className="space-y-4 relative">
-      <div className="card p-6 flex justify-between items-center">
-        <div>
-          <h1 className="text-2xl font-bold text-white mb-1">Interactive Strategy Map</h1>
-          <p className="text-sm text-[#6b7280]">3D visualization of air defence coverage — educational approximation</p>
+      {/* Top Header & VisionOS Control Bar */}
+      <div className="card p-6 border border-white/10 bg-slate-900/60 backdrop-blur-xl shadow-2xl">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2 mb-1">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_#34d399]" />
+              <span className="text-[11px] font-mono tracking-widest text-emerald-400 uppercase font-semibold">
+                GOD'S EYE VIEW • Strategic Air Defense Battlespace
+              </span>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-400 border border-sky-500/20 font-mono">
+                DEFCON 2
+              </span>
+            </div>
+            <h1 className="text-2xl lg:text-3xl font-bold text-white tracking-tight">
+              Integrated Strategic Aerospace Defense Map
+            </h1>
+            <p className="text-xs text-slate-400 mt-1">
+              Interactive high-resolution Google Maps & Leaflet battlespace modeling real-time fighter sorties, surveillance drones, and multi-layered air defense umbrellas across the World and Subcontinent.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            {/* 3-Way Geospatial Perspective Control */}
+            <div className="p-1 rounded-xl bg-slate-950/80 border border-white/10 flex items-center gap-1 shadow-inner">
+              <button
+                onClick={() => setViewMode('leaflet')}
+                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 ${
+                  viewMode === 'leaflet'
+                    ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-lg shadow-cyan-500/25'
+                    : 'text-slate-400 hover:text-white hover:bg-white/5'
+                }`}
+              >
+                <span>🗺️</span>
+                <span>God's Eye Map</span>
+              </button>
+              <button
+                onClick={() => setViewMode('3d-globe')}
+                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 ${
+                  viewMode === '3d-globe'
+                    ? 'bg-gradient-to-r from-purple-500 to-indigo-600 text-white shadow-lg shadow-purple-500/25'
+                    : 'text-slate-400 hover:text-white hover:bg-white/5'
+                }`}
+              >
+                <span>🌍</span>
+                <span>3D Earth Globe</span>
+              </button>
+              <button
+                onClick={() => setViewMode('2d')}
+                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 ${
+                  viewMode === '2d'
+                    ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-lg shadow-cyan-500/25'
+                    : 'text-slate-400 hover:text-white hover:bg-white/5'
+                }`}
+              >
+                <span>📋</span>
+                <span>2D Vector</span>
+              </button>
+            </div>
+
+            {/* Scramble IAF Sortie Button */}
+            <button
+              onClick={handleScrambleSortie}
+              className="px-3.5 py-2 rounded-xl text-xs font-semibold border border-cyan-500/40 bg-cyan-500/20 text-cyan-300 hover:bg-cyan-500/30 hover:text-white transition-all duration-200 shadow-lg shadow-cyan-500/20 flex items-center gap-2"
+            >
+              <span>⚡</span>
+              <span>Scramble Sortie</span>
+            </button>
+
+            {/* Incursion Simulation Button */}
+            <button
+              onClick={() => setSimIncursion(s => !s)}
+              className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all duration-200 flex items-center gap-2 ${
+                simIncursion
+                  ? 'bg-red-500/20 text-red-300 border-red-500/40 shadow-lg shadow-red-500/20 animate-pulse'
+                  : 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/10 hover:text-white'
+              }`}
+            >
+              <span className={`w-2 h-2 rounded-full ${simIncursion ? 'bg-red-400' : 'bg-slate-400'}`} />
+              <span>{simIncursion ? 'Incursion Active' : 'Simulate Incursion'}</span>
+            </button>
+          </div>
         </div>
-        <div className="flex gap-2">
-          <button
-            onClick={() => setViewMode('3d')}
-            className={`px-4 py-2 rounded-lg text-sm font-bold transition-all ${
-              viewMode === '3d' ? 'bg-[#00ff88] text-[#0a0e17]' : 'bg-white/5 text-[#9ca3af] hover:bg-white/10'
-            }`}
-          >
-            3D Strategy Map
-          </button>
-          <button
-            onClick={() => setViewMode('simulator')}
-            className={`px-4 py-2 rounded-lg text-sm font-bold transition-all ${
-              viewMode === 'simulator' ? 'bg-[#00ff88] text-[#0a0e17]' : 'bg-white/5 text-[#9ca3af] hover:bg-white/10'
-            }`}
-          >
-            2D Simulator Map
-          </button>
+
+        {/* Sensor Optics Selector Bar & Sector Controls */}
+        <div className="mt-5 pt-4 border-t border-white/5 flex flex-wrap items-center justify-between gap-3 text-xs">
+          {/* Sensor Optics Selector */}
+          <div className="flex items-center gap-1.5 bg-slate-950/60 p-1 rounded-xl border border-white/5">
+            <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider px-2">
+              Sensor Optics:
+            </span>
+            {[
+              { id: 'normal', label: 'Optical', icon: '👁️' },
+              { id: 'nvg', label: 'NVG Night', icon: '🟢' },
+              { id: 'flir', label: 'FLIR Thermal', icon: '🔥' },
+              { id: 'crt', label: 'CRT Vector', icon: '💻' }
+            ].map((opt) => (
+              <button
+                key={opt.id}
+                onClick={() => setSensorMode(opt.id as any)}
+                className={`px-2.5 py-1 rounded-lg font-medium text-[11px] transition-all flex items-center gap-1.5 ${
+                  sensorMode === opt.id
+                    ? 'bg-white/15 text-white border border-white/20 shadow-sm'
+                    : 'text-slate-400 hover:text-slate-200 hover:bg-white/5'
+                }`}
+              >
+                <span>{opt.icon}</span>
+                <span>{opt.label}</span>
+              </button>
+            ))}
+          </div>
+
+          {/* Sector Buttons */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full">
+            <span className="text-[11px] font-mono text-slate-500 uppercase tracking-wider mr-1">
+              Sectors:
+            </span>
+            {[
+              { id: 'national', label: 'All India' },
+              { id: 'western', label: 'Western Front (WAC/SWAC)' },
+              { id: 'northern', label: 'Northern LAC (Ladakh)' },
+              { id: 'eastern', label: 'Eastern Front (EAC)' },
+              { id: 'peninsular', label: 'Peninsular / SAC' }
+            ].map(sec => (
+              <button
+                key={sec.id}
+                onClick={() => setCameraPreset(sec.id as any)}
+                className={`px-2.5 py-1 rounded-lg font-medium transition-all ${
+                  cameraPreset === sec.id
+                    ? 'bg-white/15 text-white border border-white/20 shadow-sm'
+                    : 'bg-white/5 text-slate-400 hover:text-slate-200 border border-transparent'
+                }`}
+              >
+                {sec.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Quick Visibility Layer Toggles */}
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => {
+                if (domeMode === 'focus') setDomeMode('all');
+                else if (domeMode === 'all') { setDomeMode('off'); setShowDomes(false); }
+                else { setDomeMode('focus'); setShowDomes(true); }
+              }}
+              className={`px-2.5 py-1 rounded-lg font-mono text-[11px] transition-all flex items-center gap-1.5 ${
+                domeMode === 'focus'
+                  ? 'bg-sky-500/15 text-sky-400 border border-sky-500/30'
+                  : domeMode === 'all'
+                  ? 'bg-purple-500/20 text-purple-300 border border-purple-500/40 shadow-sm'
+                  : 'bg-white/5 text-slate-500 border border-white/5'
+              }`}
+              title="Click to cycle: Clean (Focus) → All Domes → Off"
+            >
+              <span>📡</span>
+              <span>{domeMode === 'focus' ? 'Domes: Focus' : domeMode === 'all' ? 'Domes: All' : 'Domes: Off'}</span>
+            </button>
+            <button
+              onClick={() => setShowAirbases(a => !a)}
+              className={`px-2.5 py-1 rounded-lg font-mono text-[11px] transition-all flex items-center gap-1.5 ${
+                showAirbases
+                  ? 'bg-sky-500/15 text-sky-400 border border-sky-500/30'
+                  : 'bg-white/5 text-slate-500 border border-white/5'
+              }`}
+            >
+              <span>✈️</span>
+              <span>Airbases</span>
+            </button>
+            <button
+              onClick={() => setShowArmyBases(b => !b)}
+              className={`px-2.5 py-1 rounded-lg font-mono text-[11px] transition-all flex items-center gap-1.5 ${
+                showArmyBases
+                  ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
+                  : 'bg-white/5 text-slate-500 border border-white/5'
+              }`}
+            >
+              <span>🎖️</span>
+              <span>Army Bases</span>
+            </button>
+            <button
+              onClick={() => setShowSystems(s => !s)}
+              className={`px-2.5 py-1 rounded-lg font-mono text-[11px] transition-all flex items-center gap-1.5 ${
+                showSystems
+                  ? 'bg-sky-500/15 text-sky-400 border border-sky-500/30'
+                  : 'bg-white/5 text-slate-500 border border-white/5'
+              }`}
+            >
+              <span>🛡️</span>
+              <span>Batteries</span>
+            </button>
+            <button
+              onClick={() => setRulerActive(r => !r)}
+              className={`px-2.5 py-1 rounded-lg font-mono text-[11px] transition-all flex items-center gap-1.5 ${
+                rulerActive
+                  ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-sm'
+                  : 'bg-white/5 text-slate-500 border border-white/5'
+              }`}
+            >
+              <span>📏</span>
+              <span>Ruler</span>
+            </button>
+          </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
-        {/* Map Canvas */}
-        <div className="lg:col-span-3 card overflow-hidden relative" style={{ height: '600px' }}>
-          {viewMode === '3d' ? (
-            <>
-              <Canvas camera={{ position: [0, 15, 12], fov: 50 }}>
-                <Scene showCoverage={showCoverage} showZones={showZones} />
-              </Canvas>
-
-              {/* Map Controls Overlay */}
-              <div className="absolute top-4 left-4 flex flex-col gap-2">
-                <div className="glass rounded-lg p-2 space-y-2">
-                  <label className="flex items-center gap-2 text-xs text-[#9ca3af] cursor-pointer">
-                    <input type="checkbox" checked={showCoverage} onChange={e => setShowCoverage(e.target.checked)} className="accent-[#00ff88]" />
-                    Coverage Layers
-                  </label>
-                  <label className="flex items-center gap-2 text-xs text-[#9ca3af] cursor-pointer">
-                    <input type="checkbox" checked={showZones} onChange={e => setShowZones(e.target.checked)} className="accent-[#00ff88]" />
-                    Strategic Zones
-                  </label>
-                </div>
-              </div>
-
-              {/* Info overlay */}
-              <div className="absolute bottom-4 left-4 glass rounded-lg px-3 py-2">
-                <div className="text-[10px] text-[#4b5563]">Drag to rotate • Scroll to zoom • Right-click to pan</div>
-              </div>
-            </>
+      {/* Main Map Viewport and Tactical Side Panel */}
+      <div className="grid grid-cols-1 xl:grid-cols-4 gap-4">
+        {/* Map Viewport - Expansive and Google Maps Style */}
+        <div
+          className="xl:col-span-3 card p-0 overflow-hidden relative border border-white/10 rounded-2xl shadow-2xl"
+          style={{ height: '780px' }}
+        >
+          {viewMode === 'leaflet' ? (
+            <GodsEyeLeafletMap
+              showDomes={showDomes}
+              domeMode={domeMode}
+              showAirbases={showAirbases}
+              showArmyBases={showArmyBases}
+              showSystems={showSystems}
+              showMetros={showMetros}
+              filterCategory={filterCategory}
+              cameraPreset={cameraPreset}
+              simIncursion={simIncursion}
+              selectedEntity={selectedEntity}
+              onSelectEntity={setSelectedEntity}
+              tileProvider={tileProvider}
+              onSetTileProvider={setTileProvider}
+              sensorMode={sensorMode}
+              onSetSensorMode={setSensorMode}
+              chaseAircraftId={chaseAircraftId}
+              onSetChaseAircraftId={setChaseAircraftId}
+              rulerActive={rulerActive}
+            />
+          ) : viewMode === '3d-globe' ? (
+            <StrategyMap3D
+              showDomes={showDomes}
+              domeMode={domeMode}
+              showAirbases={showAirbases}
+              showArmyBases={showArmyBases}
+              showSystems={showSystems}
+              showMetros={showMetros}
+              filterCategory={filterCategory}
+              cameraPreset={cameraPreset}
+              simIncursion={simIncursion}
+              selectedEntity={selectedEntity}
+              onSelectEntity={setSelectedEntity}
+              mapViewType="globe"
+              sensorMode={sensorMode}
+              onSetSensorMode={setSensorMode}
+              chaseAircraftId={chaseAircraftId}
+              onSetChaseAircraftId={setChaseAircraftId}
+            />
           ) : (
-            <div 
-              className="w-full h-full bg-[#070b12] relative cursor-crosshair overflow-hidden"
-              onMouseMove={handleMouseMove}
-              onMouseLeave={handleMouseLeave}
-            >
-              {/* Simulator Grid */}
-              <div className="absolute inset-x-0 top-0 h-4 border-b border-[#00ff88]/30 flex justify-between px-2 text-[10px] text-[#00ff88] font-mono">
-                <span>X: 0</span>
-                <span>X: 50</span>
-                <span>X: 100</span>
-              </div>
-              <div className="absolute inset-y-0 left-0 w-4 border-r border-[#00ff88]/30 flex flex-col justify-between py-2 text-[10px] text-[#00ff88] font-mono items-center" style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>
-                <span>Y: 0</span>
-                <span>Y: 50</span>
-                <span>Y: 100</span>
-              </div>
-              
-              {/* Grid lines */}
-              <div className="absolute inset-0" style={{
-                backgroundImage: 'linear-gradient(to right, rgba(0, 255, 136, 0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(0, 255, 136, 0.05) 1px, transparent 1px)',
-                backgroundSize: '10% 10%'
-              }} />
-
-              {/* Center HQ */}
-              <div className="absolute top-[80%] left-[50%] w-3 h-3 bg-[#00ff88] rounded-full -translate-x-1/2 -translate-y-1/2 border-2 border-[#0a0e17] shadow-[0_0_10px_#00ff88]" />
-              <div className="absolute top-[80%] left-[50%] -translate-x-1/2 mt-2 text-[10px] font-mono text-[#00ff88]">HQ (50, 80)</div>
-
-              {/* Defender Placements in 2D Map (Approximation for context) */}
-              {DEFENCE_PLACEMENTS.map(sys => {
-                const x = 30 + Math.random() * 40; // Approx spread
-                const y = 40 + Math.random() * 30;
-                return (
-                  <div key={sys.id} className="absolute w-2 h-2 rounded-full -translate-x-1/2 -translate-y-1/2"
-                       style={{ top: `${y}%`, left: `${x}%`, backgroundColor: sys.color }}>
-                    <div className="absolute top-full left-1/2 -translate-x-1/2 mt-1 text-[8px] font-mono whitespace-nowrap opacity-50" style={{ color: sys.color }}>
-                      {sys.name.split(' ')[0]}
-                    </div>
-                  </div>
-                );
-              })}
-
-              <div className="absolute bottom-4 left-6 glass rounded-lg px-3 py-2">
-                <div className="text-[10px] text-[#00ff88] font-mono">2D SIMULATOR COORDINATE SYSTEM ACTIVE</div>
-                <div className="text-[9px] text-[#4b5563]">Hover any point for 2s to extract coordinates.</div>
-              </div>
-            </div>
+            <StrategyMap2D
+              showDomes={showDomes}
+              showAirbases={showAirbases}
+              showArmyBases={showArmyBases}
+              showSystems={showSystems}
+              showMetros={showMetros}
+              showCommands={showCommands}
+              filterCategory={filterCategory}
+              selectedEntity={selectedEntity}
+              onSelectEntity={setSelectedEntity}
+              rulerActive={rulerActive}
+            />
           )}
+
+          {/* Bottom HUD Hint */}
+          <div className="absolute bottom-4 left-4 pointer-events-none z-[1000] flex items-center gap-3">
+            <div className="glass px-3 py-1.5 rounded-xl border border-white/10 text-[10px] font-mono text-slate-300">
+              Drag: Free Pan • Scroll: Infinite Zoom • Click marker: Inspect & Cockpit Track
+            </div>
+          </div>
         </div>
 
-        {/* Side Panel */}
+        {/* Side Panel: Entity Inspector & Air Situation Roster */}
         <div className="space-y-4">
-          {/* Layer Filter */}
-          <div className="card p-4">
-            <h3 className="text-xs font-semibold text-[#9ca3af] uppercase tracking-wider mb-3">Defence Layers</h3>
-            <div className="space-y-2">
-              {[
-                { value: 'all', label: 'All Layers', color: '#e5e7eb' },
-                { value: 'LONG_RANGE', label: 'Long Range', color: '#ef4444' },
-                { value: 'MEDIUM_RANGE', label: 'Medium Range', color: '#f59e0b' },
-                { value: 'SHORT_RANGE', label: 'Short Range', color: '#00ff88' },
-              ].map(layer => (
-                <button
-                  key={layer.value}
-                  onClick={() => setSelectedLayer(layer.value)}
-                  className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs transition-all ${
-                    selectedLayer === layer.value ? 'bg-white/[0.06]' : 'hover:bg-white/[0.03]'
+          {/* Selected Entity Glassmorphism Inspector Card */}
+          {selectedEntity && (
+            <div className="card p-5 border border-cyan-500/30 bg-slate-900/80 backdrop-blur-xl shadow-2xl relative overflow-hidden">
+              <div className="absolute top-0 right-0 w-32 h-32 bg-cyan-500/5 rounded-full blur-2xl pointer-events-none" />
+
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[10px] font-mono tracking-wider text-cyan-400 uppercase font-semibold">
+                  Tactical Asset Inspector
+                </span>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-300 border border-cyan-500/20">
+                  {selectedEntity.country || selectedEntity.command || 'NATIONAL'}
+                </span>
+              </div>
+
+              <h2 className="text-lg font-bold text-white tracking-tight">
+                {selectedEntity.callsign || selectedEntity.name}
+              </h2>
+
+              {/* Aircraft Details */}
+              {'modelName' in selectedEntity && (
+                <div className="mt-3 space-y-2.5 text-xs">
+                  <div className="p-2.5 rounded-xl bg-slate-950/60 border border-cyan-500/20 space-y-1">
+                    <div className="text-[10px] text-cyan-400 font-mono font-semibold">Model & Operator</div>
+                    <div className="text-white font-medium">{selectedEntity.modelName}</div>
+                    <div className="text-[10px] text-slate-400">{selectedEntity.operator}</div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="p-2.5 rounded-xl bg-slate-950/60 border border-white/5">
+                      <div className="text-[10px] text-slate-400 font-mono">Airspeed</div>
+                      <div className="text-emerald-400 font-bold text-sm">
+                        {selectedEntity.speedKts} kts (M{selectedEntity.mach})
+                      </div>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-slate-950/60 border border-white/5">
+                      <div className="text-[10px] text-slate-400 font-mono">Altitude</div>
+                      <div className="text-cyan-400 font-bold text-sm">
+                        {Math.round(selectedEntity.altitudeM).toLocaleString()} m
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={() => setChaseAircraftId(selectedEntity.id)}
+                    className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-semibold text-xs transition-all shadow-lg shadow-cyan-500/25 flex items-center justify-center gap-2"
+                  >
+                    <span>🎯</span>
+                    <span>Board Cockpit / Track Flight</span>
+                  </button>
+                </div>
+              )}
+
+              {/* Airbase Details */}
+              {'squadrons' in selectedEntity && (
+                <div className="mt-3 space-y-2.5 text-xs">
+                  <div className="p-2.5 rounded-xl bg-slate-950/60 border border-white/5 space-y-1">
+                    <div className="text-[10px] text-slate-400 font-mono">Assigned Fighter Squadrons</div>
+                    <div className="text-slate-200 font-medium">{selectedEntity.squadrons}</div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="p-2.5 rounded-xl bg-slate-950/60 border border-white/5">
+                      <div className="text-[10px] text-slate-400 font-mono">Runway Strip</div>
+                      <div className="text-white font-semibold">{selectedEntity.runways}</div>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-slate-950/60 border border-white/5">
+                      <div className="text-[10px] text-slate-400 font-mono">Base Elevation</div>
+                      <div className="text-white font-semibold">{selectedEntity.elevation} m</div>
+                    </div>
+                  </div>
+
+                  <div className="p-2.5 rounded-xl bg-slate-950/60 border border-white/5">
+                    <div className="text-[10px] text-slate-400 font-mono">Stationed Combat Aircraft</div>
+                    <div className="flex flex-wrap gap-1 mt-1">
+                      {selectedEntity.aircraft.map((ac: string) => (
+                        <span key={ac} className="px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-300 text-[10px] border border-cyan-500/20 font-mono">
+                          {ac}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* SAM Battery / Radar Details */}
+              {'rangeKm' in selectedEntity && (
+                <div className="mt-3 space-y-2.5 text-xs">
+                  {selectedEntity.coLocatedBase && (
+                    <div className="p-2.5 rounded-xl bg-slate-950/60 border border-cyan-500/20 space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] text-cyan-400 font-mono font-semibold">Co-located Base</span>
+                        <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+                          {selectedEntity.operatorBranch} AD
+                        </span>
+                      </div>
+                      <div className="text-white font-medium text-xs">{selectedEntity.coLocatedBase}</div>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="p-2.5 rounded-xl bg-slate-950/60 border border-white/5">
+                      <div className="text-[10px] text-slate-400 font-mono">Kinetic Range</div>
+                      <div className="text-emerald-400 font-bold text-base">{selectedEntity.rangeKm} km</div>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-slate-950/60 border border-white/5">
+                      <div className="text-[10px] text-slate-400 font-mono">Altitude Ceiling</div>
+                      <div className="text-cyan-400 font-bold text-base">{selectedEntity.maxAltM / 1000} km</div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Live Air Situation Contact Roster (God's Eye View) */}
+          <div className="card p-4 border border-white/10 bg-slate-900/60 backdrop-blur-xl">
+            <div className="flex items-center justify-between mb-2.5">
+              <h3 className="text-xs font-semibold text-slate-300 uppercase tracking-wider flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                Air Situation Roster (ADS-B)
+              </h3>
+              <span className="text-[10px] font-mono text-slate-500">
+                {INITIAL_AIRCRAFT_ROSTER.length} Contacts
+              </span>
+            </div>
+            <div className="space-y-1.5 max-h-[260px] overflow-y-auto pr-1">
+              {INITIAL_AIRCRAFT_ROSTER.map((ac) => (
+                <div
+                  key={ac.id}
+                  onClick={() => {
+                    setSelectedEntity(ac);
+                    setChaseAircraftId(ac.id);
+                  }}
+                  className={`flex items-center justify-between p-2 rounded-xl text-left transition-all border cursor-pointer ${
+                    chaseAircraftId === ac.id
+                      ? 'bg-cyan-500/20 border-cyan-400 text-white shadow-md'
+                      : 'bg-slate-950/40 border-white/5 text-slate-300 hover:bg-white/5'
                   }`}
                 >
-                  <div className="w-2 h-2 rounded-full" style={{ backgroundColor: layer.color }} />
-                  <span style={{ color: selectedLayer === layer.value ? layer.color : '#9ca3af' }}>{layer.label}</span>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-sm">
+                      {ac.type === 'FIGHTER' ? '✈️' : ac.type === 'DRONE' ? '🛰️' : '🛫'}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold truncate flex items-center gap-1.5">
+                        <span>{ac.callsign}</span>
+                        <span className={`text-[9px] px-1 rounded font-mono ${
+                          ac.country === 'IN' ? 'bg-sky-500/20 text-sky-300' : 'bg-red-500/20 text-red-300'
+                        }`}>
+                          {ac.country}
+                        </span>
+                      </div>
+                      <div className="text-[10px] text-slate-400 font-mono truncate">
+                        {ac.modelName} • M{ac.mach}
+                      </div>
+                    </div>
+                  </div>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-500/20">
+                    Track
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Defense Umbrella Tiers */}
+          <div className="card p-4 border border-white/10 bg-slate-900/60 backdrop-blur-xl">
+            <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2.5">
+              Defense Umbrella Tiers
+            </h3>
+            <div className="grid grid-cols-2 gap-1.5">
+              {[
+                { id: 'ALL', label: 'All Systems', color: '#38bdf8', count: STRATEGIC_DEFENCE_SYSTEMS.length },
+                { id: 'LONG_RANGE', label: 'S-400 (400km)', color: '#ef4444', count: 4 },
+                { id: 'MEDIUM_RANGE', label: 'Barak-8 (100km)', color: '#f59e0b', count: 6 },
+                { id: 'SHORT_RANGE', label: 'Akash (80km)', color: '#10b981', count: 8 }
+              ].map(cat => (
+                <button
+                  key={cat.id}
+                  onClick={() => setFilterCategory(cat.id)}
+                  className={`px-3 py-2 rounded-xl text-left text-xs transition-all border ${
+                    filterCategory === cat.id
+                      ? 'bg-white/10 text-white border-white/20 shadow-md'
+                      : 'bg-slate-950/40 text-slate-400 border-white/5 hover:bg-white/5'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full" style={{ backgroundColor: cat.color }} />
+                      <span className="font-medium">{cat.label}</span>
+                    </span>
+                    <span className="font-mono text-[10px] text-slate-500">{cat.count}</span>
+                  </div>
                 </button>
               ))}
             </div>
           </div>
-
-          {/* Deployed Systems */}
-          <div className="card p-4">
-            <h3 className="text-xs font-semibold text-[#9ca3af] uppercase tracking-wider mb-3">Deployed Systems</h3>
-            <div className="space-y-2 max-h-[200px] overflow-y-auto">
-              {DEFENCE_PLACEMENTS.map(sys => (
-                <div key={sys.id} className="flex items-center gap-2 p-2 rounded hover:bg-white/[0.03] transition-colors">
-                  <div className="w-2 h-2 rounded-sm" style={{ backgroundColor: sys.color }} />
-                  <div className="flex-1">
-                    <div className="text-xs text-[#e5e7eb]">{sys.name}</div>
-                    <div className="text-[10px] text-[#4b5563]">Range: {sys.range * 100}km</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Strategic Zones */}
-          <div className="card p-4">
-            <h3 className="text-xs font-semibold text-[#9ca3af] uppercase tracking-wider mb-3">Key Zones</h3>
-            <div className="space-y-2 max-h-[200px] overflow-y-auto">
-              {STRATEGIC_ZONES.map(zone => (
-                <div key={zone.id} className="flex items-center justify-between p-2 rounded hover:bg-white/[0.03] transition-colors">
-                  <div className="flex items-center gap-2">
-                    <div className="w-2 h-2 rounded-full" style={{ backgroundColor: zone.color }} />
-                    <span className="text-xs text-[#e5e7eb]">{zone.name}</span>
-                  </div>
-                  <span className="text-[10px] font-mono text-[#6b7280]">{zone.type}</span>
-                </div>
-              ))}
-            </div>
-          </div>
         </div>
       </div>
-      
-      {/* 2s Hover Coordinate Tooltip */}
-      {hoverCoord && (
-        <div 
-          className="fixed z-50 pointer-events-none bg-[#0a0e17] border border-[#00ff88] text-[#00ff88] px-2 py-1 rounded text-xs font-mono shadow-[0_0_10px_rgba(0,255,136,0.3)] animate-fade-in-up"
-          style={{ top: hoverCoord.cy + 15, left: hoverCoord.cx + 15 }}
-        >
-          Coordinates: ({hoverCoord.x}, {hoverCoord.y})
-        </div>
-      )}
     </div>
   );
 }

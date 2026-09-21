@@ -14,36 +14,47 @@ interface StatCardProps {
   label: string;
   value: string | number;
   suffix?: string;
-  abbr: string;
+  subtitle?: string;
+  icon: React.ReactNode;
   color: string;
   delay: number;
   onClick?: () => void;
 }
 
 function StatCard({ 
-  label, value, suffix, abbr, color, delay, onClick 
+  label, value, suffix, subtitle, icon, color, delay, onClick 
 }: StatCardProps) {
   return (
     <div 
       onClick={onClick}
-      className={`stat-card card p-3 animate-fade-in-up ${onClick ? 'cursor-pointer hover:border-[rgba(56,189,248,0.25)] hover:shadow-[0_0_10px_rgba(56,189,248,0.06)]' : ''}`}
-      style={{ '--accent-color': color, animationDelay: `${delay}ms` } as React.CSSProperties}
+      className={`card p-4 rounded-2xl bg-white/[0.04] border border-white/10 backdrop-blur-2xl transition-all duration-200 shadow-[0_8px_24px_rgba(0,0,0,0.3),inset_0_1px_0_0_rgba(255,255,255,0.12)] animate-fade-in-up ${
+        onClick ? 'hover:bg-white/[0.07] hover:border-white/20 cursor-pointer active:scale-[0.98] group' : ''
+      }`}
+      style={{ animationDelay: `${delay}ms` }}
     >
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-[10px] text-[#64748b] uppercase tracking-[0.08em] font-mono mb-1.5">{label}</p>
-          <div className="flex items-baseline gap-1">
-            <span className="text-xl font-bold font-mono" style={{ color }}>{value}</span>
-            {suffix && <span className="text-[11px] text-[#475569] font-mono">{suffix}</span>}
-          </div>
+      <div className="flex items-start justify-between mb-2">
+        <div 
+          className="w-8 h-8 rounded-xl flex items-center justify-center border border-white/10 shadow-sm"
+          style={{ backgroundColor: `${color}18`, color }}
+        >
+          {icon}
         </div>
-        <div className="text-[10px] font-mono font-semibold text-[#475569] bg-[#1b2340] px-1.5 py-0.5 border border-[rgba(148,163,184,0.06)]">{abbr}</div>
+        {onClick && (
+          <span className="text-neutral-500 group-hover:text-neutral-200 transition-colors text-xs font-semibold">
+            →
+          </span>
+        )}
       </div>
-      {onClick && (
-        <div className="absolute bottom-1 right-1.5 text-[8px] text-[#475569] font-mono tracking-wider opacity-0 hover:opacity-100 transition-opacity">
-          CLICK TO INSPECT
+      <div>
+        <p className="text-[11px] text-neutral-400 font-medium tracking-tight mb-0.5">{label}</p>
+        <div className="flex items-baseline gap-1">
+          <span className="text-2xl font-semibold tracking-tight text-white">{value}</span>
+          {suffix && <span className="text-xs text-neutral-400 font-sans">{suffix}</span>}
         </div>
-      )}
+        {subtitle && (
+          <p className="text-[10px] text-neutral-500 mt-1 font-sans truncate">{subtitle}</p>
+        )}
+      </div>
     </div>
   );
 }
@@ -780,80 +791,87 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-4">
-      {/* Header Panel */}
-      <div className="card p-4 border-[rgba(56,189,248,0.15)] relative overflow-hidden">
-        {/* Glow corner line */}
-        <div className="absolute top-0 right-0 w-24 h-24 bg-[radial-gradient(circle,rgba(56,189,248,0.06)_0%,transparent_70%)] pointer-events-none" />
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+      {/* Header Panel - Apple Frosted Command Surface */}
+      <div className="card p-5 border-white/[0.08] relative overflow-hidden bg-gradient-to-r from-[#0e1424]/80 via-[#0a0f1d]/80 to-[#0e1424]/80 shadow-[0_8px_32px_-8px_rgba(0,0,0,0.5)]">
+        {/* Ambient glow */}
+        <div className="absolute -top-16 -right-16 w-56 h-56 bg-sky-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2.5">
               <span className="status-dot status-active animate-pulse" />
-              <h1 className="text-base font-bold text-[#cbd5e1] tracking-wide uppercase font-mono">
-                C2 Operations Center — COMMAND CONSOLE
+              <h1 className="text-base font-bold text-slate-100 tracking-tight">
+                C2 Operations Center <span className="text-slate-400 font-normal">| Command Console</span>
               </h1>
             </div>
-            <p className="text-[11px] text-[#475569] font-mono mt-0.5">
-              IADES — Indian Air Defence Educational Simulator // DEFCON STATUS: {defcon} // LIVE TACTICAL DEPLOYMENT
+            <p className="text-xs text-slate-400 mt-1 flex flex-wrap items-center gap-2">
+              <span>IADES Air Defence Platform</span>
+              <span className="text-slate-600">•</span>
+              <span className="text-sky-400 font-mono text-[11px]">DEFCON {defcon}</span>
+              <span className="text-slate-600">•</span>
+              <span className="text-emerald-400 text-[11px] font-medium flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                Live Deployment
+              </span>
             </p>
           </div>
           
           {/* Operations Toolbar */}
           <div className="flex flex-wrap items-center gap-3">
-            {/* DEFCON Selector */}
-            <div className="flex items-center bg-[#0b0f19] border border-[rgba(148,163,184,0.08)] px-2 py-1 gap-1.5 rounded-sm">
-              <span className="text-[9px] font-mono text-[#64748b] tracking-wider mr-1">DEFCON:</span>
+            {/* DEFCON Selector - Apple Segmented Control */}
+            <div className="segmented-control">
+              <span className="text-[10px] font-semibold text-slate-400 tracking-wider px-2 uppercase">DEFCON</span>
               <button 
                 onClick={() => { setDefcon('3'); addLog('DEFCON alert set to level 3 (Normal Operations).', 'info'); }}
-                className={`text-[9px] font-mono font-bold px-1.5 py-0.5 transition-colors ${defcon === '3' ? 'bg-[#4ade80] text-[#0b0f19]' : 'text-[#64748b] hover:text-[#cbd5e1]'}`}
+                className={`segmented-btn ${defcon === '3' ? '!bg-emerald-500/20 !text-emerald-300 font-bold border border-emerald-500/30 shadow-sm' : ''}`}
               >
                 3
               </button>
               <button 
                 onClick={() => { setDefcon('2'); addLog('DEFCON level 2 declared. Heightened scanning and missile speed limits updated.', 'warning'); }}
-                className={`text-[9px] font-mono font-bold px-1.5 py-0.5 transition-colors ${defcon === '2' ? 'bg-[#f59e0b] text-[#0b0f19]' : 'text-[#64748b] hover:text-[#cbd5e1]'}`}
+                className={`segmented-btn ${defcon === '2' ? '!bg-amber-500/20 !text-amber-300 font-bold border border-amber-500/30 shadow-sm' : ''}`}
               >
                 2
               </button>
               <button 
                 onClick={() => { setDefcon('1'); addLog('DEFCON LEVEL 1 DECLARED. Maximum threat readiness active.', 'critical'); }}
-                className={`text-[9px] font-mono font-bold px-1.5 py-0.5 transition-colors ${defcon === '1' ? 'bg-[#dc2626] text-[#cbd5e1]' : 'text-[#64748b] hover:text-[#cbd5e1]'}`}
+                className={`segmented-btn ${defcon === '1' ? '!bg-red-500/25 !text-red-300 font-bold border border-red-500/30 shadow-sm animate-pulse' : ''}`}
               >
                 1
               </button>
             </div>
 
-            {/* Weapons Override State Selector */}
-            <div className="flex items-center bg-[#0b0f19] border border-[rgba(148,163,184,0.08)] px-2 py-1 gap-1.5 rounded-sm">
-              <span className="text-[9px] font-mono text-[#64748b] tracking-wider mr-1">WEAPONS:</span>
+            {/* Weapons Override State Selector - Apple Segmented Control */}
+            <div className="segmented-control">
+              <span className="text-[10px] font-semibold text-slate-400 tracking-wider px-2 uppercase">WEAPONS</span>
               <button 
                 onClick={() => { setWeaponsState('SAFE'); addLog('Weapons System SAFE: Launch overrides locked.', 'warning'); }}
-                className={`text-[9px] font-mono font-bold px-1 py-0.5 transition-colors ${weaponsState === 'SAFE' ? 'bg-[#eab308] text-[#0b0f19]' : 'text-[#64748b] hover:text-[#cbd5e1]'}`}
+                className={`segmented-btn ${weaponsState === 'SAFE' ? '!bg-amber-500/20 !text-amber-300 font-bold border border-amber-500/30 shadow-sm' : ''}`}
               >
                 SAFE
               </button>
               <button 
                 onClick={() => { setWeaponsState('HOLD'); addLog('Weapons System HOLD: Manual salvo authorization active.', 'info'); }}
-                className={`text-[9px] font-mono font-bold px-1 py-0.5 transition-colors ${weaponsState === 'HOLD' ? 'bg-[#38bdf8] text-[#0b0f19]' : 'text-[#64748b] hover:text-[#cbd5e1]'}`}
+                className={`segmented-btn ${weaponsState === 'HOLD' ? '!bg-sky-500/20 !text-sky-300 font-bold border border-sky-500/30 shadow-sm' : ''}`}
               >
                 HOLD
               </button>
               <button 
                 onClick={() => { setWeaponsState('FREE'); addLog('WARNING: WEAPONS FREE DECLARED. AUTOMATIC SALVO LAUNCH ENABLED.', 'critical'); }}
-                className={`text-[9px] font-mono font-bold px-1 py-0.5 transition-colors ${weaponsState === 'FREE' ? 'bg-[#dc2626] text-[#cbd5e1] animate-pulse' : 'text-[#64748b] hover:text-[#cbd5e1]'}`}
+                className={`segmented-btn ${weaponsState === 'FREE' ? '!bg-red-500/25 !text-red-300 font-bold border border-red-500/40 shadow-sm animate-pulse' : ''}`}
               >
                 AUTO-FIRE
               </button>
             </div>
 
-            {/* Spawn Trigger Buttons */}
+            {/* Spawn Trigger Buttons - Apple Tactile Pills */}
             <button 
               onClick={() => spawnThreat()}
-              className="btn-secondary py-1 px-3 text-[10px] flex items-center gap-1.5 rounded-sm font-mono border-[rgba(245,158,11,0.25)] text-[#f59e0b]"
+              className="btn-secondary py-1.5 px-3.5 text-xs font-semibold rounded-full border-amber-500/30 text-amber-300 hover:bg-amber-500/10 active:scale-95"
             >
-              <svg className="w-3 h-3 text-[#f59e0b]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
               </svg>
-              INJECT THREAT
+              Inject Threat
             </button>
             <button 
               onClick={() => {
@@ -861,9 +879,9 @@ export default function DashboardPage() {
                 setTimeout(() => spawnThreat('UAV'), 400);
                 setTimeout(() => spawnThreat('UAV'), 800);
               }}
-              className="btn-secondary py-1 px-3 text-[10px] flex items-center gap-1.5 rounded-sm font-mono border-[rgba(220,38,38,0.25)] text-[#dc2626]"
+              className="btn-secondary py-1.5 px-3.5 text-xs font-semibold rounded-full border-rose-500/30 text-rose-300 hover:bg-rose-500/10 active:scale-95"
             >
-              UAV SWARM
+              UAV Swarm
             </button>
             <button 
               onClick={() => {
@@ -872,17 +890,17 @@ export default function DashboardPage() {
                 setSelectedThreatId(null);
                 addLog('Radar grid cleared. Target tracks reset.', 'info');
               }}
-              className="btn-ghost py-1 px-2 text-[10px] font-mono rounded-sm text-[#64748b]"
+              className="btn-ghost py-1.5 px-3 text-xs rounded-full text-slate-400 hover:text-slate-200 active:scale-95"
             >
-              CLEAR GRID
+              Clear Grid
             </button>
 
-            {/* Time / Date Clock */}
-            <div className="text-right pl-3 border-l border-[rgba(148,163,184,0.1)] hide-mobile font-mono">
-              <div className="text-xs font-semibold text-[#38bdf8] tracking-wider leading-none">
+            {/* Time / Date Clock - Apple Tabular Clock */}
+            <div className="text-right pl-3 border-l border-white/[0.08] hide-mobile">
+              <div className="text-xs font-semibold text-sky-400 font-mono tracking-wider tabular-nums">
                 {currentTime ? currentTime.toLocaleTimeString('en-IN', { hour12: false }) : '--:--:--'}
               </div>
-              <div className="text-[9px] text-[#475569] mt-0.5 leading-none">
+              <div className="text-[10px] text-slate-400 mt-0.5">
                 {currentTime ? currentTime.toLocaleDateString('en-IN', { weekday: 'short', month: 'short', day: 'numeric' }) : '—'}
               </div>
             </div>
@@ -892,12 +910,95 @@ export default function DashboardPage() {
 
       {/* Stats Cards Row */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-        <StatCard label="Active Simulations" value={stats?.activeSimulations ?? 3} abbr="SIM" color="#38bdf8" delay={0} />
-        <StatCard label="Operators Online" value={operators.length} abbr="USR" color="#4ade80" delay={40} onClick={() => setActiveModal('operators')} />
-        <StatCard label="Defence Systems" value={procuredList.length} abbr="DEF" color="#d97706" delay={80} onClick={() => setActiveModal('inventory')} />
-        <StatCard label="Threat Profiles" value={stats?.totalThreats ?? 19} abbr="THR" color="#dc2626" delay={120} onClick={() => setActiveModal('threats')} />
-        <StatCard label="Interception rate" value={stats?.avgInterceptionRate ? `${(stats.avgInterceptionRate * 100).toFixed(0)}%` : '82%'} abbr="PK" color="#7c3aed" delay={160} />
-        <StatCard label="Available Budget" value={`$${budget}M`} abbr="USD" color="#4f46e5" delay={200} onClick={() => setActiveModal('catalog')} />
+        <StatCard
+          label="Active Simulations"
+          value={stats?.activeSimulations ?? 3}
+          subtitle="Real-time wargames"
+          color="#0a84ff"
+          delay={0}
+          icon={(
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <rect x="2" y="3" width="20" height="14" rx="2" />
+              <line x1="8" y1="21" x2="16" y2="21" />
+              <line x1="12" y1="17" x2="12" y2="21" />
+            </svg>
+          )}
+        />
+        <StatCard
+          label="Operators Online"
+          value={operators.length}
+          subtitle="Controllers on duty"
+          color="#30d158"
+          delay={40}
+          onClick={() => setActiveModal('operators')}
+          icon={(
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M23 21v-2a4 4 0 00-3-3.87" />
+              <path d="M16 3.13a4 4 0 010 7.75" />
+            </svg>
+          )}
+        />
+        <StatCard
+          label="Defense Regiments"
+          value={procuredList.length}
+          subtitle="Active SAM & Radar"
+          color="#ff9f0a"
+          delay={80}
+          onClick={() => setActiveModal('inventory')}
+          icon={(
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            </svg>
+          )}
+        />
+        <StatCard
+          label="Threat Signatures"
+          value={stats?.totalThreats ?? 19}
+          subtitle="Classified contacts"
+          color="#ff453a"
+          delay={120}
+          onClick={() => setActiveModal('threats')}
+          icon={(
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="8" x2="12" y2="12" />
+              <line x1="12" y1="16" x2="12.01" y2="16" />
+            </svg>
+          )}
+        />
+        <StatCard
+          label="Interception Rate"
+          value={stats?.avgInterceptionRate ? `${(stats.avgInterceptionRate * 100).toFixed(0)}%` : '82%'}
+          subtitle="Kinetic Pk resolution"
+          color="#bf5af2"
+          delay={160}
+          icon={(
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="22" y1="12" x2="18" y2="12" />
+              <line x1="6" y1="12" x2="2" y2="12" />
+              <line x1="12" y1="6" x2="12" y2="2" />
+              <line x1="12" y1="22" x2="12" y2="18" />
+            </svg>
+          )}
+        />
+        <StatCard
+          label="Available Budget"
+          value={`$${budget}M`}
+          subtitle="Shield capital pool"
+          color="#5e5ce6"
+          delay={200}
+          onClick={() => setActiveModal('catalog')}
+          icon={(
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <rect x="2" y="4" width="20" height="16" rx="2" />
+              <line x1="12" y1="8" x2="12" y2="16" />
+              <line x1="8" y1="12" x2="16" y2="12" />
+            </svg>
+          )}
+        />
       </div>
 
       {/* Main Grid */}
@@ -911,23 +1012,23 @@ export default function DashboardPage() {
             
             {/* Column 1 & 2: Radar Canvas Screen */}
             <div className="md:col-span-2 flex flex-col justify-between">
-              <div className="flex items-center justify-between mb-3 border-b border-[rgba(148,163,184,0.06)] pb-1.5">
-                <h3 className="text-[10px] font-mono font-semibold text-[#64748b] uppercase tracking-[0.1em] flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#38bdf8] animate-ping" />
+              <div className="flex items-center justify-between mb-3 border-b border-white/[0.06] pb-2">
+                <h3 className="text-xs font-semibold text-slate-300 tracking-tight flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-sky-400 animate-pulse shadow-[0_0_8px_rgba(56,189,248,0.8)]" />
                   Tactical Air Defense Radar Sweep
                 </h3>
                 
                 {/* Radar controls */}
-                <div className="flex items-center gap-2">
-                  <span className="text-[8px] font-mono text-[#475569] uppercase">Sweep speed:</span>
+                <div className="flex items-center gap-2.5">
+                  <span className="text-[10px] text-slate-400 font-medium">Speed:</span>
                   <input 
                     type="range" min="1" max="5" value={radarSweepSpeed} 
                     onChange={(e) => setRadarSweepSpeed(Number(e.target.value))} 
-                    className="w-16 h-1" 
+                    className="w-16 h-1 cursor-pointer" 
                   />
                   <button 
                     onClick={() => setRadarSweepActive(!radarSweepActive)} 
-                    className="text-[9px] font-mono font-semibold px-1.5 py-0.5 border border-[rgba(148,163,184,0.12)] text-[#cbd5e1] rounded-xs"
+                    className="text-[10px] font-semibold px-2.5 py-0.5 border border-white/15 bg-white/[0.06] text-slate-200 rounded-full hover:bg-white/10 active:scale-95 transition-all"
                   >
                     {radarSweepActive ? 'PAUSE' : 'SCAN'}
                   </button>
@@ -935,15 +1036,15 @@ export default function DashboardPage() {
               </div>
 
               {/* Radar Secondary Controls (Filters & Jamming) */}
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-3 bg-[#0b0f19] p-2 border border-[rgba(148,163,184,0.04)] text-[9px] font-mono">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3 bg-white/[0.03] p-2 rounded-xl border border-white/[0.07] text-[10px]">
                 {/* Threat Filter */}
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[#64748b]">FILTER:</span>
+                  <span className="text-slate-400 font-medium text-[9px] uppercase tracking-wider">FILTER:</span>
                   {(['ALL', 'BALLISTIC_MISSILE', 'CRUISE_MISSILE', 'UAV'] as const).map(f => (
                     <button
                       key={f}
                       onClick={() => setThreatFilter(f)}
-                      className={`px-1.5 py-0.5 border border-transparent transition-colors rounded-xs ${threatFilter === f ? 'bg-[#38bdf8] text-[#0b0f19] font-bold' : 'text-[#64748b] hover:text-[#cbd5e1]'}`}
+                      className={`px-2 py-0.5 rounded-md transition-all font-medium ${threatFilter === f ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30 shadow-sm' : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.05]'}`}
                     >
                       {f === 'ALL' ? 'ALL' : f === 'BALLISTIC_MISSILE' ? 'BM' : f === 'CRUISE_MISSILE' ? 'CM' : 'UAV'}
                     </button>
@@ -957,12 +1058,12 @@ export default function DashboardPage() {
                     setEcmJamming(next);
                     addLog(next ? 'WARNING: Hostile jamming/ECM active. Defense lock probabilities degraded.' : 'ECM Jamming cleared. Radar clarity restored.', next ? 'warning' : 'info');
                   }}
-                  className={`px-2 py-0.5 border transition-all rounded-xs font-bold flex items-center gap-1
+                  className={`px-2.5 py-0.5 rounded-full border transition-all text-[10px] font-semibold flex items-center gap-1.5 active:scale-95
                     ${ecmJamming 
-                      ? 'border-[#be123c] bg-[rgba(190,18,60,0.15)] text-[#ef4444] animate-pulse'
-                      : 'border-[rgba(148,163,184,0.15)] text-[#64748b] hover:text-[#cbd5e1]'}`}
+                      ? 'border-rose-500/40 bg-rose-500/20 text-rose-300 animate-pulse shadow-[0_0_12px_rgba(244,63,94,0.3)]'
+                      : 'border-white/10 bg-white/[0.04] text-slate-400 hover:text-slate-200 hover:border-white/20'}`}
                 >
-                  <span className={`w-1.5 h-1.5 rounded-full ${ecmJamming ? 'bg-[#ef4444]' : 'bg-[#475569]'}`} />
+                  <span className={`w-1.5 h-1.5 rounded-full ${ecmJamming ? 'bg-rose-400 shadow-[0_0_6px_rgba(244,63,94,0.8)]' : 'bg-slate-500'}`} />
                   ECM JAMMING
                 </button>
               </div>
@@ -1171,10 +1272,10 @@ export default function DashboardPage() {
             </div>
 
             {/* Column 3: Tactical Target Inspector Panel */}
-            <div className="border-l border-[rgba(148,163,184,0.06)] pl-4 flex flex-col justify-between">
+            <div className="border-l border-white/[0.08] pl-4 flex flex-col justify-between">
               <div>
-                <h4 className="text-[10px] font-mono font-semibold text-[#64748b] uppercase tracking-[0.08em] mb-2 border-b border-[rgba(148,163,184,0.06)] pb-1">
-                  Tactical Inspector
+                <h4 className="text-xs font-semibold text-neutral-300 tracking-tight mb-2 border-b border-white/[0.08] pb-1 font-sans">
+                  Tactical Target Inspector
                 </h4>
                 
                 {selectedThreatId ? (
@@ -1225,51 +1326,51 @@ export default function DashboardPage() {
                           </div>
                         </div>
 
-                        <div className="space-y-1 text-[9px] border-t border-b border-[rgba(148,163,184,0.06)] py-1.5 my-1 bg-[#0b0f19] p-1.5 rounded-xs">
-                          <div className="flex justify-between text-[#64748b]">
+                        <div className="space-y-1.5 text-[9.5px] border-t border-b border-white/[0.06] py-2 my-1.5 bg-white/[0.03] p-2.5 rounded-xl">
+                          <div className="flex justify-between text-slate-400">
                             <span>IFF IDENT:</span>
-                            <span className="font-bold" style={{ color: target.type === 'FIGHTER_AIRCRAFT' ? '#38bdf8' : '#ef4444' }}>
+                            <span className="font-semibold" style={{ color: target.type === 'FIGHTER_AIRCRAFT' ? '#38bdf8' : '#ff453a' }}>
                               {target.type === 'FIGHTER_AIRCRAFT' ? 'SQUAWK 3450 (MIL)' : 'NO RESPONSE (HOSTILE)'}
                             </span>
                           </div>
-                          <div className="flex justify-between text-[#64748b]">
-                            <span>POSITION:</span>
-                            <span className="font-mono text-right text-[8px] text-[#cbd5e1]">
+                          <div className="flex justify-between text-slate-400">
+                            <span>COORDINATES:</span>
+                            <span className="font-mono text-right text-[9px] text-slate-200">
                               {(28.6139 - (target.y - 50) * 0.09).toFixed(4)}°N / {(77.2090 + (target.x - 50) * 0.09).toFixed(4)}°E
                             </span>
                           </div>
-                          <div className="flex justify-between text-[#64748b]">
+                          <div className="flex justify-between text-slate-400">
                             <span>HEADING:</span>
-                            <span className="text-[#cbd5e1]">{target.heading.toFixed(0)}° (NORTH)</span>
+                            <span className="text-slate-200">{target.heading.toFixed(0)}° (NORTH)</span>
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-2 text-[10px] bg-[#0b0f19] p-1.5 border border-[rgba(148,163,184,0.04)]">
+                        <div className="grid grid-cols-2 gap-2 text-[10px] bg-white/[0.03] p-2.5 rounded-xl border border-white/[0.06]">
                           <div>
-                            <span className="text-[#475569] block text-[8px] uppercase">Range</span>
-                            <span className="font-semibold text-[#cbd5e1]">{target.distance.toFixed(0)} km</span>
+                            <span className="text-slate-400 block text-[8.5px] uppercase font-medium">Range</span>
+                            <span className="font-semibold text-slate-200 font-mono">{target.distance.toFixed(0)} km</span>
                           </div>
                           <div>
-                            <span className="text-[#475569] block text-[8px] uppercase">Speed</span>
-                            <span className="font-semibold text-[#cbd5e1]">Mach {target.speed.toFixed(1)}</span>
+                            <span className="text-slate-400 block text-[8.5px] uppercase font-medium">Speed</span>
+                            <span className="font-semibold text-slate-200 font-mono">Mach {target.speed.toFixed(1)}</span>
                           </div>
                           <div className="mt-1">
-                            <span className="text-[#475569] block text-[8px] uppercase">Altitude</span>
-                            <span className="font-semibold text-[#cbd5e1]">{target.altitude >= 1000 ? `${(target.altitude/1000).toFixed(1)} km` : `${target.altitude} m`}</span>
+                            <span className="text-slate-400 block text-[8.5px] uppercase font-medium">Altitude</span>
+                            <span className="font-semibold text-slate-200 font-mono">{target.altitude >= 1000 ? `${(target.altitude/1000).toFixed(1)} km` : `${target.altitude} m`}</span>
                           </div>
                           <div className="mt-1">
-                            <span className="text-[#475569] block text-[8px] uppercase">Radar RCS</span>
-                            <span className="font-semibold text-[#cbd5e1]">{target.rcs.toFixed(2)} m²</span>
+                            <span className="text-slate-400 block text-[8.5px] uppercase font-medium">Radar RCS</span>
+                            <span className="font-semibold text-slate-200 font-mono">{target.rcs.toFixed(2)} m²</span>
                           </div>
                         </div>
 
                         <div>
-                          <label className="block text-[8px] text-[#64748b] uppercase mb-1">Select Countermeasure:</label>
+                          <label className="block text-[9px] text-slate-400 uppercase font-medium mb-1">Select Countermeasure:</label>
                           <select 
                             value={selectedSystemId}
                             onChange={(e) => setSelectedSystemId(e.target.value)}
                             disabled={target.status === 'ENGAGED'}
-                            className="input-field py-1 px-1.5 text-[10px] leading-tight select-custom font-mono"
+                            className="input-field py-1.5 px-3 text-xs leading-tight font-mono rounded-xl"
                           >
                             {procuredList.length === 0 ? (
                               <option value="">No Active Systems</option>
@@ -1284,22 +1385,22 @@ export default function DashboardPage() {
                         </div>
 
                         {selectedSystem && (
-                          <div className="text-[10px] bg-[#1b2340] p-2 border border-[rgba(56,189,248,0.1)]">
-                            <div className="flex justify-between text-[9px] text-[#64748b] mb-1">
+                          <div className="text-[10.5px] bg-white/[0.04] p-3 rounded-xl border border-white/[0.08]">
+                            <div className="flex justify-between text-[9.5px] text-slate-400 mb-1.5 font-sans">
                               <span>INTERCEPT ESTIMATE:</span>
-                              <span className="font-semibold text-[#38bdf8]">{selectedSystem.name}</span>
+                              <span className="font-semibold text-sky-400">{selectedSystem.name}</span>
                             </div>
                             <div className="flex items-center justify-between">
-                              <span className="text-[11px] font-semibold text-[#cbd5e1]">Pk Probability:</span>
-                              <span className="text-xs font-bold text-[#4ade80]">{(displayProbability * 100).toFixed(0)}%</span>
+                              <span className="text-xs font-semibold text-slate-200 font-sans">Pk Probability:</span>
+                              <span className="text-sm font-bold text-emerald-400 font-mono">{(displayProbability * 100).toFixed(0)}%</span>
                             </div>
                             {ecmJamming && (
-                              <div className="text-[8px] text-[#ef4444] font-mono mt-1 text-center animate-pulse">
+                              <div className="text-[9px] text-rose-400 font-mono mt-1 text-center animate-pulse">
                                 ⚠ ECM JAMMING ACTIVE (-20% PK DEGRADATION)
                               </div>
                             )}
-                            <div className="w-full bg-[#0b0f19] h-1 mt-1.5 overflow-hidden">
-                              <div className="h-full bg-[#4ade80] transition-all duration-300" style={{ width: `${displayProbability * 100}%` }} />
+                            <div className="progress-bar mt-2 h-1.5">
+                              <div className="progress-fill bg-emerald-400" style={{ width: `${displayProbability * 100}%` }} />
                             </div>
                           </div>
                         )}
@@ -1307,16 +1408,16 @@ export default function DashboardPage() {
                         <button
                           onClick={fireInterceptor}
                           disabled={target.status === 'ENGAGED' || procuredList.length === 0}
-                          className={`w-full py-1.5 text-[10px] font-bold text-[#0b0f19] uppercase tracking-wider rounded-sm font-mono flex items-center justify-center gap-1
+                          className={`w-full py-2 text-xs font-semibold uppercase tracking-wider rounded-xl transition-all duration-150 flex items-center justify-center gap-2 active:scale-95
                             ${target.status === 'ENGAGED' 
-                              ? 'bg-[#475569] text-[#cbd5e1] cursor-not-allowed'
+                              ? 'bg-slate-700/50 text-slate-300 border border-white/10 cursor-not-allowed'
                               : procuredList.length === 0
-                                ? 'bg-[#1b2340] text-[#475569] cursor-not-allowed'
-                                : 'bg-[#38bdf8] hover:bg-[#0ea5e9]'}`}
+                                ? 'bg-white/[0.05] text-slate-500 border border-white/[0.08] cursor-not-allowed'
+                                : 'btn-primary shadow-[0_4px_16px_rgba(56,189,248,0.35)]'}`}
                         >
                           {target.status === 'ENGAGED' ? (
                             <>
-                              <span className="w-2 h-2 rounded-full bg-[#cbd5e1] animate-ping" />
+                              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
                               SALVO ENGAGED
                             </>
                           ) : (
@@ -1327,22 +1428,22 @@ export default function DashboardPage() {
                     );
                   })()
                 ) : (
-                  <div className="flex flex-col items-center justify-center h-48 border border-dashed border-[rgba(148,163,184,0.08)] bg-[rgba(148,163,184,0.01)] text-center px-4">
-                    <svg className="w-6 h-6 text-[#475569] mb-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <div className="flex flex-col items-center justify-center h-48 border border-dashed border-white/10 bg-white/[0.02] rounded-2xl text-center px-4">
+                    <svg className="w-7 h-7 text-slate-500 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <circle cx="12" cy="12" r="10" strokeDasharray="3 3" />
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 8v4l3 3" />
                     </svg>
-                    <p className="text-[10px] text-[#64748b] font-mono leading-relaxed">
-                      Select an incoming threat dot on the radar sweep grid to assign intercept batteries and inspect telemetry.
+                    <p className="text-xs text-slate-400 leading-relaxed max-w-[200px]">
+                      Select an incoming threat dot on the radar sweep grid to inspect telemetry and assign intercept batteries.
                     </p>
                   </div>
                 )}
               </div>
 
               {/* Radar Status Foot */}
-              <div className="mt-4 pt-2 border-t border-[rgba(148,163,184,0.06)] text-[9px] font-mono text-[#475569] flex justify-between">
-                <span>SYSTEM LOCKS: {threats.filter(t => t.status === 'ENGAGED').length}</span>
-                <span>ACTIVE TRACKS: {threats.length}</span>
+              <div className="mt-4 pt-3 border-t border-white/[0.06] text-[10px] font-mono text-slate-400 flex justify-between">
+                <span>LOCKS: <strong className="text-slate-200">{threats.filter(t => t.status === 'ENGAGED').length}</strong></span>
+                <span>TRACKS: <strong className="text-slate-200">{threats.length}</strong></span>
               </div>
             </div>
           </div>
@@ -1350,10 +1451,10 @@ export default function DashboardPage() {
           {/* Threat Assessment & PK Countermeasure Matrix */}
           <div className="card p-4">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-[10px] font-mono font-semibold text-[#64748b] uppercase tracking-[0.1em]">
-                Threat Assessment & PK Matrix Calculator
+              <h3 className="text-xs font-semibold text-neutral-200 tracking-tight font-sans">
+                Threat Assessment & Interception Envelope
               </h3>
-              <span className="text-[8px] font-mono text-[#475569]">CLICK ROWS FOR INTELLIGENCE DETAILS</span>
+              <span className="text-[10px] font-sans text-neutral-400">Click rows for intelligence details</span>
             </div>
             
             <div className="overflow-x-auto">
@@ -1446,18 +1547,18 @@ export default function DashboardPage() {
         <div className="space-y-4">
           
           {/* Sector Coverage Map card */}
-          <div className="card p-4">
-            <h3 className="text-[10px] font-mono font-semibold text-[#64748b] uppercase tracking-[0.1em] mb-3">
+          <div className="card p-5">
+            <h3 className="text-xs font-semibold text-slate-300 tracking-tight mb-3">
               Sector Coverage & Tactical Deployment
             </h3>
 
-            {/* Interactive Sector Graphic Map (using flex grid representation) */}
-            <div className="grid grid-cols-3 gap-2 bg-[#0b0f19] p-3 border border-[rgba(148,163,184,0.06)] rounded-sm mb-4 relative">
+            {/* Interactive Sector Graphic Map */}
+            <div className="grid grid-cols-3 gap-2 bg-white/[0.03] p-3 rounded-2xl border border-white/[0.08] mb-4 relative">
               {[
                 { key: 'Northern Sector', label: 'NORTH', style: 'col-span-3 text-center py-2' },
-                { key: 'Western Sector', label: 'WEST', style: 'py-3 text-left' },
-                { key: 'Central Region', label: 'CENTRAL', style: 'py-3 text-center bg-[#1b2340]/40' },
-                { key: 'Eastern Sector', label: 'EAST', style: 'py-3 text-right' },
+                { key: 'Western Sector', label: 'WEST', style: 'py-2.5 text-left' },
+                { key: 'Central Region', label: 'CENTRAL', style: 'py-2.5 text-center bg-white/[0.04]' },
+                { key: 'Eastern Sector', label: 'EAST', style: 'py-2.5 text-right' },
                 { key: 'Southern Sector', label: 'SOUTH', style: 'col-span-3 text-center py-2' }
               ].map(secItem => {
                 const isSelected = selectedSector === secItem.key;
@@ -1468,21 +1569,21 @@ export default function DashboardPage() {
                   <button
                     key={secItem.key}
                     onClick={() => setSelectedSector(secItem.key)}
-                    className={`font-mono transition-all text-xs rounded-xs border p-1.5 focus:outline-none flex flex-col items-center justify-center gap-1
+                    className={`transition-all duration-200 text-xs rounded-xl border p-2 focus:outline-none flex flex-col items-center justify-center gap-1 active:scale-95
                       ${secItem.style}
                       ${isSelected 
-                        ? 'border-[#38bdf8] bg-[rgba(56,189,248,0.06)] shadow-[0_0_8px_rgba(56,189,248,0.1)] text-[#38bdf8]' 
-                        : 'border-[rgba(148,163,184,0.08)] bg-[#131a2b] hover:border-[rgba(148,163,184,0.2)] text-[#64748b]'}`}
+                        ? 'border-sky-500/50 bg-sky-500/15 shadow-[0_0_12px_rgba(56,189,248,0.2)] text-sky-400 font-semibold' 
+                        : 'border-white/[0.08] bg-white/[0.02] hover:border-white/[0.16] hover:bg-white/[0.05] text-slate-400'}`}
                   >
-                    <span className="text-[9px] font-bold tracking-wider">{secItem.label}</span>
+                    <span className="text-[10px] font-semibold tracking-wider font-mono">{secItem.label}</span>
                     <span 
-                      className="text-[10px] font-mono font-bold" 
-                      style={{ color: sec.coverage >= 90 ? '#4ade80' : sec.coverage >= 75 ? '#f59e0b' : '#dc2626' }}
+                      className="text-xs font-mono font-bold" 
+                      style={{ color: sec.coverage >= 90 ? '#30d158' : sec.coverage >= 75 ? '#ff9f0a' : '#ff453a' }}
                     >
                       {sec.coverage}%
                     </span>
                     {activeSys && !isSelected && (
-                      <span className="text-[7px] text-[#475569] uppercase font-mono truncate max-w-full leading-none">
+                      <span className="text-[8px] text-slate-400 uppercase font-mono truncate max-w-full leading-none">
                         {activeSys.system.name.split(' ')[0]}
                       </span>
                     )}
@@ -1497,32 +1598,33 @@ export default function DashboardPage() {
                 const sec = sectors[selectedSector];
                 const activeSys = getSectorSystem(selectedSector);
                 return (
-                  <div className="bg-[#1b2340]/40 p-3 border border-[rgba(148,163,184,0.06)] space-y-2.5 font-mono text-[10px]">
-                    <div className="flex justify-between border-b border-[rgba(148,163,184,0.06)] pb-1.5">
-                      <span className="font-bold text-[#cbd5e1]">{sec.name}</span>
+                  <div className="bg-white/[0.03] p-3.5 rounded-2xl border border-white/[0.08] space-y-2.5 text-xs">
+                    <div className="flex justify-between items-center border-b border-white/[0.06] pb-2">
+                      <span className="font-semibold text-slate-100">{sec.name}</span>
                       <span className="badge" style={{ 
-                        color: sec.status === 'OPTIMAL' ? '#4ade80' : sec.status === 'SECURED' ? '#38bdf8' : sec.status === 'MODERATE' ? '#f59e0b' : '#dc2626',
-                        backgroundColor: 'transparent'
+                        color: sec.status === 'OPTIMAL' ? '#30d158' : sec.status === 'SECURED' ? '#38bdf8' : sec.status === 'MODERATE' ? '#ff9f0a' : '#ff453a',
+                        backgroundColor: 'rgba(255,255,255,0.06)',
+                        border: '1px solid rgba(255,255,255,0.1)'
                       }}>
                         {sec.status}
                       </span>
                     </div>
                     
-                    <p className="text-[#64748b] text-[9px] leading-relaxed italic">{sec.description}</p>
+                    <p className="text-slate-400 text-[11px] leading-relaxed italic">{sec.description}</p>
                     
-                    <div className="flex justify-between text-[11px] items-center">
-                      <span className="text-[#94a3b8]">Airspace Coverage:</span>
-                      <span className="font-bold text-sm" style={{ color: sec.coverage >= 90 ? '#4ade80' : sec.coverage >= 75 ? '#f59e0b' : '#dc2626' }}>
+                    <div className="flex justify-between text-xs items-center">
+                      <span className="text-slate-300">Airspace Coverage:</span>
+                      <span className="font-bold text-sm font-mono" style={{ color: sec.coverage >= 90 ? '#30d158' : sec.coverage >= 75 ? '#ff9f0a' : '#ff453a' }}>
                         {sec.coverage}%
                       </span>
                     </div>
 
                     <div>
-                      <label className="block text-[8px] text-[#64748b] uppercase mb-1">Station Battery:</label>
+                      <label className="block text-[10px] text-slate-400 uppercase font-medium mb-1">Station Battery:</label>
                       <select
                         value={activeSys ? activeSys.id : ''}
                         onChange={(e) => reevaluateSectorCoverage(selectedSector, e.target.value || null)}
-                        className="input-field py-1 px-1.5 text-[9px] leading-tight select-custom font-mono"
+                        className="input-field py-1.5 px-3 text-xs leading-tight rounded-xl"
                       >
                         <option value="">No Active Defense (Muted radar coverage)</option>
                         {procuredList.map(p => (
@@ -1539,40 +1641,40 @@ export default function DashboardPage() {
           </div>
 
           {/* Deployed Force Distribution & Procurement */}
-          <div className="card p-4">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-[10px] font-mono font-semibold text-[#64748b] uppercase tracking-[0.1em]">
+          <div className="card p-5">
+            <div className="flex items-center justify-between mb-3.5">
+              <h3 className="text-xs font-semibold text-slate-300 tracking-tight">
                 Active Force Distribution
               </h3>
               <button 
                 onClick={() => setActiveModal('catalog')}
-                className="text-[9px] font-mono font-bold text-[#38bdf8] hover:underline"
+                className="text-xs font-semibold text-sky-400 hover:text-sky-300 transition-colors"
               >
-                + PROCURE ASSETS
+                + Procure Assets
               </button>
             </div>
 
             <div className="space-y-3">
               {[
-                { key: 'LONG_RANGE', label: 'Strategic (LRAD)', color: '#dc2626', max: 5 },
-                { key: 'MEDIUM_RANGE', label: 'Tactical (MRAD)', color: '#d97706', max: 8 },
-                { key: 'SHORT_RANGE', label: 'Point Defense (SRAD)', color: '#16a34a', max: 8 },
-                { key: 'VERY_SHORT_RANGE', label: 'VSHORAD Manpads', color: '#0284c7', max: 6 },
-                { key: 'ANTI_DRONE', label: 'Anti-Drone Jammers', color: '#7c3aed', max: 6 },
-                { key: 'RADAR', label: 'Search Radars', color: '#4f46e5', max: 4 }
+                { key: 'LONG_RANGE', label: 'Strategic (LRAD)', color: '#ff453a', max: 5 },
+                { key: 'MEDIUM_RANGE', label: 'Tactical (MRAD)', color: '#ff9f0a', max: 8 },
+                { key: 'SHORT_RANGE', label: 'Point Defense (SRAD)', color: '#30d158', max: 8 },
+                { key: 'VERY_SHORT_RANGE', label: 'VSHORAD Manpads', color: '#0a84ff', max: 6 },
+                { key: 'ANTI_DRONE', label: 'Anti-Drone Jammers', color: '#bf5af2', max: 6 },
+                { key: 'RADAR', label: 'Search Radars', color: '#5e5ce6', max: 4 }
               ].map(cat => {
                 const count = getCategoryCount(cat.key);
                 const pct = (count / cat.max) * 100;
                 
                 return (
-                  <div key={cat.key} className="font-mono">
-                    <div className="flex justify-between text-[9px] mb-1">
-                      <span className="text-[#94a3b8]">{cat.label}</span>
-                      <span className="font-bold" style={{ color: cat.color }}>
+                  <div key={cat.key}>
+                    <div className="flex justify-between text-xs mb-1.5 font-sans">
+                      <span className="text-slate-300 font-medium">{cat.label}</span>
+                      <span className="font-semibold font-mono" style={{ color: cat.color }}>
                         {count}/{cat.max} Units
                       </span>
                     </div>
-                    <div className="progress-bar">
+                    <div className="progress-bar h-1.5">
                       <div 
                         className="progress-fill transition-all duration-500" 
                         style={{ width: `${Math.min(100, pct)}%`, background: cat.color }} 
@@ -1661,15 +1763,17 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Educational Platform Disclaimer */}
-      <div className="card p-3 border-[rgba(120,101,13,0.25)]">
-        <div className="flex items-start gap-2">
-          <svg className="w-3.5 h-3.5 text-[#d97706] mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
+      {/* Educational Platform Disclaimer - Apple Banner */}
+      <div className="card p-4 border-amber-500/20 bg-amber-500/[0.04]">
+        <div className="flex items-start gap-3">
+          <div className="w-5 h-5 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center flex-shrink-0 mt-0.5 border border-amber-500/30">
+            <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
           <div>
-            <p className="text-[10px] text-[#d97706] font-mono font-semibold tracking-[0.05em] mb-0.5">EDUCATIONAL PLATFORM DISCLAIMER</p>
-            <p className="text-[10px] text-[#475569] leading-relaxed font-mono">
+            <p className="text-xs text-amber-300 font-semibold tracking-wide mb-0.5">EDUCATIONAL PLATFORM DISCLAIMER</p>
+            <p className="text-xs text-slate-400 leading-relaxed">
               This platform is for educational and analytical purposes only. NOT a military planning tool.
               All calculations and formulas are simplified approximations sourced from publicly available educational documentation.
             </p>
@@ -1677,29 +1781,34 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* ---- OVERLAY MODALS ---- */}
+      {/* ---- OVERLAY MODALS (Apple Glass Sheets) ---- */}
       
       {/* 1. Operators Online Modal */}
       {activeModal === 'operators' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-fade-in-up">
-          <div className="card w-full max-w-md p-4 bg-[#0d1220] border-[rgba(56,189,248,0.2)]">
-            <div className="flex justify-between border-b border-[rgba(148,163,184,0.08)] pb-2 mb-3">
-              <h3 className="text-xs font-mono font-bold text-[#cbd5e1] uppercase tracking-wider">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xl p-4 animate-fade-in-up">
+          <div className="glass-light w-full max-w-md p-5 rounded-3xl border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.8),inset_0_1px_0_0_rgba(255,255,255,0.15)]">
+            <div className="flex justify-between items-center border-b border-white/[0.08] pb-3 mb-4">
+              <h3 className="text-sm font-semibold text-slate-100 tracking-tight">
                 Online Operators Roster
               </h3>
-              <button onClick={() => setActiveModal(null)} className="text-[#64748b] hover:text-[#cbd5e1] font-bold">×</button>
+              <button 
+                onClick={() => setActiveModal(null)} 
+                className="w-7 h-7 rounded-full bg-white/[0.08] hover:bg-white/[0.18] text-slate-300 hover:text-white flex items-center justify-center transition-all duration-150 active:scale-90"
+              >
+                ✕
+              </button>
             </div>
             
-            <div className="space-y-2 max-h-[250px] overflow-y-auto">
+            <div className="space-y-2.5 max-h-[300px] overflow-y-auto pr-1">
               {operators.map(op => (
-                <div key={op.id} className="flex justify-between items-center p-2 bg-[#131a2b] border border-[rgba(148,163,184,0.04)] font-mono text-[10px]">
+                <div key={op.id} className="flex justify-between items-center p-3 bg-white/[0.03] rounded-2xl border border-white/[0.07] text-xs">
                   <div>
-                    <span className="font-semibold text-[#cbd5e1] block">{op.name}</span>
-                    <span className="text-[8px] text-[#475569]">{op.id} // ACTIVE SESSION</span>
+                    <span className="font-semibold text-slate-100 block tracking-tight">{op.name}</span>
+                    <span className="text-[10px] text-slate-400 font-mono mt-0.5 block">{op.id} // ACTIVE</span>
                   </div>
                   <div className="text-right">
-                    <span className="badge badge-green text-[8px] mb-0.5">{op.role}</span>
-                    <span className="block text-[8px] text-[#64748b]">{op.stats?.simulationsRun || 0} SIMS RUN</span>
+                    <span className="badge badge-green text-[10px] mb-1">{op.role}</span>
+                    <span className="block text-[10px] text-slate-400 font-mono">{op.stats?.simulationsRun || 0} SIMS</span>
                   </div>
                 </div>
               ))}
@@ -1710,49 +1819,54 @@ export default function DashboardPage() {
 
       {/* 2. Deployed Systems Inventory & Upgrade Refit Modal */}
       {activeModal === 'inventory' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-fade-in-up">
-          <div className="card w-full max-w-lg p-4 bg-[#0d1220] border-[rgba(56,189,248,0.2)]">
-            <div className="flex justify-between border-b border-[rgba(148,163,184,0.08)] pb-2 mb-3">
-              <h3 className="text-xs font-mono font-bold text-[#cbd5e1] uppercase tracking-wider">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xl p-4 animate-fade-in-up">
+          <div className="glass-light w-full max-w-xl p-5 rounded-3xl border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.8),inset_0_1px_0_0_rgba(255,255,255,0.15)]">
+            <div className="flex justify-between items-center border-b border-white/[0.08] pb-3 mb-4">
+              <h3 className="text-sm font-semibold text-slate-100 tracking-tight">
                 Deployed Air Defense Inventory
               </h3>
-              <button onClick={() => setActiveModal(null)} className="text-[#64748b] hover:text-[#cbd5e1] font-bold">×</button>
+              <button 
+                onClick={() => setActiveModal(null)} 
+                className="w-7 h-7 rounded-full bg-white/[0.08] hover:bg-white/[0.18] text-slate-300 hover:text-white flex items-center justify-center transition-all duration-150 active:scale-90"
+              >
+                ✕
+              </button>
             </div>
             
-            <div className="space-y-2 max-h-[300px] overflow-y-auto">
+            <div className="space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
               {procuredList.length === 0 ? (
-                <p className="text-[10px] text-center text-[#64748b] font-mono py-8">No defense assets deployed. Access Procurement catalog to deploy batteries.</p>
+                <p className="text-xs text-center text-slate-400 py-10">No defense assets deployed. Access Procurement catalog to deploy batteries.</p>
               ) : (
                 procuredList.map(p => {
                   const upgradeCost = Math.round(p.purchaseCost * 0.2 * p.level);
                   
                   return (
-                    <div key={p.id} className="flex justify-between items-center p-2.5 bg-[#131a2b] border border-[rgba(148,163,184,0.04)] font-mono text-[10px]">
+                    <div key={p.id} className="flex justify-between items-center p-3.5 bg-white/[0.03] rounded-2xl border border-white/[0.07] text-xs">
                       <div>
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-semibold text-[#cbd5e1]">{p.system.name}</span>
-                          <span className="text-[8px] px-1 py-0.25 bg-[#1b2340] border border-[rgba(56,189,248,0.15)] text-[#38bdf8]">
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-slate-100">{p.system.name}</span>
+                          <span className="text-[10px] px-2 py-0.5 bg-sky-500/15 border border-sky-500/25 rounded-full text-sky-300 font-medium">
                             LEVEL {p.level}
                           </span>
                         </div>
-                        <span className="text-[8px] text-[#475569] block mt-0.5">
-                          CATEGORY: {p.system.category} // MAX RANGE: {p.system.maxRange}km // ACC: {(p.system.accuracy * 100).toFixed(0)}%
+                        <span className="text-[11px] text-slate-400 block mt-1 font-mono">
+                          {p.system.category} // RANGE: {p.system.maxRange}km // ACC: {(p.system.accuracy * 100).toFixed(0)}%
                         </span>
                       </div>
                       <div className="text-right flex items-center gap-3">
                         <div>
-                          <span className="text-[8px] text-[#64748b] block">UPGRADE COST</span>
-                          <span className="font-bold text-[#f59e0b]">${upgradeCost}M</span>
+                          <span className="text-[9px] text-slate-400 block uppercase font-medium">UPGRADE</span>
+                          <span className="font-bold text-amber-400 font-mono">${upgradeCost}M</span>
                         </div>
                         <button
                           onClick={() => upgradeSystem(p.id)}
                           disabled={p.level >= 5}
-                          className={`px-2 py-1 text-[8px] font-mono font-bold rounded-sm border 
+                          className={`px-3 py-1.5 text-xs font-semibold rounded-full border transition-all active:scale-95
                             ${p.level >= 5
-                              ? 'border-[#475569] text-[#475569] cursor-not-allowed'
-                              : 'border-[#f59e0b]/30 text-[#f59e0b] hover:bg-[#f59e0b]/5'}`}
+                              ? 'border-white/10 text-slate-500 cursor-not-allowed'
+                              : 'border-amber-500/30 text-amber-300 bg-amber-500/10 hover:bg-amber-500/20'}`}
                         >
-                          {p.level >= 5 ? 'MAX LEVEL' : 'REFIT'}
+                          {p.level >= 5 ? 'MAX' : 'REFIT'}
                         </button>
                       </div>
                     </div>
@@ -1766,56 +1880,61 @@ export default function DashboardPage() {
 
       {/* 3. Procurement Catalog Modal */}
       {activeModal === 'catalog' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-fade-in-up">
-          <div className="card w-full max-w-2xl p-4 bg-[#0d1220] border-[rgba(56,189,248,0.2)]">
-            <div className="flex justify-between border-b border-[rgba(148,163,184,0.08)] pb-2 mb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xl p-4 animate-fade-in-up">
+          <div className="glass-light w-full max-w-2xl p-6 rounded-3xl border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.8),inset_0_1px_0_0_rgba(255,255,255,0.15)]">
+            <div className="flex justify-between items-start border-b border-white/[0.08] pb-3.5 mb-4">
               <div>
-                <h3 className="text-xs font-mono font-bold text-[#cbd5e1] uppercase tracking-wider">
+                <h3 className="text-sm font-semibold text-slate-100 tracking-tight">
                   Operational Procurement Catalog
                 </h3>
-                <span className="text-[9px] font-mono text-[#64748b] block mt-0.5">
-                  AVAILABLE BUDGET: <strong className="text-[#4ade80]">${budget}M</strong> // SPENT DEPLOYMENT: <strong className="text-[#38bdf8]">${spent}M</strong>
+                <span className="text-xs text-slate-400 block mt-1 font-mono">
+                  BUDGET: <strong className="text-emerald-400 font-bold">${budget}M</strong> • SPENT: <strong className="text-sky-400 font-bold">${spent}M</strong>
                 </span>
               </div>
-              <button onClick={() => setActiveModal(null)} className="text-[#64748b] hover:text-[#cbd5e1] font-bold">×</button>
+              <button 
+                onClick={() => setActiveModal(null)} 
+                className="w-7 h-7 rounded-full bg-white/[0.08] hover:bg-white/[0.18] text-slate-300 hover:text-white flex items-center justify-center transition-all duration-150 active:scale-90"
+              >
+                ✕
+              </button>
             </div>
             
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[350px] overflow-y-auto">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 max-h-[380px] overflow-y-auto pr-1">
               {catalog.map(sys => {
                 const ownedCount = procuredList.filter(p => p.system.id === sys.id || p.systemId === sys.id).length;
                 const canBuy = budget >= sys.cost;
                 
                 return (
-                  <div key={sys.id} className="p-3 bg-[#131a2b] border border-[rgba(148,163,184,0.04)] font-mono flex flex-col justify-between">
+                  <div key={sys.id} className="p-4 bg-white/[0.03] rounded-2xl border border-white/[0.07] hover:border-white/[0.14] flex flex-col justify-between transition-all duration-200">
                     <div>
-                      <div className="flex justify-between items-start mb-1.5">
-                        <span className="font-bold text-[#cbd5e1] text-[11px] leading-snug">{sys.name}</span>
-                        <span className="text-[8px] bg-[#1b2340] border border-[rgba(148,163,184,0.1)] px-1 py-0.25 text-[#94a3b8]">
-                          {ownedCount} DEPLOYED
+                      <div className="flex justify-between items-start mb-2">
+                        <span className="font-semibold text-slate-100 text-xs leading-snug">{sys.name}</span>
+                        <span className="text-[10px] bg-white/[0.06] border border-white/[0.08] px-2 py-0.5 rounded-full text-slate-300 font-medium">
+                          {ownedCount} Active
                         </span>
                       </div>
-                      <p className="text-[9px] text-[#64748b] leading-normal mb-2.5 h-10 overflow-hidden">{sys.description}</p>
+                      <p className="text-xs text-slate-400 leading-relaxed mb-3 h-10 overflow-hidden line-clamp-2">{sys.description}</p>
                       
-                      <div className="grid grid-cols-2 gap-1.5 text-[8px] text-[#94a3b8] mb-3 bg-[#0b0f19] p-1.5">
-                        <div>CATEGORY: <span className="text-[#cbd5e1] font-semibold">{sys.category}</span></div>
-                        <div>MAX RANGE: <span className="text-[#cbd5e1] font-semibold">{sys.maxRange}km</span></div>
-                        <div>ACCURACY: <span className="text-[#cbd5e1] font-semibold">{(sys.accuracy * 100).toFixed(0)}%</span></div>
-                        <div>ORIGIN: <span className="text-[#cbd5e1] font-semibold">{sys.countryOfOrigin || 'IND'}</span></div>
+                      <div className="grid grid-cols-2 gap-1.5 text-[10px] text-slate-300 mb-3 bg-white/[0.03] p-2 rounded-xl border border-white/[0.05] font-mono">
+                        <div>CAT: <span className="text-slate-100 font-semibold">{sys.category}</span></div>
+                        <div>RNG: <span className="text-slate-100 font-semibold">{sys.maxRange}km</span></div>
+                        <div>ACC: <span className="text-slate-100 font-semibold">{(sys.accuracy * 100).toFixed(0)}%</span></div>
+                        <div>ORIGIN: <span className="text-slate-100 font-semibold">{sys.countryOfOrigin || 'IND'}</span></div>
                       </div>
                     </div>
 
-                    <div className="flex justify-between items-center mt-2 pt-2 border-t border-[rgba(148,163,184,0.04)]">
+                    <div className="flex justify-between items-center mt-2 pt-2.5 border-t border-white/[0.06]">
                       <div>
-                        <span className="text-[8px] text-[#475569] block">UNIT COST</span>
-                        <span className="font-bold text-[#4ade80] text-[11px]">${sys.cost}M</span>
+                        <span className="text-[9px] text-slate-400 uppercase font-medium block">UNIT COST</span>
+                        <span className="font-bold text-emerald-400 text-sm font-mono">${sys.cost}M</span>
                       </div>
                       <button
                         onClick={() => purchaseSystem(sys)}
                         disabled={!canBuy}
-                        className={`px-3 py-1 text-[9px] font-mono font-bold rounded-sm border uppercase
+                        className={`px-4 py-1.5 text-xs font-semibold rounded-full border transition-all active:scale-95
                           ${canBuy 
-                            ? 'border-[#4ade80] text-[#4ade80] hover:bg-[#4ade80]/5' 
-                            : 'border-[#475569] text-[#475569] cursor-not-allowed'}`}
+                            ? 'btn-primary shadow-[0_2px_12px_rgba(56,189,248,0.3)]' 
+                            : 'border-white/10 text-slate-500 bg-white/[0.02] cursor-not-allowed'}`}
                       >
                         Procure
                       </button>
@@ -1830,34 +1949,39 @@ export default function DashboardPage() {
 
       {/* 4. Threat Intelligence Details Modal */}
       {activeModal === 'threat_intel' && selectedCatalogItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-fade-in-up">
-          <div className="card w-full max-w-md p-4 bg-[#0d1220] border-[rgba(220,38,38,0.2)]">
-            <div className="flex justify-between border-b border-[rgba(148,163,184,0.08)] pb-2 mb-3">
-              <h3 className="text-xs font-mono font-bold text-[#cbd5e1] uppercase tracking-wider">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xl p-4 animate-fade-in-up">
+          <div className="glass-light w-full max-w-md p-5 rounded-3xl border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.8),inset_0_1px_0_0_rgba(255,255,255,0.15)]">
+            <div className="flex justify-between items-center border-b border-white/[0.08] pb-3 mb-4">
+              <h3 className="text-sm font-semibold text-slate-100 tracking-tight">
                 Threat Intelligence Briefing
               </h3>
-              <button onClick={() => { setActiveModal(null); setSelectedCatalogItem(null); }} className="text-[#64748b] hover:text-[#cbd5e1] font-bold">×</button>
+              <button 
+                onClick={() => { setActiveModal(null); setSelectedCatalogItem(null); }} 
+                className="w-7 h-7 rounded-full bg-white/[0.08] hover:bg-white/[0.18] text-slate-300 hover:text-white flex items-center justify-center transition-all duration-150 active:scale-90"
+              >
+                ✕
+              </button>
             </div>
             
-            <div className="font-mono text-[10px] space-y-3">
-              <div className="flex justify-between items-center border-b border-[rgba(148,163,184,0.04)] pb-1.5">
-                <span className="text-sm font-bold text-[#cbd5e1]">{selectedCatalogItem.label}</span>
-                <span className="badge" style={{ backgroundColor: `${selectedCatalogItem.color}15`, color: selectedCatalogItem.color, border: `1px solid ${selectedCatalogItem.color}25` }}>
+            <div className="space-y-3.5 text-xs">
+              <div className="flex justify-between items-center border-b border-white/[0.06] pb-2">
+                <span className="text-sm font-bold text-slate-100">{selectedCatalogItem.label}</span>
+                <span className="badge" style={{ backgroundColor: `${selectedCatalogItem.color}20`, color: selectedCatalogItem.color, border: `1px solid ${selectedCatalogItem.color}40` }}>
                   {selectedCatalogItem.level} SEVERITY
                 </span>
               </div>
 
-              <div className="space-y-2">
-                <p className="text-[#94a3b8] leading-relaxed">
+              <div className="space-y-3">
+                <p className="text-slate-300 leading-relaxed text-xs">
                   The {selectedCatalogItem.label} presents a {selectedCatalogItem.level.toLowerCase()} level risk profile to airspace integrity.
                   Operating at velocities exceeding {selectedCatalogItem.typicalSpeed}, it requires advanced early-warning radar arrays and rapid fire solutions.
                 </p>
                 
-                <div className="grid grid-cols-2 gap-2 bg-[#0b0f19] p-2 text-[9px] border border-[rgba(148,163,184,0.06)]">
-                  <div>RCS INDEX: <span className="text-[#cbd5e1] font-semibold">{selectedCatalogItem.rcs}</span></div>
-                  <div>SPEED PROFILE: <span className="text-[#cbd5e1] font-semibold">{selectedCatalogItem.typicalSpeed}</span></div>
-                  <div>TACTICAL COUNTER: <span className="text-[#cbd5e1] font-semibold">{selectedCatalogItem.defaultBest}</span></div>
-                  <div>CLUTTER SENSITIVITY: <span className="text-[#cbd5e1] font-semibold">High (Rain/Fog)</span></div>
+                <div className="grid grid-cols-2 gap-2 bg-white/[0.03] p-3 rounded-2xl text-[11px] border border-white/[0.06] font-mono">
+                  <div>RCS INDEX: <span className="text-slate-100 font-semibold">{selectedCatalogItem.rcs}</span></div>
+                  <div>SPEED: <span className="text-slate-100 font-semibold">{selectedCatalogItem.typicalSpeed}</span></div>
+                  <div>COUNTER: <span className="text-sky-400 font-semibold">{selectedCatalogItem.defaultBest}</span></div>
+                  <div>SENSITIVITY: <span className="text-slate-100 font-semibold">High (Rain/Fog)</span></div>
                 </div>
               </div>
             </div>

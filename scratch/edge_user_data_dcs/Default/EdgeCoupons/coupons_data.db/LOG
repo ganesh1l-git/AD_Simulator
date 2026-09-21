@@ -1,0 +1,5 @@
+2026/09/20-13:10:56.340 2618 Creating DB C:\Users\Admin\Downloads\project\Project-AD\AD_Simulator\scratch\edge_user_data_dcs\Default\EdgeCoupons/coupons_data.db since it was missing.
+2026/09/20-13:10:56.347 2618 Reusing MANIFEST C:\Users\Admin\Downloads\project\Project-AD\AD_Simulator\scratch\edge_user_data_dcs\Default\EdgeCoupons/coupons_data.db/MANIFEST-000001
+2026/09/20-13:10:56.530 108c Level-0 table #5: started
+2026/09/20-13:10:56.536 108c Level-0 table #5: 683284 bytes OK
+2026/09/20-13:10:56.538 108c Delete type=0 #3

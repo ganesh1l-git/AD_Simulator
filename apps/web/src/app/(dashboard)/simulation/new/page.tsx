@@ -1,10 +1,78 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import { api } from '@/lib/api';
 import { getMissileThreatMultiplier, SYSTEM_THREAT_MULTIPLIERS, findSystemKey } from '@iades/shared';
 import mergedDefenceCatalog from './merged_defence_catalog.json';
 import mergedThreatCatalog from './merged_threat_catalog.json';
+import {
+  drawFighterJet,
+  drawCruiseMissile,
+  drawBallisticMissile,
+  drawDroneUAV,
+  drawSAMBattery,
+  drawRadarStation,
+  drawInterceptorMissile,
+  drawExplosion,
+  drawCommandHQ2D,
+  drawTargetReticle,
+  drawMicroTag,
+} from '@/components/simulation/EquipmentRenderer2D';
+import EquipmentInspector, { InspectorTarget } from '@/components/simulation/EquipmentInspector';
+
+const Simulation3DView = dynamic(
+  () => import('@/components/simulation/Simulation3DView'),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="w-full max-w-[800px] aspect-[8/5] bg-[#050811] rounded-3xl border border-white/10 flex flex-col items-center justify-center gap-4 text-slate-400">
+        <div className="relative flex items-center justify-center">
+          <div className="w-12 h-12 rounded-full border-2 border-sky-500/20 border-t-sky-400 animate-spin" />
+          <div className="absolute w-2 h-2 rounded-full bg-sky-400 animate-ping" />
+        </div>
+        <div className="text-center space-y-1">
+          <div className="text-xs font-mono font-semibold tracking-wider text-slate-300">
+            COMPILING 3D SPATIAL TACTICAL BATTLEFIELD
+          </div>
+          <div className="text-[10px] text-slate-500 font-mono">
+            Initializing WebGL • Calibrating AESA Radar Grids
+          </div>
+        </div>
+      </div>
+    ),
+  }
+);
+
+const DCSSimulationMapView = dynamic(
+  () => import('@/components/simulation/DCSSimulationMapView'),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="w-full h-[560px] bg-[#050811] rounded-3xl border border-white/10 flex flex-col items-center justify-center gap-4 text-slate-400">
+        <div className="w-10 h-10 rounded-full border-2 border-emerald-500/20 border-t-emerald-400 animate-spin" />
+        <span className="text-xs font-mono font-bold text-emerald-400 tracking-wider">
+          INITIALIZING DCS F10 TACTICAL SATELLITE BATTLESPACE...
+        </span>
+      </div>
+    ),
+  }
+);
+
+const DCSCockpitBVRView = dynamic(
+  () => import('@/components/simulation/DCSCockpitBVRView'),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="w-full h-[560px] bg-[#020907] rounded-3xl border border-emerald-500/20 flex flex-col items-center justify-center gap-4 text-slate-400">
+        <div className="w-10 h-10 rounded-full border-2 border-emerald-500/20 border-t-emerald-400 animate-spin" />
+        <span className="text-xs font-mono font-bold text-emerald-400 tracking-wider">
+          BOOTING DCS F1 COCKPIT BVR AVIONICS...
+        </span>
+      </div>
+    ),
+  }
+);
 
 // ---- Data Catalogs ----
 interface WeaponItem {
@@ -167,6 +235,66 @@ const getBatteryDefaultMissile = (system: DefenceItem): MissileOption => {
   };
 };
 
+// Real-World Aerospace Physics: True Altitude Mapping
+export function calculatePhysicalAltitude(threat: ThreatItem, progress: number, isReturning: boolean = false): number {
+  const p = Math.max(0, Math.min(1, progress));
+  const catalogAlt = threat.altitude || 2000;
+  const tType = threat.type;
+
+  if (isReturning) {
+    // Aircraft returning to base maintains cruise combat altitude
+    return catalogAlt;
+  }
+
+  if (tType === 'BALLISTIC') {
+    // Parabolic Sub-Orbital Keplerian Trajectory
+    // Launch: ground level (~100m)
+    // Apogee: reaches catalog altitude (e.g. 120,000m for Ghauri-II, 150,000m for Shaheen-III) at mid-flight (p = 0.5)
+    // Terminal descent: plunging back into atmosphere down to target impact (p = 1.0)
+    const arc = Math.sin(p * Math.PI);
+    return Math.max(50, catalogAlt * Math.pow(arc, 0.85));
+  } else if (tType === 'HYPERSONIC') {
+    // Boost-Glide Trajectory:
+    // Boost to high stratosphere (30km - 50km) in first 15%
+    // Wave-skipping aerodynamic glide during midcourse
+    // Steep hypersonic terminal dive during final 15%
+    if (p < 0.15) {
+      return Math.max(50, catalogAlt * (p / 0.15));
+    } else if (p < 0.82) {
+      const skip = Math.sin((p - 0.15) * 6 * Math.PI) * 0.06;
+      return catalogAlt * (0.94 + skip);
+    } else {
+      const diveP = (p - 0.82) / 0.18;
+      return Math.max(50, catalogAlt * Math.max(0, 1 - diveP));
+    }
+  } else if (tType === 'CRUISE' || tType === 'TACTICAL_MISSILE') {
+    // Terrain-following low altitude flight envelope (e.g. 80m - 1,000m)
+    // Sub-kilometer altitude with realistic terrain following undulations
+    const terrainUndulation = Math.sin(p * 20) * Math.min(25, catalogAlt * 0.1);
+    if (p < 0.05) {
+      return Math.max(40, catalogAlt * (p / 0.05));
+    } else if (p > 0.96) {
+      return Math.max(0, catalogAlt * (1 - (p - 0.96) / 0.04));
+    }
+    return Math.max(40, catalogAlt + terrainUndulation);
+  } else if (tType === 'FIGHTER') {
+    // High-altitude combat cruise envelope
+    return catalogAlt;
+  } else if (tType === 'UAV' || tType === 'SWARM' || tType === 'LOITERING_MUNITION') {
+    // Medium-altitude loiter; loitering munition dives in final 15%
+    if (tType === 'LOITERING_MUNITION' && p > 0.85) {
+      const diveP = (p - 0.85) / 0.15;
+      return Math.max(0, catalogAlt * (1 - diveP));
+    }
+    return catalogAlt;
+  } else if (tType === 'GLIDE_BOMB' || tType === 'ROCKET') {
+    const arc = Math.sin(p * Math.PI);
+    return Math.max(40, catalogAlt * Math.pow(arc, 0.7));
+  }
+
+  return catalogAlt;
+}
+
 // Visual engine interfaces
 interface VisualThreat {
   id: string;
@@ -175,6 +303,7 @@ interface VisualThreat {
   startY: number;
   x: number;
   y: number;
+  currentAlt?: number; // True 3D altitude in meters
   targetX?: number;
   targetY?: number;
   targetBatteryId?: string;
@@ -201,8 +330,12 @@ interface VisualInterceptor {
   batteryId?: string;
   startX: number;
   startY: number;
+  startAlt?: number;
   x: number;
   y: number;
+  alt?: number; // Current 3D altitude in meters
+  initialSlantDist?: number; // Initial 3D distance in km
+  flightTime?: number; // Flight time in seconds
   targetId: string;
   progress: number;
   accuracy: number;
@@ -288,6 +421,58 @@ const COUNTRY_META = {
   }
 };
 
+const renderEquipmentSilhouette = (type: string, color: string = '#38bdf8') => {
+  const t = type.toUpperCase();
+  if (t.includes('FIGHTER')) {
+    return (
+      <svg width="32" height="32" viewBox="0 0 36 36" fill="none" className="shrink-0 drop-shadow-sm">
+        <path d="M18 2L20.5 12L31 20L29 23L19.5 19L19.5 28L23 31L23 33L18 31.5L13 33L13 31L16.5 28L16.5 19L7 23L5 20L15.5 12L18 2Z" fill={color} fillOpacity="0.9" />
+      </svg>
+    );
+  }
+  if (t.includes('CRUISE')) {
+    return (
+      <svg width="32" height="32" viewBox="0 0 36 36" fill="none" className="shrink-0 drop-shadow-sm">
+        <path d="M18 3C18 3 19.5 6 19.5 14L28 17L28 19L19.5 18.5L19.5 28L23 31L21.5 32.5L18 30.5L14.5 32.5L13 31L16.5 28L16.5 18.5L8 19L8 17L16.5 14C16.5 6 18 3 18 3Z" fill={color} fillOpacity="0.9" />
+      </svg>
+    );
+  }
+  if (t.includes('BALLISTIC') || t.includes('HYPERSONIC')) {
+    return (
+      <svg width="32" height="32" viewBox="0 0 36 36" fill="none" className="shrink-0 drop-shadow-sm">
+        <path d="M18 2L22.5 24L25 30L22 32L18 30L14 32L11 30L13.5 24L18 2Z" fill={color} fillOpacity="0.9" />
+      </svg>
+    );
+  }
+  if (t.includes('UAV') || t.includes('SWARM') || t.includes('LOITERING')) {
+    return (
+      <svg width="32" height="32" viewBox="0 0 36 36" fill="none" className="shrink-0 drop-shadow-sm">
+        <path d="M18 8L32 24L26 27L18 23L10 27L4 24L18 8Z" fill={color} fillOpacity="0.9" />
+      </svg>
+    );
+  }
+  if (t.includes('RADAR')) {
+    return (
+      <svg width="32" height="32" viewBox="0 0 36 36" fill="none" className="shrink-0 drop-shadow-sm">
+        <rect x="14" y="24" width="8" height="8" rx="2" fill={color} fillOpacity="0.6" />
+        <line x1="18" y1="18" x2="18" y2="24" stroke={color} strokeWidth="2.5" />
+        <path d="M8 12C8 12 12 18 28 18C28 18 24 6 14 6" stroke={color} strokeWidth="2" strokeLinecap="round" />
+        <circle cx="18" cy="12" r="2.5" fill={color} />
+      </svg>
+    );
+  }
+  return (
+    <svg width="32" height="32" viewBox="0 0 36 36" fill="none" className="shrink-0 drop-shadow-sm">
+      <rect x="6" y="22" width="24" height="9" rx="3" fill={color} fillOpacity="0.5" />
+      <rect x="11" y="7" width="4" height="17" rx="1.5" transform="rotate(22 13 15)" fill={color} />
+      <rect x="18" y="7" width="4" height="17" rx="1.5" transform="rotate(22 20 15)" fill={color} />
+      <circle cx="10" cy="27" r="2.5" fill="#f8fafc" />
+      <circle cx="18" cy="27" r="2.5" fill="#f8fafc" />
+      <circle cx="26" cy="27" r="2.5" fill="#f8fafc" />
+    </svg>
+  );
+};
+
 export default function SimulationPage() {
   const [phase, setPhase] = useState<SimPhase>('config');
   const [defCountryTab, setDefCountryTab] = useState<string>('india');
@@ -332,6 +517,9 @@ export default function SimulationPage() {
 
   // Simulation controls
   const [isPlaying, setIsPlaying] = useState(false);
+  const [simLoadStage, setSimLoadStage] = useState<'loading' | 'countdown' | 'active'>('loading');
+  const [countdownSec, setCountdownSec] = useState<number | null>(null);
+  const [countdownMessage, setCountdownMessage] = useState<string>('');
   const [simTime, setSimTime] = useState(0);
   const [simSpeed, setSimSpeed] = useState<1 | 2 | 3 | 5 | 10>(1);
   const [simLogs, setSimLogs] = useState<VisualLog[]>([]);
@@ -339,6 +527,12 @@ export default function SimulationPage() {
   const [hitCount, setHitCount] = useState(0);
   const [threatCountTotal, setThreatCountTotal] = useState(0);
   const [spentDefenderMissilesCost, setSpentDefenderMissilesCost] = useState(0);
+
+  // DCS Tactical Map, 3D Spatial Arena, Cockpit BVR, and 2D Tactical View Modes
+  const [simViewMode, setSimViewMode] = useState<'map' | '3d' | 'cockpit' | '2d'>('map');
+  const [activeScenario, setActiveScenario] = useState<'iron_shield' | 'hypersonic' | 'drone_swarm' | 'custom'>('iron_shield');
+  const [inspectedTarget, setInspectedTarget] = useState<InspectorTarget | null>(null);
+  const explosionsRef = useRef<{ id: string; x: number; y: number; alt?: number; progress: number }[]>([]);
 
   // Attacker Procurement Cost Calculation (Base + Loadout)
   const attackerTotalSpent = attackerProcured.reduce((sum, item) => {
@@ -367,6 +561,24 @@ export default function SimulationPage() {
   // Per interceptor: was it launched under active radar cue? interceptorId -> radarId
   const interceptorRadarCueRef = useRef<Record<string, string>>({});
   
+  // Read URL search params for direct phase testing/navigation
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const urlParams = new URLSearchParams(window.location.search);
+      const phaseParam = urlParams.get('phase') as SimPhase | null;
+      if (phaseParam && ['config', 'procure_attacker', 'procure_defender', 'simulate', 'report'].includes(phaseParam)) {
+        setPhase(phaseParam);
+      }
+    }
+  }, []);
+
+  // Auto-boot premier tactical scenario if user enters simulation without prior procurement
+  useEffect(() => {
+    if (phase === 'simulate' && visualThreatsRef.current.length === 0) {
+      loadQuickScenario('iron_shield');
+    }
+  }, [phase]);
+
   // Audio context placeholders for kinetic sound cues
   useEffect(() => {
     defenderProcuredRef.current = defenderProcured;
@@ -743,12 +955,15 @@ export default function SimulationPage() {
     }
   };
 
-  const initSimulationState = (overrideDefenderList?: SelectedDefence[]) => {
+  const initSimulationState = (
+    overrideDefenderList?: SelectedDefence[],
+    overrideAttackerList?: SelectedThreat[]
+  ) => {
     setSimTime(0);
     simTimeRef.current = 0;
     setSimLogs([
-      { time: 0, message: '[SYS] Simulation initialized. Defense coordinates mapped.', type: 'INFO' },
-      { time: 0, message: '[RADAR] Active AESA Radars operating. Coverage cones active.', type: 'INFO' }
+      { time: 0, message: '[SYS] Air Defense Kinetic Engine engaged. Target vectors locked.', type: 'INFO' },
+      { time: 0, message: '[RADAR] Active AESA Surveillance radars operational.', type: 'INFO' }
     ]);
     setLeakerCount(0);
     setHitCount(0);
@@ -766,10 +981,12 @@ export default function SimulationPage() {
     }));
     defenderProcuredRef.current = defenderListToUse;
 
+    const attackerListToUse = overrideAttackerList || attackerProcured;
+
     // Populate visual threats from the attacker setup
     const threatList: VisualThreat[] = [];
     let tIndex = 0;
-    attackerProcured.forEach(item => {
+    attackerListToUse.forEach(item => {
       const itemCount = Number(item.count) || 0;
       for (let i = 0; i < itemCount; i++) {
         // Attackers originate from border edges (Top: 0, Right: 100, Left: 0) and fly towards HQ center (50, 80)
@@ -799,6 +1016,7 @@ export default function SimulationPage() {
           startY,
           x: startX,
           y: startY,
+          currentAlt: calculatePhysicalAltitude(item.threat, 0),
           progress: 0,
           isDead: false,
           isLeaked: false,
@@ -815,6 +1033,235 @@ export default function SimulationPage() {
     visualThreatsRef.current = threatList;
     visualInterceptorsRef.current = [];
     setPhase('simulate');
+    setIsPlaying(false);
+    setSimTime(0);
+    simTimeRef.current = 0;
+    setSimLoadStage('loading');
+    setCountdownSec(null);
+    setCountdownMessage('SYNCHRONIZING DEFENSE RADARS & TARGET GEODESICS...');
+  };
+
+  // Apple Instant Wargame Scenarios: 1-click battle loadouts
+  const loadQuickScenario = (presetKey: 'iron_shield' | 'hypersonic' | 'drone_swarm') => {
+    setActiveScenario(presetKey);
+    setHitCount(0);
+    setLeakerCount(0);
+    setSimLogs([]);
+    setSimTime(0);
+    simTimeRef.current = 0;
+
+    let presetAttackers: SelectedThreat[] = [];
+    let presetDefenders: SelectedDefence[] = [];
+
+    if (presetKey === 'iron_shield') {
+      const fighter = THREAT_CATALOG.find(t => t.type === 'FIGHTER') || THREAT_CATALOG[0];
+      const cruise = THREAT_CATALOG.find(t => t.type === 'CRUISE') || THREAT_CATALOG[1];
+      const uav = THREAT_CATALOG.find(t => t.type === 'UAV') || THREAT_CATALOG[2];
+
+      presetAttackers = [
+        { id: `threat-p1-${Date.now()}`, threat: fighter, count: 2, loadout: {} },
+        { id: `threat-p2-${Date.now()}`, threat: cruise, count: 4, loadout: {} },
+        { id: `threat-p3-${Date.now()}`, threat: uav, count: 3, loadout: {} },
+      ];
+
+      const s400 = DEFENCE_CATALOG.find(d => d.id === 'india_s400' || d.category === 'LONG_RANGE') || DEFENCE_CATALOG[0];
+      const akash = DEFENCE_CATALOG.find(d => d.id === 'india_akash' || d.category === 'MEDIUM_RANGE') || DEFENCE_CATALOG[1];
+      const radar = DEFENCE_CATALOG.find(d => d.category === 'RADAR') || DEFENCE_CATALOG[DEFENCE_CATALOG.length - 1];
+
+      presetDefenders = [
+        {
+          id: `def-p1-${Date.now()}`,
+          system: s400,
+          missilesPurchased: 16,
+          x: 48,
+          y: 65,
+          isDestroyed: false,
+          selectedMissile: getBatteryDefaultMissile(s400)
+        },
+        {
+          id: `def-p2-${Date.now()}`,
+          system: akash,
+          missilesPurchased: 12,
+          x: 38,
+          y: 72,
+          isDestroyed: false,
+          selectedMissile: getBatteryDefaultMissile(akash)
+        },
+        {
+          id: `def-p3-${Date.now()}`,
+          system: akash,
+          missilesPurchased: 12,
+          x: 62,
+          y: 72,
+          isDestroyed: false,
+          selectedMissile: getBatteryDefaultMissile(akash)
+        },
+        {
+          id: `def-p4-${Date.now()}`,
+          system: radar,
+          missilesPurchased: 0,
+          x: 50,
+          y: 60,
+          isDestroyed: false,
+          selectedMissile: getBatteryDefaultMissile(radar)
+        }
+      ];
+    } else if (presetKey === 'hypersonic') {
+      const ballistic = THREAT_CATALOG.find(t => t.type === 'BALLISTIC') || THREAT_CATALOG[0];
+      const hypersonic = THREAT_CATALOG.find(t => t.type === 'HYPERSONIC' || t.speed > 5) || THREAT_CATALOG[0];
+
+      presetAttackers = [
+        { id: `threat-h1-${Date.now()}`, threat: ballistic, count: 3, loadout: {} },
+        { id: `threat-h2-${Date.now()}`, threat: hypersonic, count: 2, loadout: {} },
+      ];
+
+      const bmd = DEFENCE_CATALOG.find(d => d.name.toLowerCase().includes('prithvi') || d.category === 'LONG_RANGE') || DEFENCE_CATALOG[0];
+      const s400 = DEFENCE_CATALOG.find(d => d.id === 'india_s400' || d.category === 'LONG_RANGE') || DEFENCE_CATALOG[0];
+      const radar = DEFENCE_CATALOG.find(d => d.category === 'RADAR') || DEFENCE_CATALOG[DEFENCE_CATALOG.length - 1];
+
+      presetDefenders = [
+        {
+          id: `def-h1-${Date.now()}`,
+          system: bmd,
+          missilesPurchased: 8,
+          x: 50,
+          y: 70,
+          isDestroyed: false,
+          selectedMissile: getBatteryDefaultMissile(bmd)
+        },
+        {
+          id: `def-h2-${Date.now()}`,
+          system: s400,
+          missilesPurchased: 16,
+          x: 42,
+          y: 64,
+          isDestroyed: false,
+          selectedMissile: getBatteryDefaultMissile(s400)
+        },
+        {
+          id: `def-h3-${Date.now()}`,
+          system: radar,
+          missilesPurchased: 0,
+          x: 50,
+          y: 58,
+          isDestroyed: false,
+          selectedMissile: getBatteryDefaultMissile(radar)
+        }
+      ];
+    } else {
+      const uav = THREAT_CATALOG.find(t => t.type === 'UAV') || THREAT_CATALOG[0];
+      const cruise = THREAT_CATALOG.find(t => t.type === 'CRUISE') || THREAT_CATALOG[1];
+
+      presetAttackers = [
+        { id: `threat-d1-${Date.now()}`, threat: uav, count: 8, loadout: {} },
+        { id: `threat-d2-${Date.now()}`, threat: cruise, count: 2, loadout: {} },
+      ];
+
+      const qrsam = DEFENCE_CATALOG.find(d => d.name.toLowerCase().includes('qrsam') || d.category === 'SHORT_RANGE') || DEFENCE_CATALOG[1];
+      const vshorad = DEFENCE_CATALOG.find(d => d.category === 'VERY_SHORT_RANGE') || DEFENCE_CATALOG[2];
+      const radar = DEFENCE_CATALOG.find(d => d.category === 'RADAR') || DEFENCE_CATALOG[DEFENCE_CATALOG.length - 1];
+
+      presetDefenders = [
+        {
+          id: `def-d1-${Date.now()}`,
+          system: qrsam,
+          missilesPurchased: 16,
+          x: 45,
+          y: 68,
+          isDestroyed: false,
+          selectedMissile: getBatteryDefaultMissile(qrsam)
+        },
+        {
+          id: `def-d2-${Date.now()}`,
+          system: vshorad,
+          missilesPurchased: 20,
+          x: 55,
+          y: 70,
+          isDestroyed: false,
+          selectedMissile: getBatteryDefaultMissile(vshorad)
+        },
+        {
+          id: `def-d3-${Date.now()}`,
+          system: radar,
+          missilesPurchased: 0,
+          x: 50,
+          y: 62,
+          isDestroyed: false,
+          selectedMissile: getBatteryDefaultMissile(radar)
+        }
+      ];
+    }
+
+    setAttackerProcured(presetAttackers);
+    setDefenderProcured(presetDefenders);
+    initSimulationState(presetDefenders, presetAttackers);
+  };
+
+  // Handle 3D Canvas / 2D Canvas ready callback
+  const handleSceneReady = useCallback(() => {
+    setSimLoadStage((prev) => {
+      if (prev === 'loading') {
+        return 'countdown';
+      }
+      return prev;
+    });
+  }, []);
+
+  // When entering simulate in 2D mode, or if 3D scene takes >1000ms to compile shaders, start countdown
+  useEffect(() => {
+    if (phase === 'simulate' && simLoadStage === 'loading') {
+      const delay = (simViewMode === '2d' || simViewMode === 'map' || simViewMode === 'cockpit') ? 250 : 1000;
+      const timer = setTimeout(() => {
+        handleSceneReady();
+      }, delay);
+      return () => clearTimeout(timer);
+    }
+  }, [phase, simViewMode, simLoadStage, handleSceneReady]);
+
+  // Tactical pre-battle countdown sequence: 3... 2... 1... ENGAGE!
+  useEffect(() => {
+    if (phase !== 'simulate' || simLoadStage !== 'countdown') return;
+
+    setCountdownSec(3);
+    setCountdownMessage('TACTICAL DEFENSE NETWORK ONLINE • ACQUIRING THREAT VECTORS');
+
+    const t1 = setTimeout(() => {
+      setCountdownSec(2);
+      setCountdownMessage('AESA SURVEILLANCE RADARS TRACKING • INTERCEPTOR BATTERIES ARMED');
+    }, 750);
+
+    const t2 = setTimeout(() => {
+      setCountdownSec(1);
+      setCountdownMessage('AIRSPACE INTRUSION CONFIRMED • MISSILE WARNING ACTIVE');
+    }, 1500);
+
+    const t3 = setTimeout(() => {
+      setCountdownSec(0);
+      setCountdownMessage('DEFENSE PERIMETER ENGAGED • INTERCEPTORS FREE');
+    }, 2250);
+
+    const t4 = setTimeout(() => {
+      setSimLoadStage('active');
+      setCountdownSec(null);
+      simTimeRef.current = 0;
+      setSimTime(0);
+      setIsPlaying(true);
+    }, 2900);
+
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      clearTimeout(t3);
+      clearTimeout(t4);
+    };
+  }, [phase, simLoadStage]);
+
+  // Skip countdown / Engage immediately
+  const handleSkipCountdown = () => {
+    setSimLoadStage('active');
+    setCountdownSec(null);
+    simTimeRef.current = 0;
+    setSimTime(0);
     setIsPlaying(true);
   };
 
@@ -858,6 +1305,7 @@ export default function SimulationPage() {
           const nextDistance = Math.min(200.0, currentDistance + distStep);
           t.distanceToTarget = nextDistance;
           t.progress = (200.0 - nextDistance) / 200.0;
+          t.currentAlt = calculatePhysicalAltitude(t.threat, t.progress, true);
 
           t.x = t.startX + (50 - t.startX) * t.progress;
           t.y = t.startY + (80 - t.startY) * t.progress;
@@ -880,8 +1328,9 @@ export default function SimulationPage() {
 
         // Check if pure escort/air superiority fighter should establish CAP line at 100km
         const patrolRange = 100.0;
+        const isAircraft = t.threat.type === 'FIGHTER' || t.threat.type === 'UAV';
         let isPureEscort = false;
-        if (t.loadoutStatus) {
+        if (isAircraft && t.loadoutStatus && Object.keys(t.loadoutStatus).length > 0) {
           const hasUnfiredGroundStrike = Object.values(t.loadoutStatus).some((wStatus: any) => {
             return wStatus.weapon.set !== 2 && wStatus.fired < wStatus.total;
           });
@@ -910,6 +1359,7 @@ export default function SimulationPage() {
         t.distanceToTarget = nextDistance;
         const initDist = t.initialDistance ?? 200.0;
         t.progress = initDist > 0 ? (initDist - nextDistance) / initDist : 1.0;
+        t.currentAlt = calculatePhysicalAltitude(t.threat, t.progress, false);
 
         const baseX = t.startX + ((t.targetX ?? 50) - t.startX) * t.progress;
         const baseY = t.startY + ((t.targetY ?? 80) - t.startY) * t.progress;
@@ -1052,9 +1502,9 @@ export default function SimulationPage() {
           }
         }
 
-        // If a jet has launched all of its missiles of all categories, it leaves (RTB).
+        // If an aircraft has launched all of its missiles of all categories, it leaves (RTB).
         const hasAnyLoadout = t.loadoutStatus && Object.keys(t.loadoutStatus).length > 0;
-        const allMissilesFired = hasAnyLoadout && Object.values(t.loadoutStatus || {}).every((wStatus: any) => wStatus.fired >= wStatus.total);
+        const allMissilesFired = isAircraft && hasAnyLoadout && Object.values(t.loadoutStatus || {}).every((wStatus: any) => wStatus.fired >= wStatus.total);
         if (allMissilesFired && !t.isReturning) {
           t.isReturning = true;
           t.isPatrolling = false;
@@ -1082,7 +1532,7 @@ export default function SimulationPage() {
               type: 'BREACH'
             }]);
           } else {
-            if (isPureEscort) {
+            if (isAircraft && isPureEscort) {
               t.isReturning = true;
               t.distanceToTarget = 0.01;
               setSimLogs(prev => [...prev, {
@@ -1102,26 +1552,49 @@ export default function SimulationPage() {
         }
       });
 
-      // 2. Detection & Locking checks
+      // 2. Detection & Locking checks (Real-World Radar Equation & 3D Slant Range)
       activeThreats.forEach(t => {
         if (!t.isDead && !t.isLeaked && !t.detected) {
+          let lockingRadarName: string | null = null;
+          let minSlantRangeKm = 9999;
+
           const detected = currentPlacements.some(placed => {
             if (placed.isDestroyed) return false;
             const jammingFactor = ecm === 'HIGH' ? 0.5 : ecm === 'LOW' ? 0.8 : 1.0;
-            const rcsFactor = Math.pow(t.threat.rcs, 0.25);
-            const radarRange = placed.system.radarRange || placed.system.range;
-            const radarRangePct = (radarRange / 2.5) * jammingFactor * rcsFactor;
-            const distance = Math.sqrt(Math.pow(placed.x - t.x, 2) + Math.pow(placed.y - t.y, 2));
-            return distance <= radarRangePct;
+            const rcs = Math.max(0.001, t.threat.rcs ?? 1.0);
+            // Classical Radar Equation: detection range scales with 4th-root of RCS
+            const rcsFactor = Math.pow(rcs, 0.25);
+            const radarInstrumentedRange = placed.system.radarRange || placed.system.range;
+            const maxDetectRangeKm = radarInstrumentedRange * rcsFactor * jammingFactor;
+
+            // Earth Curvature Radar Horizon (Mast height ~30m)
+            const targetAltMeters = t.currentAlt ?? t.threat.altitude ?? 1000;
+            const horizonKm = 4.12 * (Math.sqrt(30) + Math.sqrt(Math.max(10, targetAltMeters)));
+            const effectiveDetectRangeKm = Math.min(maxDetectRangeKm, horizonKm);
+
+            // True 3D slant range from radar/battery to threat in kilometers
+            const dxKm = (placed.x - t.x) * 2.5;
+            const dyKm = (placed.y - t.y) * 2.5;
+            const groundDistKm = Math.hypot(dxKm, dyKm);
+            const altKm = targetAltMeters / 1000;
+            const slantRangeKm = Math.hypot(groundDistKm, altKm);
+
+            if (slantRangeKm <= effectiveDetectRangeKm) {
+              if (slantRangeKm < minSlantRangeKm) {
+                minSlantRangeKm = slantRangeKm;
+                lockingRadarName = placed.system.name;
+              }
+              return true;
+            }
+            return false;
           });
 
           if (detected) {
             t.detected = true;
-            const currentDistance = t.distanceToTarget ?? 200.0;
-            const currentAlt = Math.round(t.threat.altitude * (currentDistance / 200.0));
+            const currentAlt = Math.round(t.currentAlt ?? t.threat.altitude);
             setSimLogs(prev => [...prev, {
               time: simTimeRef.current,
-              message: `[DETECT] ${t.threat.name} locked — range ${currentDistance.toFixed(0)}km, Alt: ${currentAlt}m, Mach ${t.threat.speed}`,
+              message: `[DETECT] ${t.threat.name} locked by ${lockingRadarName || 'Air Defense Radar'} — Slant Range: ${minSlantRangeKm.toFixed(0)}km, Alt: ${currentAlt}m, Mach ${t.threat.speed}, RCS: ${t.threat.rcs ?? 1}m²`,
               type: 'DETECTION'
             }]);
           }
@@ -1264,27 +1737,23 @@ export default function SimulationPage() {
               }
             }
 
-            const currentDistance = t.distanceToTarget ?? 200.0;
-            let currentAlt = t.threat.type === 'BALLISTIC' || t.threat.type === 'HYPERSONIC'
-              ? t.threat.altitude * Math.max((currentDistance / 200.0), 0.05)
-              : t.threat.altitude;
+            const targetAltMeters = t.currentAlt ?? t.threat.altitude ?? 1000;
 
-            const isABM = placed.system.name.includes('S-400') ||
-                          placed.system.name.includes('Barak-8') ||
-                          placed.system.name.includes('Barak 8 ER') ||
-                          placed.system.name.includes('Barak 8') ||
-                          placed.system.name.includes('Akash-NG') ||
-                          placed.selectedMissile.name.includes('40N6') ||
-                          placed.selectedMissile.name.includes('48N6') ||
-                          placed.selectedMissile.name.includes('Barak-8') ||
-                          placed.selectedMissile.name.includes('Barak 8 ER') ||
-                          placed.selectedMissile.name.includes('Barak 8') ||
-                          placed.selectedMissile.name.includes('Akash-NG');
-
-            if (t.threat.type === 'BALLISTIC' && currentAlt > placed.selectedMissile.maxAlt && isABM) {
-              currentAlt = (placed.selectedMissile.minAlt + placed.selectedMissile.maxAlt) / 2;
+            // Weapon Engagement Zone (WEZ): 3D Altitude Envelope Verification
+            if (targetAltMeters < placed.selectedMissile.minAlt || targetAltMeters > placed.selectedMissile.maxAlt) {
+              continue; // Target is above ceiling or below floor of this interceptor
             }
-            if (currentAlt < placed.selectedMissile.minAlt || currentAlt > placed.selectedMissile.maxAlt) continue;
+
+            // Weapon Engagement Zone (WEZ): 3D Slant Range Verification
+            const dxKm = (placed.x - t.x) * 2.5;
+            const dyKm = (placed.y - t.y) * 2.5;
+            const groundDistKm = Math.hypot(dxKm, dyKm);
+            const altKm = targetAltMeters / 1000;
+            const slantRangeKm = Math.hypot(groundDistKm, altKm);
+
+            if (slantRangeKm > placed.selectedMissile.range) {
+              continue; // Target is beyond maximum kinematic slant range
+            }
 
             // Gate: use conserved salvo size so gate and fire block always agree
             const effectiveSalvoForGate = getEffectiveSalvo(t.threat.type, t.threat.speed);
@@ -1297,9 +1766,8 @@ export default function SimulationPage() {
             ).size;
             if (activeBatteryEngagements >= maxSAMs) continue;
 
-            const distance = Math.sqrt(Math.pow(placed.x - t.x, 2) + Math.pow(placed.y - t.y, 2));
-            if (distance <= minDistancePct) {
-              minDistancePct = distance;
+            if (slantRangeKm <= minDistancePct) {
+              minDistancePct = slantRangeKm;
               targetThreat = t;
             }
           }
@@ -1349,10 +1817,12 @@ export default function SimulationPage() {
             placed.ballisticFiredCount += missilesToFire;
           }
 
-          const currentDistance = targetThreat.distanceToTarget ?? 200.0;
-          const currentAlt = Math.round(targetThreat.threat.type === 'BALLISTIC' || targetThreat.threat.type === 'HYPERSONIC'
-            ? targetThreat.threat.altitude * Math.max((currentDistance / 200.0), 0.05)
-            : targetThreat.threat.altitude);
+          const targetAlt = Math.round(targetThreat.currentAlt ?? targetThreat.threat.altitude);
+          const initialSlantDist = Math.hypot(
+            (targetThreat.x - placed.x) * 2.5,
+            (targetThreat.y - placed.y) * 2.5,
+            (targetAlt - 50) / 1000
+          );
 
           // Record which SAM systems this radar is assisting
           if (radarBonus > 0) {
@@ -1409,8 +1879,12 @@ export default function SimulationPage() {
               batteryId: placed.id,
               startX: placed.x,
               startY: placed.y,
+              startAlt: 50,
               x: placed.x,
               y: placed.y,
+              alt: 50,
+              initialSlantDist,
+              flightTime: 0,
               targetId: targetThreat.id,
               progress: 0,
               accuracy: interceptAccuracy,
@@ -1423,13 +1897,13 @@ export default function SimulationPage() {
           if (missilesToFire > 1) {
             setSimLogs(prev => [...prev, {
               time: simTimeRef.current,
-              message: `[SALVO] ${placed.system.name} fired ${missilesToFire}x ${placed.selectedMissile.name} — Alt: ${currentAlt}m, Range: ${currentDistance.toFixed(0)}km${radarBonus > 0 ? ` [Radar +${(radarBonus * 100).toFixed(0)}%]` : ''}`,
+              message: `[SALVO] ${placed.system.name} fired ${missilesToFire}x ${placed.selectedMissile.name} — Alt: ${targetAlt}m, Slant Range: ${initialSlantDist.toFixed(0)}km${radarBonus > 0 ? ` [Radar +${(radarBonus * 100).toFixed(0)}%]` : ''}`,
               type: 'LAUNCH'
             }]);
           } else {
             setSimLogs(prev => [...prev, {
               time: simTimeRef.current,
-              message: `[LAUNCH] ${placed.system.name} fired ${placed.selectedMissile.name} — Alt: ${currentAlt}m, Range: ${currentDistance.toFixed(0)}km${radarBonus > 0 ? ` [Radar +${(radarBonus * 100).toFixed(0)}%]` : ''}`,
+              message: `[LAUNCH] ${placed.system.name} fired ${placed.selectedMissile.name} — Alt: ${targetAlt}m, Slant Range: ${initialSlantDist.toFixed(0)}km${radarBonus > 0 ? ` [Radar +${(radarBonus * 100).toFixed(0)}%]` : ''}`,
               type: 'LAUNCH'
             }]);
           }
@@ -1630,16 +2104,26 @@ export default function SimulationPage() {
           }
         }
 
-        const dx = target.x - interceptor.x;
-        const dy = target.y - interceptor.y;
-        const distPct = Math.sqrt(dx * dx + dy * dy);
-        
-        // Speed step in canvas coordinates per simulation second
-        const stepPct = ((interceptor.speed * 0.34) / 2.5) * simSpeed;
+        // True 3D relative vector in kilometers
+        const targetAltMeters = target.currentAlt ?? target.threat.altitude ?? 2000;
+        const intAltMeters = interceptor.alt ?? 50;
 
-        if (stepPct >= distPct) {
+        const dxKm = (target.x - interceptor.x) * 2.5;
+        const dyKm = (target.y - interceptor.y) * 2.5;
+        const dzKm = (targetAltMeters - intAltMeters) / 1000;
+        const dist3DKm = Math.hypot(dxKm, dyKm, dzKm);
+
+        // Rocket booster acceleration curve: starts at 45% speed, reaches max Mach speed in 2.2 seconds
+        interceptor.flightTime = (interceptor.flightTime ?? 0) + simSpeed;
+        const accelFactor = Math.min(1.0, 0.45 + 0.55 * (interceptor.flightTime / 2.2));
+        const currentSpeedMach = interceptor.speed * accelFactor;
+        const speedKmS = currentSpeedMach * 0.34; // 1 Mach = 0.34 km/s
+        const stepKm = speedKmS * simSpeed;
+
+        if (stepKm >= dist3DKm || dist3DKm < 0.25) {
           interceptor.x = target.x;
           interceptor.y = target.y;
+          interceptor.alt = targetAltMeters;
           interceptor.isDead = true;
           
           const hits = Math.random() < interceptor.accuracy;
@@ -1660,6 +2144,13 @@ export default function SimulationPage() {
           if (hits) {
             target.isDead = true;
             setHitCount(prev => prev + 1);
+            explosionsRef.current.push({
+              id: `exp-${Date.now()}-${Math.random()}`,
+              x: target.x,
+              y: target.y,
+              alt: targetAltMeters,
+              progress: 0,
+            });
             // Credit cued kill to the radar that assisted this interceptor
             const cuingRadarId = interceptorRadarCueRef.current[interceptor.id];
             if (cuingRadarId && radarCuedKillsRef.current[cuingRadarId]) {
@@ -1668,19 +2159,24 @@ export default function SimulationPage() {
             delete interceptorRadarCueRef.current[interceptor.id];
             setSimLogs(prev => [...prev, {
               time: simTimeRef.current,
-              message: `[KILL] Target ${target.threat.name} neutralized`,
+              message: `[KILL] Target ${target.threat.name} neutralized — Intercept at Alt: ${Math.round(targetAltMeters)}m, Slant Range: ${dist3DKm.toFixed(1)}km`,
               type: 'INTERCEPT_SUCCESS'
             }]);
           } else {
             setSimLogs(prev => [...prev, {
               time: simTimeRef.current,
-              message: `[MISS] Interceptor missed ${target.threat.name}`,
+              message: `[MISS] Interceptor passed ${target.threat.name} at Alt: ${Math.round(targetAltMeters)}m`,
               type: 'INTERCEPT_FAIL'
             }]);
           }
         } else {
-          interceptor.x += (dx / distPct) * stepPct;
-          interceptor.y += (dy / distPct) * stepPct;
+          // Advance interceptor along 3D flight direction vector
+          interceptor.x += (dxKm / dist3DKm) * (stepKm / 2.5);
+          interceptor.y += (dyKm / dist3DKm) * (stepKm / 2.5);
+          interceptor.alt = intAltMeters + (dzKm / dist3DKm) * (stepKm * 1000);
+          if (interceptor.initialSlantDist) {
+            interceptor.progress = Math.min(1, Math.max(0, 1 - (dist3DKm / interceptor.initialSlantDist)));
+          }
         }
       });
 
@@ -1740,7 +2236,68 @@ export default function SimulationPage() {
     return () => clearInterval(interval);
   }, [isPlaying, phase, weather, ecm, simSpeed]);
 
-  // Render Canvas
+  // Handle canvas click to inspect equipment in 2D mode
+  const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const clickX = ((e.clientX - rect.left) / rect.width) * 100;
+    const clickY = ((e.clientY - rect.top) / rect.height) * 100;
+
+    // Check threats
+    const clickedThreat = visualThreatsRef.current.find(t => {
+      if (t.isDead || t.isLeaked) return false;
+      const dx = t.x - clickX;
+      const dy = t.y - clickY;
+      return Math.sqrt(dx * dx + dy * dy) < 8;
+    });
+
+    if (clickedThreat) {
+      setInspectedTarget({
+        id: clickedThreat.id,
+        name: clickedThreat.threat.name,
+        type: 'THREAT',
+        category: clickedThreat.threat.type,
+        country: clickedThreat.threat.country,
+        speed: clickedThreat.threat.speed,
+        altitude: clickedThreat.threat.altitude,
+        rcs: clickedThreat.threat.rcs,
+        cost: clickedThreat.threat.cost,
+        status: clickedThreat.isReturning ? 'RETREATING (RTB)' : 'INBOUND PENETRATION',
+        description: 'High-threat airborne delivery vehicle locked onto Command Sector.',
+      });
+      return;
+    }
+
+    // Check defenders
+    const activePlacements = (phase === 'simulate' || phase === 'report') ? defenderProcuredRef.current : defenderProcured;
+    const clickedDefender = activePlacements.find(d => {
+      const dx = d.x - clickX;
+      const dy = d.y - clickY;
+      return Math.sqrt(dx * dx + dy * dy) < 8;
+    });
+
+    if (clickedDefender) {
+      setInspectedTarget({
+        id: clickedDefender.id,
+        name: clickedDefender.system.name,
+        type: 'DEFENDER',
+        category: clickedDefender.system.category,
+        country: clickedDefender.system.country,
+        range: clickedDefender.system.range,
+        cost: clickedDefender.system.batteryCost,
+        ammo: clickedDefender.missilesPurchased,
+        missileName: clickedDefender.selectedMissile?.name || clickedDefender.system.missileName,
+        status: clickedDefender.isDestroyed ? 'DESTROYED' : 'OPERATIONAL',
+        description: clickedDefender.system.category === 'RADAR' ? 'Phased Array Radar Tracking Station' : 'Surface-to-Air Missile Launcher Battery',
+      });
+      return;
+    }
+
+    setInspectedTarget(null);
+  };
+
+  // Render Canvas with Real Military Equipment Visuals
   useEffect(() => {
     if (phase !== 'simulate') return;
     const canvas = canvasRef.current;
@@ -1751,148 +2308,190 @@ export default function SimulationPage() {
     let animId: number;
 
     const render = () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      // Draw Tactical Radar Grid
-      ctx.strokeStyle = 'rgba(0, 255, 136, 0.08)';
-      ctx.lineWidth = 1;
-      for (let r = 50; r < canvas.width; r += 70) {
-        ctx.beginPath();
-        ctx.arc(canvas.width / 2, canvas.height * 0.8, r, 0, Math.PI * 2);
-        ctx.stroke();
+      const dpr = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1;
+      const logicalW = 800;
+      const logicalH = 500;
+      if (canvas.width !== logicalW * dpr || canvas.height !== logicalH * dpr) {
+        canvas.width = logicalW * dpr;
+        canvas.height = logicalH * dpr;
       }
+      ctx.save();
+      ctx.scale(dpr, dpr);
 
-      // Draw sweep lines
-      ctx.strokeStyle = 'rgba(0, 255, 136, 0.04)';
-      ctx.beginPath();
-      ctx.moveTo(canvas.width / 2, 0);
-      ctx.lineTo(canvas.width / 2, canvas.height);
-      ctx.moveTo(0, canvas.height * 0.8);
-      ctx.lineTo(canvas.width, canvas.height * 0.8);
-      ctx.stroke();
+      // Deep aerospace background with subtle Command Sector radial illumination
+      const bgGrad = ctx.createRadialGradient(
+        logicalW / 2,
+        logicalH * 0.8,
+        20,
+        logicalW / 2,
+        logicalH * 0.8,
+        logicalW * 0.75
+      );
+      bgGrad.addColorStop(0, '#09101f');
+      bgGrad.addColorStop(0.6, '#060912');
+      bgGrad.addColorStop(1, '#04060c');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, logicalW, logicalH);
 
-      // Radar Sweep Effect
-      const angle = (Date.now() / 800) % (Math.PI * 2);
-      ctx.fillStyle = 'rgba(0, 255, 136, 0.015)';
+      // Soft Concentric Range Rings radiating from Command HQ
+      const rings = [
+        { radius: 60, label: '40km' },
+        { radius: 130, label: '100km' },
+        { radius: 210, label: '200km' },
+        { radius: 290, label: '300km' },
+        { radius: 370, label: '450km' },
+      ];
+
+      rings.forEach(ring => {
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.12)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(logicalW / 2, logicalH * 0.8, ring.radius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Distance Callout Label
+        ctx.font = '500 8.5px -apple-system, BlinkMacSystemFont, "SF Mono", monospace';
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.45)';
+        ctx.fillText(ring.label, logicalW / 2 + ring.radius * 0.71, logicalH * 0.8 - ring.radius * 0.71);
+      });
+
+      // Azimuth Sector Lines radiating from Command HQ
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.05)';
+      ctx.lineWidth = 0.75;
+      [-0.6, -0.4, -0.2, 0, 0.2, 0.4, 0.6].forEach(factor => {
+        const rad = -Math.PI / 2 + factor * (Math.PI / 2.2);
+        ctx.beginPath();
+        ctx.moveTo(logicalW / 2, logicalH * 0.8);
+        ctx.lineTo(logicalW / 2 + Math.cos(rad) * 440, logicalH * 0.8 + Math.sin(rad) * 440);
+        ctx.stroke();
+      });
+
+      // Radar Volumetric Sweep Effect
+      const angle = (Date.now() / 1100) % (Math.PI * 2);
+      const sweepGrad = ctx.createRadialGradient(
+        logicalW / 2,
+        logicalH * 0.8,
+        0,
+        logicalW / 2,
+        logicalH * 0.8,
+        logicalW * 0.55
+      );
+      sweepGrad.addColorStop(0, 'rgba(56, 189, 248, 0.08)');
+      sweepGrad.addColorStop(1, 'transparent');
+      ctx.fillStyle = sweepGrad;
       ctx.beginPath();
-      ctx.moveTo(canvas.width / 2, canvas.height * 0.8);
-      ctx.arc(canvas.width / 2, canvas.height * 0.8, canvas.width * 0.5, angle, angle + 0.3);
+      ctx.moveTo(logicalW / 2, logicalH * 0.8);
+      ctx.arc(logicalW / 2, logicalH * 0.8, logicalW * 0.55, angle, angle + 0.45);
       ctx.closePath();
       ctx.fill();
 
-      // Draw Command HQ Center
-      ctx.fillStyle = '#00ff88';
-      ctx.beginPath();
-      ctx.arc(canvas.width / 2, canvas.height * 0.8, 8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#0a0e17';
-      ctx.lineWidth = 2;
-      ctx.stroke();
+      // Draw Central Command HQ Sector
+      const hqX = logicalW / 2;
+      const hqY = logicalH * 0.8;
+      const isHQSelected = inspectedTarget?.id === 'command-hq';
+      drawCommandHQ2D(ctx, hqX, hqY, Date.now() / 1000, isHQSelected);
+      if (isHQSelected) {
+        drawTargetReticle(ctx, hqX, hqY, 26, '#38bdf8', Date.now() / 800);
+      }
 
-      // Draw placed defender batteries & range coverage
+      // Draw placed defender batteries & radars
       const activePlacements = (phase === 'simulate' || phase === 'report') ? defenderProcuredRef.current : defenderProcured;
       activePlacements.forEach(sys => {
-        const sysX = (sys.x / 100) * canvas.width;
-        const sysY = (sys.y / 100) * canvas.height;
-        const rangeRadius = sys.system.range * 0.1 * (canvas.width / 100);
+        const sysX = (sys.x / 100) * logicalW;
+        const sysY = (sys.y / 100) * logicalH;
+        const rangeRadius = sys.system.range * 0.1 * (logicalW / 100);
+        const isSysSelected = inspectedTarget?.id === sys.id;
 
-        // System range circles
+        // System range coverage perimeter
         if (!sys.isDestroyed) {
-          ctx.strokeStyle = `${sys.system.color}20`;
-          ctx.lineWidth = 1.5;
-          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = `${sys.system.color}30`;
+          ctx.lineWidth = 1.2;
+          ctx.setLineDash([5, 5]);
           ctx.beginPath();
           ctx.arc(sysX, sysY, rangeRadius, 0, Math.PI * 2);
           ctx.stroke();
           ctx.setLineDash([]);
         }
 
-        // Battery Marker
-        if (sys.isDestroyed) {
-          ctx.fillStyle = '#4b5563'; // gray out
-          ctx.beginPath();
-          ctx.arc(sysX, sysY, 6, 0, Math.PI * 2);
-          ctx.fill();
-
-          // Draw red X
-          ctx.strokeStyle = '#ef4444';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(sysX - 5, sysY - 5);
-          ctx.lineTo(sysX + 5, sysY + 5);
-          ctx.moveTo(sysX + 5, sysY - 5);
-          ctx.lineTo(sysX - 5, sysY + 5);
-          ctx.stroke();
+        // Draw equipment
+        if (sys.system.category === 'RADAR') {
+          const sweepAngle = radarSweepAnglesRef.current[sys.id] || 0;
+          drawRadarStation(ctx, sysX, sysY, 1, sys.system.color, sweepAngle, sys.isDestroyed);
         } else {
-          ctx.fillStyle = sys.system.color;
-          ctx.beginPath();
-          ctx.arc(sysX, sysY, 6, 0, Math.PI * 2);
-          ctx.fill();
+          drawSAMBattery(ctx, sysX, sysY, 1, sys.system.color, sys.isDestroyed, sys.missilesPurchased);
         }
 
-        // Label
-        ctx.fillStyle = sys.isDestroyed ? '#ef4444' : '#9ca3af';
-        ctx.font = '8px monospace';
-        const labelText = sys.system.name.split(' ')[0] + (sys.isDestroyed ? ' [KIA]' : '');
-        ctx.fillText(labelText, sysX - 15, sysY - 10);
+        // Target reticle if selected
+        if (isSysSelected) {
+          drawTargetReticle(ctx, sysX, sysY, 24, sys.system.color, Date.now() / 800);
+        }
+
+        // Clean unobtrusive micro-tag
+        const label = sys.isDestroyed ? 'KIA' : `${sys.missilesPurchased} ready`;
+        drawMicroTag(ctx, sysX, sysY, label, false, isSysSelected);
       });
 
-      // Draw active threats
+      // Draw active threats with vector silhouettes
       visualThreatsRef.current.forEach(t => {
         if (t.isDead || t.isLeaked) return;
 
-        const threatX = (t.x / 100) * canvas.width;
-        const threatY = (t.y / 100) * canvas.height;
+        const threatX = (t.x / 100) * logicalW;
+        const threatY = (t.y / 100) * logicalH;
+        const isThreatSelected = inspectedTarget?.id === t.id;
 
-        // Visual distinction for returning planes
-        ctx.fillStyle = t.isReturning ? 'rgba(156, 163, 175, 0.6)' : t.threat.color;
-        ctx.beginPath();
-        ctx.arc(threatX, threatY, 5, 0, Math.PI * 2);
-        ctx.fill();
+        // Compute flight heading towards Command HQ
+        const heading = Math.atan2((logicalH * 0.8) - threatY, (logicalW / 2) - threatX);
 
-        // Ring glow
-        ctx.strokeStyle = t.isReturning ? 'rgba(156, 163, 175, 0.3)' : `${t.threat.color}66`;
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(threatX, threatY, 9, 0, Math.PI * 2);
-        ctx.stroke();
+        const tType = t.threat.type || 'CRUISE';
+        if (tType === 'FIGHTER') {
+          drawFighterJet(ctx, threatX, threatY, heading, 1, t.threat.color, false, t.isReturning);
+        } else if (tType === 'BALLISTIC' || tType === 'HYPERSONIC' || tType === 'TACTICAL_MISSILE') {
+          drawBallisticMissile(ctx, threatX, threatY, heading, 1, t.threat.color);
+        } else if (tType === 'UAV' || tType === 'SWARM' || tType === 'LOITERING_MUNITION') {
+          drawDroneUAV(ctx, threatX, threatY, heading, 1, t.threat.color);
+        } else {
+          drawCruiseMissile(ctx, threatX, threatY, heading, 1, t.threat.color);
+        }
 
-        ctx.fillStyle = t.isReturning ? '#9ca3af' : '#ef4444';
-        ctx.font = '7px monospace';
-        const label = t.isReturning ? `${t.threat.name} (RTB)` : `${t.threat.name} (M${t.threat.speed})`;
-        ctx.fillText(label, threatX + 8, threatY + 3);
+        // Target reticle if selected
+        if (isThreatSelected) {
+          drawTargetReticle(ctx, threatX, threatY, 24, '#ef4444', Date.now() / 800);
+        }
+
+        // Clean micro-telemetry tag
+        const specLabel = t.isReturning ? 'RTB' : `M${t.threat.speed}`;
+        drawMicroTag(ctx, threatX, threatY, specLabel, true, isThreatSelected);
       });
 
       // Draw interceptors in flight
       visualInterceptorsRef.current.forEach(i => {
         if (i.isDead) return;
 
-        const intX = (i.x / 100) * canvas.width;
-        const intY = (i.y / 100) * canvas.height;
+        const intX = (i.x / 100) * logicalW;
+        const intY = (i.y / 100) * logicalH;
+        const startX = (i.startX / 100) * logicalW;
+        const startY = (i.startY / 100) * logicalH;
 
-        ctx.strokeStyle = i.color;
-        ctx.lineWidth = i.isA2A ? 1.5 : 2.5;
-        ctx.beginPath();
-        ctx.arc(intX, intY, i.isA2A ? 2 : 3, 0, Math.PI * 2);
-        ctx.stroke();
-
-        // Flame trailing line
-        const startX = (i.startX / 100) * canvas.width;
-        const startY = (i.startY / 100) * canvas.height;
-        ctx.strokeStyle = `${i.color}40`;
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(startX, startY);
-        ctx.lineTo(intX, intY);
-        ctx.stroke();
+        const heading = Math.atan2(intY - startY, intX - startX);
+        drawInterceptorMissile(ctx, intX, intY, heading, startX, startY, 1, i.color, i.isA2A);
       });
 
+      // Draw kinetic intercept explosions
+      explosionsRef.current = explosionsRef.current.filter(exp => {
+        const expPixelX = (exp.x / 100) * logicalW;
+        const expPixelY = (exp.y / 100) * logicalH;
+        drawExplosion(ctx, expPixelX, expPixelY, exp.progress);
+        exp.progress += 0.04;
+        return exp.progress < 1;
+      });
+
+      ctx.restore();
       animId = requestAnimationFrame(render);
     };
 
     render();
     return () => cancelAnimationFrame(animId);
-  }, [phase, defenderProcured]);
+  }, [phase, simViewMode, defenderProcured, inspectedTarget]);
 
   // Cost calculations based on final outcomes (safe RTBs, anti-radiation hits, and salvos)
   const firedWeaponsCost = visualThreatsRef.current.reduce((sum, t) => {
@@ -1922,127 +2521,356 @@ export default function SimulationPage() {
   const finalDefenderCostCalculated = spentDefenderMissilesCost + destroyedBatteriesCostCalculated;
 
   return (
-    <div className="space-y-4">
-      {/* Banner */}
-      <div className="card p-4">
-        <div className="flex justify-between items-center flex-wrap gap-3">
-          <div>
-            <h1 className="text-base font-bold text-[#cbd5e1] tracking-wide uppercase font-mono">Layered Simulation Sandbox</h1>
-            <p className="text-[11px] text-[#475569] font-mono mt-0.5">
-              Two-player budget procurement exercise — Attacker vs Defender
-            </p>
+    <div className="space-y-5">
+      {/* Apple Pro Wargame Header */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-1">
+        <div>
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.05] border border-white/10 text-[11px] font-medium text-neutral-400 mb-2 shadow-sm">
+            <span className="w-1.5 h-1.5 rounded-full bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.8)]" />
+            Air Defense Kinetic Suite • Pro Wargame
           </div>
-          <div className="flex gap-2">
-            <div className="badge badge-cyan text-[9px]">OPERATIONAL RATIO: 4:1 BUDGET</div>
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
+            Layered Defense Simulation
+          </h1>
+          <p className="text-xs sm:text-sm text-neutral-400 mt-1">
+            Bi-lateral asymmetric procurement wargame & multi-tier kinetic interception modeling
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white/[0.04] border border-white/10 backdrop-blur-xl shadow-sm">
+            <span className="text-[10px] uppercase font-semibold tracking-wider text-neutral-400">Capital Ratio</span>
+            <span className="text-xs font-semibold text-white">4:1 <span className="text-sky-400 font-normal">Asymmetric Shield</span></span>
           </div>
         </div>
       </div>
 
-      {/* Progress Phases */}
-      <div className="card p-3">
-        <div className="flex items-center gap-3 flex-wrap">
+      {/* Apple Segmented 5-Stage Stepper */}
+      <div className="p-1.5 rounded-2xl bg-white/[0.04] backdrop-blur-2xl border border-white/10 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12)]">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
           {[
-            { id: 'config', label: 'SETUP' },
-            { id: 'procure_attacker', label: 'ATTACKER PROC.' },
-            { id: 'procure_defender', label: 'DEFENDER LAYER' },
-            { id: 'simulate', label: 'SIMULATION' },
-            { id: 'report', label: 'AAR' }
-          ].map((p, i) => (
-            <div key={p.id} className="flex items-center gap-1.5">
-              <div className={`w-5 h-5 flex items-center justify-center text-[9px] font-mono font-bold ${
-                phase === p.id ? 'bg-[#38bdf8] text-[#0b0f19]' : 'bg-[#1b2340] text-[#475569]'
-              }`}>
-                {i + 1}
-              </div>
-              <span className={`text-[10px] font-mono ${phase === p.id ? 'text-[#38bdf8] font-semibold' : 'text-[#475569]'}`}>
-                {p.label}
-              </span>
-              {i < 4 && <div className="w-3 h-px bg-[#1b2340]" />}
-            </div>
-          ))}
+            {
+              id: 'config',
+              label: '1. Parameters',
+              icon: (
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <circle cx="12" cy="12" r="3" />
+                  <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z" />
+                </svg>
+              )
+            },
+            {
+              id: 'procure_attacker',
+              label: '2. Threat Salvo',
+              icon: (
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <circle cx="12" cy="12" r="9" />
+                  <circle cx="12" cy="12" r="5" />
+                  <circle cx="12" cy="12" r="1" />
+                </svg>
+              )
+            },
+            {
+              id: 'procure_defender',
+              label: '3. Defense Shield',
+              icon: (
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                </svg>
+              )
+            },
+            {
+              id: 'simulate',
+              label: '4. Live Engagement',
+              icon: (
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                </svg>
+              )
+            },
+            {
+              id: 'report',
+              label: '5. Mission Debrief',
+              icon: (
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M18 20V10" />
+                  <path d="M12 20V4" />
+                  <path d="M6 20v-6" />
+                </svg>
+              )
+            }
+          ].map((p) => {
+            const isActive = phase === p.id;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => setPhase(p.id as SimPhase)}
+                className={`flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all duration-200 select-none cursor-pointer active:scale-95 ${
+                  isActive
+                    ? 'bg-white/[0.16] text-white font-semibold shadow-[0_4px_16px_rgba(0,0,0,0.3),inset_0_1px_0_0_rgba(255,255,255,0.25)] border border-white/20 backdrop-blur-xl'
+                    : 'text-neutral-400 hover:text-white hover:bg-white/[0.05] border border-transparent'
+                }`}
+              >
+                <span className={isActive ? 'text-sky-300' : 'text-neutral-400'}>{p.icon}</span>
+                <span className="tracking-tight">{p.label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {/* Warning Banner */}
       {warning && (
-        <div className="card p-3 border-[#dc2626]/30 bg-[#dc2626]/5 text-[#dc2626] text-[11px] font-mono flex items-center gap-2">
-          <span className="text-[11px] font-bold">[WARN]</span>
+        <div className="card p-3 border-[#dc2626]/30 bg-[#dc2626]/10 text-rose-300 text-xs font-sans flex items-center gap-2.5">
+          <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse shrink-0" />
           <div>
-            <p className="font-bold text-[#dc2626]">INVALID EQUIPMENT ENTRY</p>
-            <p className="text-[10px] text-[#94a3b8]">{warning}</p>
+            <p className="font-semibold text-rose-200">Equipment Entry Warning</p>
+            <p className="text-[11px] text-neutral-300">{warning}</p>
           </div>
         </div>
       )}
 
       {/* CONFIGURATION PHASE */}
       {phase === 'config' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-fade-in-up">
-          <div className="card p-5 space-y-4">
-            <h3 className="text-[10px] font-mono font-semibold text-[#64748b] uppercase tracking-[0.1em]">War Game Budgets</h3>
-            
-            <div className="space-y-4">
-              <div>
-                <label className="text-xs text-[#6b7280] mb-2 block">
-                  Attacker Procurement Limit: <strong>${attackerBudget} Million</strong>
-                </label>
-                <input
-                  type="range"
-                  min="200"
-                  max="1500"
-                  step="50"
-                  value={attackerBudget}
-                  onChange={e => setAttackerBudget(parseInt(e.target.value))}
-                  className="w-full accent-[#ef4444]"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs text-[#6b7280] mb-1 block">Defender Air Defence Budget (4x Attacker)</label>
-                <div className="text-lg font-mono font-bold text-[#4ade80] bg-[#0b0f19] border border-[rgba(148,163,184,0.08)] p-3">
-                  ${defenderBudget} Million ($2.0 Billion equivalents)
+        <div className="space-y-6 animate-fade-in-up">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* War Game Capital Budgets Card */}
+            <div className="card p-6 border border-white/10 bg-neutral-900/50 backdrop-blur-2xl shadow-[0_16px_40px_rgba(0,0,0,0.5)] space-y-5">
+              <div className="flex items-center gap-2.5 pb-3 border-b border-white/[0.08]">
+                <div className="w-8 h-8 rounded-xl bg-white/[0.06] border border-white/10 flex items-center justify-center text-sky-400">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <line x1="12" y1="1" x2="12" y2="23" />
+                    <path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6" />
+                  </svg>
                 </div>
-                <p className="text-[10px] text-[#4b5563] mt-1.5 leading-relaxed">
-                  Defending assets (like S-400 regiments, active AESA radar rigs, and high-performance medium-range interceptors) require significant capital.
-                </p>
+                <div>
+                  <h3 className="text-sm font-semibold text-white tracking-tight">Engagement Economics</h3>
+                  <p className="text-[11px] text-neutral-400 font-sans">Hostile strike budget vs. defensive capital allocation</p>
+                </div>
+              </div>
+              
+              <div className="space-y-4">
+                {/* Attacker Procurement Slider */}
+                <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 shadow-sm space-y-3">
+                  <div className="flex justify-between items-end">
+                    <div>
+                      <span className="text-xs text-neutral-400 font-sans block mb-1">Hostile Strike Capital</span>
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-3xl font-bold tracking-tight text-white">${attackerBudget}</span>
+                        <span className="text-xs font-semibold text-rose-400 uppercase tracking-wider">Million USD</span>
+                      </div>
+                    </div>
+                    <span className="text-[10px] font-sans px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/25">
+                      Attacker Salvo Limit
+                    </span>
+                  </div>
+
+                  <input
+                    type="range"
+                    min="200"
+                    max="1500"
+                    step="50"
+                    value={attackerBudget}
+                    onChange={e => setAttackerBudget(parseInt(e.target.value))}
+                    className="w-full accent-rose-500 cursor-pointer h-2 bg-white/10 rounded-full"
+                  />
+
+                  {/* 1-Tap Quick Budget Presets */}
+                  <div className="flex gap-1.5 pt-1 flex-wrap">
+                    {[
+                      { label: '$250M Light', val: 250 },
+                      { label: '$500M Standard', val: 500 },
+                      { label: '$750M Heavy', val: 750 },
+                      { label: '$1,000M Saturation', val: 1000 },
+                    ].map(preset => (
+                      <button
+                        key={preset.val}
+                        type="button"
+                        onClick={() => setAttackerBudget(preset.val)}
+                        className={`px-3 py-1 rounded-xl text-[11px] font-medium transition-all select-none active:scale-95 cursor-pointer ${
+                          attackerBudget === preset.val
+                            ? 'bg-rose-500/25 text-rose-200 border border-rose-500/40 font-semibold shadow-sm'
+                            : 'bg-white/[0.04] text-neutral-400 hover:text-white border border-white/5'
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Defender Budget Highlight */}
+                <div className="p-4 rounded-2xl bg-emerald-500/[0.07] border border-emerald-500/20 shadow-sm space-y-2">
+                  <div className="flex justify-between items-start">
+                    <span className="text-xs text-emerald-300 font-sans font-medium block">
+                      Defender Air Defense Shield (4x Asymmetric Allocation)
+                    </span>
+                    <span className="text-[10px] font-sans px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-medium">
+                      Multi-Tier Coverage
+                    </span>
+                  </div>
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-3xl font-bold tracking-tight text-emerald-400">${defenderBudget}</span>
+                    <span className="text-xs font-semibold text-emerald-300/80 uppercase tracking-wider">Million USD</span>
+                  </div>
+                  <p className="text-[11px] text-neutral-400 leading-relaxed font-sans">
+                    Scaled automatically for layered integrated defenses (Long-Range S-400/Patriot regiments, point-defense VSHORAD, and rotating AESA early-warning radars).
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Atmospheric & Electronic Warfare Parameters */}
+            <div className="card p-6 border border-white/10 bg-neutral-900/50 backdrop-blur-2xl shadow-[0_16px_40px_rgba(0,0,0,0.5)] space-y-5">
+              <div className="flex items-center gap-2.5 pb-3 border-b border-white/[0.08]">
+                <div className="w-8 h-8 rounded-xl bg-white/[0.06] border border-white/10 flex items-center justify-center text-sky-400">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M4.93 4.93a10 10 0 0114.14 0" />
+                    <path d="M7.76 7.76a6 6 0 018.48 0" />
+                    <circle cx="12" cy="12" r="2" />
+                    <path d="M12 14v7" />
+                  </svg>
+                </div>
+                <div>
+                  <h3 className="text-sm font-semibold text-white tracking-tight">Environmental & EW Envelope</h3>
+                  <p className="text-[11px] text-neutral-400 font-sans">Tropospheric drag and RF spectrum contention parameters</p>
+                </div>
+              </div>
+              
+              <div className="space-y-4">
+                {/* Weather Condition Segmented Cards */}
+                <div className="space-y-2">
+                  <label className="text-xs text-neutral-300 font-sans font-medium block">Atmospheric Flight Friction</label>
+                  <div className="grid grid-cols-3 gap-2.5">
+                    {[
+                      {
+                        id: 'CLEAR',
+                        label: 'Clear Sky',
+                        icon: (
+                          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-amber-400 mb-1.5">
+                            <circle cx="12" cy="12" r="5" />
+                            <line x1="12" y1="1" x2="12" y2="3" />
+                            <line x1="12" y1="21" x2="12" y2="23" />
+                            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+                            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+                            <line x1="1" y1="12" x2="3" y2="12" />
+                            <line x1="21" y1="12" x2="23" y2="12" />
+                            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+                            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+                          </svg>
+                        ),
+                        desc: 'Standard Mach & optics'
+                      },
+                      {
+                        id: 'CLOUDY',
+                        label: 'Overcast',
+                        icon: (
+                          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-slate-300 mb-1.5">
+                            <path d="M18 10h-1.26A8 8 0 109 20h9a5 5 0 000-10z" />
+                          </svg>
+                        ),
+                        desc: '-10% Mach, optics damp'
+                      },
+                      {
+                        id: 'STORMY',
+                        label: 'Severe Storm',
+                        icon: (
+                          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-indigo-400 mb-1.5">
+                            <path d="M19 16.9A5 5 0 0018 7h-1.26a8 8 0 10-11.62 9" />
+                            <polyline points="13 11 9 17 15 17 11 23" />
+                          </svg>
+                        ),
+                        desc: '-25% Mach, heavy drag'
+                      },
+                    ].map(w => (
+                      <button
+                        key={w.id}
+                        type="button"
+                        onClick={() => setWeather(w.id as any)}
+                        className={`p-3.5 rounded-2xl border text-left transition-all duration-200 cursor-pointer select-none active:scale-95 ${
+                          weather === w.id
+                            ? 'bg-sky-500/15 border-sky-400/40 shadow-sm'
+                            : 'bg-white/[0.03] border-white/10 hover:border-white/20'
+                        }`}
+                      >
+                        {w.icon}
+                        <div className={`text-xs font-semibold ${weather === w.id ? 'text-sky-300' : 'text-white'}`}>{w.label}</div>
+                        <div className="text-[10px] text-neutral-400 leading-tight mt-0.5">{w.desc}</div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Electronic Jamming (ECM) Segmented Cards */}
+                <div className="space-y-2">
+                  <label className="text-xs text-neutral-300 font-sans font-medium block">Electronic Countermeasures (Hostile Jamming)</label>
+                  <div className="grid grid-cols-3 gap-2.5">
+                    {[
+                      {
+                        id: 'NONE',
+                        label: 'Clean RF',
+                        icon: (
+                          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-emerald-400 mb-1.5">
+                            <circle cx="12" cy="12" r="2" />
+                            <path d="M16.24 7.76a6 6 0 010 8.49m-8.48-.01a6 6 0 010-8.49m11.31-2.82a10 10 0 010 14.14m-14.14 0a10 10 0 010-14.14" />
+                          </svg>
+                        ),
+                        desc: 'Clean RF spectrum'
+                      },
+                      {
+                        id: 'LOW',
+                        label: 'Tactical Jam',
+                        icon: (
+                          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-amber-400 mb-1.5">
+                            <path d="M2 12h20M2 6h20M2 18h20" />
+                            <path d="M6 3v18M18 3v18" />
+                          </svg>
+                        ),
+                        desc: '-8% radar tracking'
+                      },
+                      {
+                        id: 'HIGH',
+                        label: 'Severe ECM',
+                        icon: (
+                          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-rose-400 mb-1.5">
+                            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                          </svg>
+                        ),
+                        desc: '-18% tracking & chaff'
+                      },
+                    ].map(e => (
+                      <button
+                        key={e.id}
+                        type="button"
+                        onClick={() => setEcm(e.id as any)}
+                        className={`p-3.5 rounded-2xl border text-left transition-all duration-200 cursor-pointer select-none active:scale-95 ${
+                          ecm === e.id
+                            ? 'bg-amber-500/15 border-amber-400/40 shadow-sm'
+                            : 'bg-white/[0.03] border-white/10 hover:border-white/20'
+                        }`}
+                      >
+                        {e.icon}
+                        <div className={`text-xs font-semibold ${ecm === e.id ? 'text-amber-300' : 'text-white'}`}>{e.label}</div>
+                        <div className="text-[10px] text-neutral-400 leading-tight mt-0.5">{e.desc}</div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
             </div>
           </div>
 
-          <div className="card p-5 space-y-4">
-            <h3 className="text-[10px] font-mono font-semibold text-[#64748b] uppercase tracking-[0.1em]">Environmental & ECM Modifier</h3>
-            
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="text-xs text-[#6b7280] mb-1 block">Weather Condition</label>
-                <select
-                  value={weather}
-                  onChange={e => setWeather(e.target.value as any)}
-                  className="input-field"
-                >
-                  <option value="CLEAR">CLEAR — Full range visibility</option>
-                  <option value="CLOUDY">CLOUDY — -10% launch velocity</option>
-                  <option value="STORMY">STORMY — -25% velocity</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="text-xs text-[#6b7280] mb-1 block">Electronic Jamming (ECM)</label>
-                <select
-                  value={ecm}
-                  onChange={e => setEcm(e.target.value as any)}
-                  className="input-field"
-                >
-                  <option value="NONE">NONE — Standard lock success</option>
-                  <option value="LOW">LOW — -8% accuracy</option>
-                  <option value="HIGH">HIGH — -18% accuracy</option>
-                </select>
-              </div>
-            </div>
-          </div>
-
-          <div className="lg:col-span-2 flex justify-end">
-            <button onClick={() => setPhase('procure_attacker')} className="btn-primary">
-              Continue to Attacker Procurement →
+          {/* Action Row */}
+          <div className="flex justify-between items-center p-4 rounded-2xl bg-white/[0.03] border border-white/10 backdrop-blur-xl">
+            <span className="text-xs text-neutral-400 font-sans">
+              Parameters locked • Proceed to procure hostile air vectors and munitions loadouts
+            </span>
+            <button
+              onClick={() => setPhase('procure_attacker')}
+              className="px-6 py-2.5 rounded-full text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 shadow-[0_4px_16px_rgba(56,189,248,0.35)] active:scale-95 transition-all flex items-center gap-2 cursor-pointer select-none"
+            >
+              <span>Configure Threat Salvo</span>
+              <span>→</span>
             </button>
           </div>
         </div>
@@ -2052,25 +2880,32 @@ export default function SimulationPage() {
       {phase === 'procure_attacker' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-fade-in-up">
           {/* Cart & Budget (Left) */}
-          <div className="card p-5 space-y-4 h-fit">
-            <h3 className="text-sm font-semibold text-[#ef4444] uppercase tracking-wider">Attacker Wave Cart</h3>
+          <div className="card p-5 space-y-4 h-fit border border-white/10 bg-slate-900/60 backdrop-blur-2xl shadow-[0_16px_40px_rgba(0,0,0,0.5)]">
+            <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
+              <h3 className="text-xs font-semibold text-rose-400 tracking-tight">Hostile Salvo Manifest</h3>
+              <span className="text-[10px] font-sans px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/25">
+                {attackerProcured.reduce((sum, item) => sum + (Number(item.count) || 0), 0)} Units
+              </span>
+            </div>
             
-            <div className="bg-black/40 p-4 rounded border border-white/[0.05]">
-              <div className="text-xs text-[#6b7280] mb-1">Procured Wave Cost:</div>
-              <div className={`text-2xl font-mono font-bold ${attackerTotalSpent > attackerBudget ? 'text-[#ef4444]' : 'text-white'}`}>
-                ${attackerTotalSpent.toFixed(1)}M / ${attackerBudget}M
+            <div className="p-4 rounded-2xl bg-rose-500/[0.08] border border-rose-500/20 shadow-sm space-y-2">
+              <div className="text-[11px] text-rose-300/80 font-sans">Procured Wave Outlay:</div>
+              <div className={`text-2xl font-mono font-bold ${attackerTotalSpent > attackerBudget ? 'text-rose-400' : 'text-white'}`}>
+                ${attackerTotalSpent.toFixed(1)}M <span className="text-sm font-normal text-slate-400">/ ${attackerBudget}M</span>
               </div>
-              <div className="progress-bar mt-2 h-1.5">
+              <div className="w-full bg-white/[0.08] rounded-full h-2 overflow-hidden">
                 <div
-                  className="progress-fill bg-[#ef4444]"
+                  className="bg-rose-500 h-full rounded-full transition-all duration-300"
                   style={{ width: `${Math.min(100, (attackerTotalSpent / attackerBudget) * 100)}%` }}
                 />
               </div>
             </div>
 
-            <div className="space-y-2 max-h-[400px] overflow-y-auto pr-1">
+            <div className="space-y-2.5 max-h-[400px] overflow-y-auto pr-1">
               {attackerProcured.length === 0 ? (
-                <div className="text-xs text-[#4b5563] text-center py-6 font-mono">No weapons procured yet. Select from catalogue.</div>
+                <div className="text-xs text-slate-500 text-center py-8 font-sans">
+                  No threat units procured. Select airborne vectors from the arsenal catalogue.
+                </div>
               ) : (
                 attackerProcured.map(item => {
                   const loadoutCost = Object.entries(item.loadout).reduce((lSum, [wName, qty]) => {
@@ -2087,21 +2922,27 @@ export default function SimulationPage() {
                   const isCollapsed = collapsedThreats[item.id] || false;
 
                   return (
-                    <div key={item.id} className="p-3 rounded bg-white/[0.02] border border-white/[0.05] space-y-2 text-xs">
+                    <div key={item.id} className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 space-y-2.5 text-xs shadow-sm hover:border-white/20 transition-all">
                       <div className="flex justify-between items-center">
                         <div className="flex items-center gap-2 cursor-pointer select-none" onClick={() => toggleThreatCollapse(item.id)}>
-                          <span className="text-[#6b7280] hover:text-white transition-all text-[9px] w-3 text-center">
+                          <span className="text-slate-400 hover:text-white transition-all text-[10px] w-3 text-center">
                             {isCollapsed ? '▼' : '▲'}
                           </span>
                           <div>
-                            <div className="font-semibold text-white">{displayName}</div>
-                            <div className="text-[10px] text-[#6b7280]">
-                              Unit Cost: ${totalUnitCost.toFixed(2)}M
+                            <div className="font-semibold text-white tracking-tight">{displayName}</div>
+                            <div className="text-[10px] text-slate-400 font-sans">
+                              Unit Cost: <span className="text-rose-400 font-mono font-medium">${totalUnitCost.toFixed(2)}M</span>
                             </div>
                           </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <button onClick={() => decreaseThreatQuantity(item.id)} className="w-5 h-5 rounded bg-white/10 flex items-center justify-center">-</button>
+                        <div className="flex items-center gap-1.5 bg-black/40 px-2 py-1 rounded-xl border border-white/5">
+                          <button
+                            type="button"
+                            onClick={() => decreaseThreatQuantity(item.id)}
+                            className="w-5 h-5 rounded-lg bg-white/[0.08] hover:bg-white/[0.18] flex items-center justify-center text-white active:scale-90 transition-all cursor-pointer font-bold"
+                          >
+                            -
+                          </button>
                           <input
                             type="number"
                             min="0"
@@ -2136,17 +2977,24 @@ export default function SimulationPage() {
                                 });
                               }
                             }}
-                            className="w-10 text-center bg-transparent text-white text-xs font-mono font-bold outline-none border-none p-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                            className="w-8 text-center bg-transparent text-white text-xs font-mono font-bold outline-none border-none p-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                           />
-                          <button onClick={() => increaseThreatQuantity(item.id)} className="w-5 h-5 rounded bg-white/10 flex items-center justify-center">+</button>
+                          <button
+                            type="button"
+                            onClick={() => increaseThreatQuantity(item.id)}
+                            className="w-5 h-5 rounded-lg bg-white/[0.08] hover:bg-white/[0.18] flex items-center justify-center text-white active:scale-90 transition-all cursor-pointer font-bold"
+                          >
+                            +
+                          </button>
                         </div>
                       </div>
 
+                      {/* Loadout Section if exists */}
                       {!isCollapsed && item.threat.weaponsCatalog && item.threat.weaponsCatalog.length > 0 && (
-                        <div className="bg-black/20 p-2.5 rounded space-y-2 border border-white/5">
-                          <div className="flex justify-between items-center text-[10px] text-[#6b7280] font-mono border-b border-white/5 pb-1">
-                            <span>WEAPON LOADOUT:</span>
-                            <span>
+                        <div className="bg-black/30 p-3 rounded-2xl space-y-2.5 border border-white/5">
+                          <div className="flex justify-between items-center text-[10px] text-slate-400 font-sans border-b border-white/5 pb-1.5">
+                            <span className="font-semibold uppercase tracking-wider">Weapon Loadout:</span>
+                            <span className="font-mono font-medium">
                               Slots: {
                                 Object.entries(item.loadout).reduce((sum, [wName, qty]) => {
                                   const w = item.threat.weaponsCatalog?.find(x => x.name === wName);
@@ -2160,7 +3008,9 @@ export default function SimulationPage() {
                             {/* Set 1: Heavy Strike Loadout */}
                             {item.threat.weaponsCatalog.some(w => w.set === 1) && (
                               <div className="space-y-1.5">
-                                <div className="text-[9px] text-[#ef4444] font-semibold tracking-wide uppercase border-b border-white/5 pb-0.5 mb-1">Set 1: Heavy Strike Loadout</div>
+                                <div className="text-[10px] text-rose-400 font-semibold tracking-wide uppercase border-b border-white/5 pb-1 mb-1">
+                                  Set 1: Heavy Strike Munitions
+                                </div>
                                 {item.threat.weaponsCatalog.filter(w => w.set === 1).map(w => {
                                   const qty = item.loadout[w.name] || 0;
                                   const isRaadCM400Conflict = item.threat.name.toLowerCase().includes('jf-17') && (
@@ -2169,20 +3019,20 @@ export default function SimulationPage() {
                                   );
 
                                   return (
-                                    <div key={w.name} className="flex justify-between items-center text-[10px] gap-1.5">
+                                    <div key={w.name} className="flex justify-between items-center text-[11px] gap-2 p-1 rounded-xl hover:bg-white/[0.02]">
                                       <div className="flex-1">
-                                        <div className="text-[#9ca3af] font-medium leading-tight">{w.name}</div>
-                                        <div className="text-[9px] text-[#4b5563] font-mono">
+                                        <div className="text-slate-200 font-medium leading-tight">{w.name}</div>
+                                        <div className="text-[10px] text-slate-500 font-sans">
                                           Rng: {w.range}km • M{w.speed} • {w.weightSlots} Slot{w.weightSlots !== 1 && 's'}
                                         </div>
                                       </div>
-                                      <div className="flex items-center gap-1">
-                                        <span className="text-[#00ff88] font-mono font-bold mr-1.5">${w.cost}M</span>
+                                      <div className="flex items-center gap-1.5">
+                                        <span className="text-emerald-400 font-mono font-bold mr-1">${w.cost}M</span>
                                         <button
                                           type="button"
                                           disabled={qty === 0}
                                           onClick={() => adjustThreatWeapon(item.id, w.name, -1)}
-                                          className="w-4 h-4 rounded bg-white/5 disabled:opacity-30 hover:bg-white/10 flex items-center justify-center font-bold"
+                                          className="w-4 h-4 rounded-md bg-white/10 disabled:opacity-30 hover:bg-white/20 flex items-center justify-center font-bold text-white active:scale-90 cursor-pointer"
                                         >
                                           -
                                         </button>
@@ -2202,13 +3052,13 @@ export default function SimulationPage() {
                                               }
                                             }
                                           }}
-                                          className="w-8 text-center bg-transparent text-white text-xs font-mono font-bold outline-none border-none p-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                          className="w-7 text-center bg-transparent text-white text-xs font-mono font-bold outline-none border-none p-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                                         />
                                         <button
                                           type="button"
                                           disabled={qty >= w.maxQty || isRaadCM400Conflict}
                                           onClick={() => adjustThreatWeapon(item.id, w.name, 1)}
-                                          className="w-4 h-4 rounded bg-white/5 disabled:opacity-30 hover:bg-white/10 flex items-center justify-center font-bold"
+                                          className="w-4 h-4 rounded-md bg-white/10 disabled:opacity-30 hover:bg-white/20 flex items-center justify-center font-bold text-white active:scale-90 cursor-pointer"
                                         >
                                           +
                                         </button>
@@ -2222,7 +3072,9 @@ export default function SimulationPage() {
                             {/* Set 2: Tactical Self-Defence */}
                             {item.threat.weaponsCatalog.some(w => w.set === 2) && (
                               <div className="space-y-1.5">
-                                <div className="text-[9px] text-[#22d3ee] font-semibold tracking-wide uppercase border-b border-white/5 pb-0.5 mb-1">Set 2: Tactical Self-Defence</div>
+                                <div className="text-[10px] text-cyan-400 font-semibold tracking-wide uppercase border-b border-white/5 pb-1 mb-1">
+                                  Set 2: Tactical Air-to-Air Defense
+                                </div>
                                 {item.threat.weaponsCatalog.filter(w => w.set === 2).map(w => {
                                   const qty = item.loadout[w.name] || 0;
                                   const isRaadCM400Conflict = item.threat.name.toLowerCase().includes('jf-17') && (
@@ -2231,20 +3083,20 @@ export default function SimulationPage() {
                                   );
 
                                   return (
-                                    <div key={w.name} className="flex justify-between items-center text-[10px] gap-1.5">
+                                    <div key={w.name} className="flex justify-between items-center text-[11px] gap-2 p-1 rounded-xl hover:bg-white/[0.02]">
                                       <div className="flex-1">
-                                        <div className="text-[#9ca3af] font-medium leading-tight">{w.name}</div>
-                                        <div className="text-[9px] text-[#4b5563] font-mono">
+                                        <div className="text-slate-200 font-medium leading-tight">{w.name}</div>
+                                        <div className="text-[10px] text-slate-500 font-sans">
                                           Rng: {w.range}km • M{w.speed} • {w.weightSlots} Slot{w.weightSlots !== 1 && 's'}
                                         </div>
                                       </div>
-                                      <div className="flex items-center gap-1">
-                                        <span className="text-[#00ff88] font-mono font-bold mr-1.5">${w.cost}M</span>
+                                      <div className="flex items-center gap-1.5">
+                                        <span className="text-emerald-400 font-mono font-bold mr-1">${w.cost}M</span>
                                         <button
                                           type="button"
                                           disabled={qty === 0}
                                           onClick={() => adjustThreatWeapon(item.id, w.name, -1)}
-                                          className="w-4 h-4 rounded bg-white/5 disabled:opacity-30 hover:bg-white/10 flex items-center justify-center font-bold"
+                                          className="w-4 h-4 rounded-md bg-white/10 disabled:opacity-30 hover:bg-white/20 flex items-center justify-center font-bold text-white active:scale-90 cursor-pointer"
                                         >
                                           -
                                         </button>
@@ -2264,13 +3116,13 @@ export default function SimulationPage() {
                                               }
                                             }
                                           }}
-                                          className="w-8 text-center bg-transparent text-white text-xs font-mono font-bold outline-none border-none p-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                          className="w-7 text-center bg-transparent text-white text-xs font-mono font-bold outline-none border-none p-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                                         />
                                         <button
                                           type="button"
                                           disabled={qty >= w.maxQty || isRaadCM400Conflict}
                                           onClick={() => adjustThreatWeapon(item.id, w.name, 1)}
-                                          className="w-4 h-4 rounded bg-white/5 disabled:opacity-30 hover:bg-white/10 flex items-center justify-center font-bold"
+                                          className="w-4 h-4 rounded-md bg-white/10 disabled:opacity-30 hover:bg-white/20 flex items-center justify-center font-bold text-white active:scale-90 cursor-pointer"
                                         >
                                           +
                                         </button>
@@ -2291,31 +3143,33 @@ export default function SimulationPage() {
 
             <button
               onClick={handleConfirmAttacker}
-              disabled={attackerProcured.length === 0 || warning !== null}
-              className="w-full btn-primary disabled:opacity-40 disabled:pointer-events-none"
+              disabled={attackerProcured.length === 0 || attackerTotalSpent > attackerBudget}
+              className="btn-primary w-full py-3 text-xs font-semibold tracking-tight flex items-center justify-center gap-2 cursor-pointer shadow-lg disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 transition-all font-sans"
             >
-              Confirm Attacker Setup →
+              <span>Proceed to Defensive Shield</span>
+              <span>→</span>
             </button>
           </div>
 
           {/* Catalog (Right) */}
-          <div className="lg:col-span-2 card p-5 space-y-4">
-            <div className="flex flex-wrap gap-4 items-center justify-between border-b border-white/[0.05] pb-3">
-              <h3 className="text-sm font-semibold text-[#ef4444] uppercase tracking-wider">Attacker Arsenal Catalogue</h3>
+          <div className="lg:col-span-2 card p-6 space-y-4 border border-white/10 bg-slate-900/60 backdrop-blur-2xl shadow-[0_16px_40px_rgba(0,0,0,0.5)]">
+            <div className="flex flex-wrap gap-4 items-center justify-between border-b border-white/[0.08] pb-3.5">
+              <h3 className="text-xs font-semibold text-rose-400 tracking-tight">Hostile Strike Catalog</h3>
               
-              {/* Section Tabs */}
-              <div className="flex flex-wrap gap-1 bg-white/[0.02] border border-white/5 p-0.5 rounded-lg">
+              {/* Apple Segmented Country Tabs */}
+              <div className="flex flex-wrap gap-1 bg-white/[0.06] border border-white/10 p-1 rounded-full shadow-inner">
                 {Object.keys(COUNTRY_META).map(cid => {
                   const meta = COUNTRY_META[cid as keyof typeof COUNTRY_META];
+                  const isActive = attCountryTab === cid;
                   return (
                     <button
                       key={cid}
                       type="button"
                       onClick={() => setAttCountryTab(cid)}
-                      className={`px-2 py-1 rounded text-[10px] font-bold transition-all ${
-                        attCountryTab === cid
-                          ? 'bg-white/10 text-white shadow-sm'
-                          : 'text-[#6b7280] hover:text-white'
+                      className={`px-3 py-1 rounded-full text-xs font-medium transition-all duration-200 select-none active:scale-95 cursor-pointer ${
+                        isActive
+                          ? 'bg-rose-500/25 text-rose-200 font-semibold border border-rose-500/30 shadow-sm'
+                          : 'text-slate-400 hover:text-white'
                       }`}
                     >
                       {meta.flag} {meta.label}
@@ -2330,17 +3184,41 @@ export default function SimulationPage() {
                 <div
                   key={threat.id}
                   onClick={() => addThreatToCart(threat)}
-                  className="p-4 rounded-lg bg-white/[0.02] border border-white/[0.05] flex flex-col justify-between cursor-pointer hover:bg-white/[0.05] hover:border-[#ef4444]/30 hover:shadow-lg transition-all"
+                  className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 hover:border-rose-500/35 hover:bg-white/[0.06] flex flex-col justify-between cursor-pointer transition-all duration-200 shadow-sm active:scale-[0.98] select-none group"
                 >
-                  <div className="mb-4">
-                    <div className="flex justify-between items-start mb-1">
-                      <h4 className="text-sm font-bold text-white">{threat.name}</h4>
-                      <span className="badge badge-red text-[9px] uppercase font-mono">{threat.type}</span>
+                  <div className="mb-3.5">
+                    <div className="flex items-start justify-between gap-3 mb-2.5">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-10 h-10 rounded-xl bg-white/[0.05] border border-white/10 flex items-center justify-center p-1 group-hover:scale-105 transition-transform shrink-0">
+                          {renderEquipmentSilhouette(threat.type, threat.color || '#f43f5e')}
+                        </div>
+                        <div>
+                          <h4 className="text-sm font-semibold text-white tracking-tight leading-tight">{threat.name}</h4>
+                          <span className="text-[10px] font-sans font-medium px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/25 inline-block mt-0.5">
+                            {threat.type}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="text-xs font-mono font-bold text-rose-400">${threat.cost}M</div>
+                        <div className="text-[9px] text-neutral-400 font-sans">Unit Base</div>
+                      </div>
                     </div>
-                    <p className="text-[11px] text-[#6b7280] leading-relaxed mb-2">
-                      Speed: <strong>Mach {threat.speed}</strong> • Altitude: <strong>{threat.altitude}m</strong> • RCS: <strong>{threat.rcs}m²</strong>
-                    </p>
-                    <div className="text-xs text-[#ef4444] font-mono font-bold">${threat.cost}M</div>
+
+                    <div className="grid grid-cols-3 gap-1.5 p-2 rounded-xl bg-black/25 border border-white/5 text-[10px] text-neutral-300 text-center font-sans mb-1">
+                      <div>
+                        <span className="text-neutral-500 block text-[9px] uppercase">Speed</span>
+                        <span className="font-semibold text-white">M{threat.speed}</span>
+                      </div>
+                      <div>
+                        <span className="text-neutral-500 block text-[9px] uppercase">Altitude</span>
+                        <span className="font-semibold text-white">{threat.altitude}m</span>
+                      </div>
+                      <div>
+                        <span className="text-neutral-500 block text-[9px] uppercase">RCS</span>
+                        <span className="font-semibold text-white">{threat.rcs}m²</span>
+                      </div>
+                    </div>
                   </div>
                   
                   <button
@@ -2348,9 +3226,9 @@ export default function SimulationPage() {
                       e.stopPropagation();
                       addThreatToCart(threat);
                     }}
-                    className="w-full py-1.5 rounded bg-[#ef4444]/10 text-[#ef4444] hover:bg-[#ef4444]/20 border border-[#ef4444]/20 text-xs font-bold transition-all"
+                    className="w-full py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-200 text-xs font-semibold active:scale-95 transition-all cursor-pointer flex items-center justify-center gap-1.5"
                   >
-                    Add to Attacker Wave
+                    <span>+ Add to Salvo</span>
                   </button>
                 </div>
               ))}
@@ -2363,24 +3241,29 @@ export default function SimulationPage() {
       {phase === 'procure_defender' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-fade-in-up">
           {/* Cart & Placed Batteries (Left) */}
-          <div className="card p-5 space-y-4 h-fit">
-            <h3 className="text-sm font-semibold text-[#00ff88] uppercase tracking-wider">Defender Unit Inventory</h3>
+          <div className="card p-5 space-y-4 h-fit border border-white/10 bg-slate-900/60 backdrop-blur-2xl shadow-[0_16px_40px_rgba(0,0,0,0.5)]">
+            <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
+              <h3 className="text-xs font-semibold text-emerald-400 tracking-tight">Integrated Defense Manifest</h3>
+              <span className="text-[10px] font-sans px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
+                {defenderProcured.length} Batteries
+              </span>
+            </div>
             
-            <div className="bg-black/40 p-4 rounded border border-white/[0.05]">
-              <div className="text-xs text-[#6b7280] mb-1">Procured Unit Cost:</div>
-              <div className={`text-2xl font-mono font-bold ${defenderTotalSpent > defenderBudget ? 'text-[#ef4444]' : 'text-white'}`}>
-                ${defenderTotalSpent.toFixed(1)}M / ${defenderBudget}M
+            <div className="p-4 rounded-2xl bg-emerald-500/[0.08] border border-emerald-500/20 shadow-sm space-y-2">
+              <div className="text-[11px] text-emerald-300/80 font-sans">Procured Shield Outlay:</div>
+              <div className={`text-2xl font-mono font-bold ${defenderTotalSpent > defenderBudget ? 'text-rose-400' : 'text-white'}`}>
+                ${defenderTotalSpent.toFixed(1)}M <span className="text-sm font-normal text-slate-400">/ ${defenderBudget}M</span>
               </div>
-              <div className="progress-bar mt-2 h-1.5">
+              <div className="w-full bg-white/[0.08] rounded-full h-2 overflow-hidden">
                 <div
-                  className="progress-fill bg-[#00ff88]"
+                  className="bg-emerald-500 h-full rounded-full transition-all duration-300"
                   style={{ width: `${Math.min(100, (defenderTotalSpent / defenderBudget) * 100)}%` }}
                 />
               </div>
             </div>
 
             {/* Configured placements */}
-            <div className="space-y-4 max-h-[350px] overflow-y-auto pr-1">
+            <div className="space-y-3 max-h-[380px] overflow-y-auto pr-1">
               {(() => {
                 const groupedDefender: { [systemId: string]: SelectedDefence[] } = {};
                 defenderProcured.forEach(item => {
@@ -2391,7 +3274,7 @@ export default function SimulationPage() {
                 });
 
                 if (Object.keys(groupedDefender).length === 0) {
-                  return <div className="text-xs text-[#4b5563] text-center py-6 font-mono">No units purchased. Select from catalog.</div>;
+                  return <div className="text-xs text-slate-500 text-center py-8 font-sans">No units deployed. Select from systems catalogue.</div>;
                 }
 
                 return Object.entries(groupedDefender).map(([systemId, batteries]) => {
@@ -2402,29 +3285,29 @@ export default function SimulationPage() {
                   const isCollapsed = collapsedDefenders[systemId] || false;
 
                   return (
-                    <div key={systemId} className="p-3 rounded bg-white/[0.02] border border-[#00ff88]/20 space-y-3 text-xs">
+                    <div key={systemId} className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 space-y-3 text-xs shadow-sm hover:border-emerald-500/30 transition-all">
                       {/* Group Header */}
-                      <div className="flex justify-between items-center pb-2 border-b border-white/[0.05]">
+                      <div className="flex justify-between items-center pb-2 border-b border-white/[0.06]">
                         <div className="flex items-center gap-2 cursor-pointer select-none" onClick={() => toggleDefenderCollapse(systemId)}>
-                          <span className="text-[#6b7280] hover:text-white transition-all text-[9px] w-3 text-center">
+                          <span className="text-slate-400 hover:text-white transition-all text-[10px] w-3 text-center">
                             {isCollapsed ? '▼' : '▲'}
                           </span>
                           <div>
-                            <div className="font-bold text-white text-xs flex items-center gap-1.5">
-                              <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: system.color }} />
+                            <div className="font-semibold text-white tracking-tight flex items-center gap-1.5">
+                              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: system.color }} />
                               {system.name}
                             </div>
-                            <div className="text-[10px] text-[#6b7280]">
-                              Base: ${system.batteryCost}M each
+                            <div className="text-[10px] text-slate-400 font-sans">
+                              Base: <span className="text-emerald-400 font-mono font-medium">${system.batteryCost}M each</span>
                             </div>
                           </div>
                         </div>
                         {/* Quantity Controls */}
-                        <div className="flex items-center gap-1 bg-black/30 p-0.5 rounded border border-white/5">
+                        <div className="flex items-center gap-1.5 bg-black/40 px-2 py-1 rounded-xl border border-white/5">
                           <button
                             type="button"
                             onClick={() => adjustGroupQuantity(systemId, currentQty - 1)}
-                            className="w-5 h-5 rounded bg-white/10 hover:bg-white/20 flex items-center justify-center text-xs text-white"
+                            className="w-5 h-5 rounded-lg bg-white/[0.08] hover:bg-white/[0.18] flex items-center justify-center text-xs text-white active:scale-90 transition-all cursor-pointer font-bold"
                           >
                             -
                           </button>
@@ -2445,12 +3328,12 @@ export default function SimulationPage() {
                                 }
                               }
                             }}
-                            className="w-10 text-center bg-transparent text-white text-xs font-mono font-bold outline-none border-none p-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                            className="w-8 text-center bg-transparent text-white text-xs font-mono font-bold outline-none border-none p-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                           />
                           <button
                             type="button"
                             onClick={() => adjustGroupQuantity(systemId, currentQty + 1)}
-                            className="w-5 h-5 rounded bg-white/10 hover:bg-white/20 flex items-center justify-center text-xs text-white"
+                            className="w-5 h-5 rounded-lg bg-white/[0.08] hover:bg-white/[0.18] flex items-center justify-center text-xs text-white active:scale-90 transition-all cursor-pointer font-bold"
                           >
                             +
                           </button>
@@ -2459,126 +3342,125 @@ export default function SimulationPage() {
 
                       {!isCollapsed && (
                         <>
-
-                      {/* Dynamic Composition (Amount of Equipment) */}
-                      {system.composition && (
-                        <div className="bg-black/15 p-2 rounded border border-white/[0.03] space-y-1.5">
-                          <div className="text-[10px] text-[#6b7280] uppercase tracking-wider font-semibold">Regiment Composition:</div>
-                          <div className="grid grid-cols-1 gap-1 text-[10px] text-[#9ca3af]">
-                            {system.composition.map((comp, idx) => (
-                              <div key={idx} className="flex justify-between font-mono">
-                                <span>{comp.name}:</span>
-                                <span className="text-white font-bold">{comp.qty * currentQty}x</span>
-                              </div>
-                            ))}
-                            {system.category !== 'RADAR' && (
-                              <div className="flex justify-between font-mono text-[#00ff88] pt-1 border-t border-white/[0.04]">
-                                <span>Total Launch Ready:</span>
-                                <span className="font-bold">{batteries.reduce((sum, b) => sum + (Number(b.missilesPurchased) || 0), 0)} missiles</span>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Missile Selection */}
-                      {system.missileOptions && system.missileOptions.length > 0 && (
-                        <div className="bg-black/25 p-2 rounded border border-white/[0.03] space-y-1">
-                          <div className="flex justify-between text-[9px] text-[#6b7280]">
-                            <span>Armed Missile Variant:</span>
-                            <span className="text-[#00ff88] font-mono">${selectedMissile.cost}M ea</span>
-                          </div>
-                          <select
-                            value={selectedMissile.name}
-                            onChange={e => changeGroupMissileType(systemId, e.target.value)}
-                            className="w-full bg-black/40 text-white border border-white/10 rounded px-1 py-0.5 text-[10px] outline-none"
-                          >
-                            {system.missileOptions.map(opt => (
-                              <option key={opt.name} value={opt.name}>
-                                {opt.name} (Range: {opt.range}km, Speed: M{opt.speed}, Acc: {(opt.accuracy*100).toFixed(0)}%)
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      )}
-
-                      {/* Nested Compact Coordinate / Position Sliders */}
-                      <div className="space-y-2 max-h-[220px] overflow-y-auto pl-1 pr-1 border-t border-white/[0.05] pt-2">
-                        <div className="text-[10px] text-[#6b7280] uppercase tracking-wider font-semibold">Unit Coordinates & Ammo:</div>
-                        {batteries.map((battery, idx) => (
-                          <div key={battery.id} className="p-2 rounded bg-black/20 text-[10px] space-y-1">
-                            <div className="flex justify-between items-center text-[#9ca3af] font-semibold">
-                              <span>Unit #{idx + 1}</span>
-                              {system.category !== 'RADAR' && (
-                                <div className="flex items-center gap-1.5">
-                                  <span>Ammo:</span>
-                                  <button
-                                    type="button"
-                                    onClick={() => adjustBatteryAmmo(battery.id, -2)}
-                                    className="w-4 h-4 rounded bg-white/5 hover:bg-white/10 flex items-center justify-center text-[9px] font-bold"
-                                  >
-                                    -2
-                                  </button>
-                                  <input
-                                    type="number"
-                                    min="0"
-                                    value={battery.missilesPurchased}
-                                    onChange={e => {
-                                      const raw = e.target.value;
-                                      if (raw === '') {
-                                        setBatteryAmmo(battery.id, '');
-                                      } else {
-                                        const val = parseInt(raw);
-                                        if (!isNaN(val) && val >= 0) {
-                                          setBatteryAmmo(battery.id, val);
-                                        }
-                                      }
-                                    }}
-                                    className="w-8 text-center bg-transparent text-white text-xs font-mono font-bold outline-none border-none p-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                                  />
-                                  <button
-                                    type="button"
-                                    onClick={() => adjustBatteryAmmo(battery.id, 2)}
-                                    className="w-4 h-4 rounded bg-white/5 hover:bg-white/10 flex items-center justify-center text-[9px] font-bold"
-                                  >
-                                    +2
-                                  </button>
-                                </div>
-                              )}
-                            </div>
-                            <div className="grid grid-cols-2 gap-2 text-[9px] text-[#6b7280]">
-                              <div className="space-y-0.5">
-                                <div className="flex justify-between">
-                                  <span>Sector X:</span>
-                                  <span className="text-white font-mono">{battery.x}%</span>
-                                </div>
-                                <input
-                                  type="range"
-                                  min="10"
-                                  max="90"
-                                  value={battery.x}
-                                  onChange={e => updateBatteryPosition(battery.id, parseInt(e.target.value), battery.y)}
-                                  className="w-full h-1 accent-[#00ff88]"
-                                />
-                              </div>
-                              <div className="space-y-0.5">
-                                <div className="flex justify-between">
-                                  <span>Sector Y:</span>
-                                  <span className="text-white font-mono">{battery.y}%</span>
-                                </div>
-                                <input
-                                  type="range"
-                                  min="30"
-                                  max="90"
-                                  value={battery.y}
-                                  onChange={e => updateBatteryPosition(battery.id, battery.x, parseInt(e.target.value))}
-                                  className="w-full h-1 accent-[#00ff88]"
-                                />
+                          {/* Dynamic Composition (Amount of Equipment) */}
+                          {system.composition && (
+                            <div className="bg-black/30 p-2.5 rounded-xl border border-white/5 space-y-1.5">
+                              <div className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold font-sans">Regiment Composition:</div>
+                              <div className="grid grid-cols-1 gap-1 text-[10px] text-slate-300">
+                                {system.composition.map((comp, idx) => (
+                                  <div key={idx} className="flex justify-between font-mono">
+                                    <span>{comp.name}:</span>
+                                    <span className="text-white font-bold">{comp.qty * currentQty}x</span>
+                                  </div>
+                                ))}
+                                {system.category !== 'RADAR' && (
+                                  <div className="flex justify-between font-mono text-emerald-400 pt-1 border-t border-white/[0.04]">
+                                    <span>Total Launch Ready:</span>
+                                    <span className="font-bold">{batteries.reduce((sum, b) => sum + (Number(b.missilesPurchased) || 0), 0)} missiles</span>
+                                  </div>
+                                )}
                               </div>
                             </div>
+                          )}
+
+                          {/* Missile Selection */}
+                          {system.missileOptions && system.missileOptions.length > 0 && (
+                            <div className="bg-black/30 p-2.5 rounded-xl border border-white/5 space-y-1.5">
+                              <div className="flex justify-between text-[10px] text-slate-400 font-sans">
+                                <span className="font-medium">Armed Missile Variant:</span>
+                                <span className="text-emerald-400 font-mono font-semibold">${selectedMissile.cost}M ea</span>
+                              </div>
+                              <select
+                                value={selectedMissile.name}
+                                onChange={e => changeGroupMissileType(systemId, e.target.value)}
+                                className="w-full bg-slate-950/80 text-white border border-white/10 rounded-xl px-2 py-1.5 text-[11px] font-sans outline-none focus:border-emerald-400 transition-all cursor-pointer"
+                              >
+                                {system.missileOptions.map(opt => (
+                                  <option key={opt.name} value={opt.name}>
+                                    {opt.name} (Range: {opt.range}km • M{opt.speed} • {(opt.accuracy*100).toFixed(0)}% Acc)
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          )}
+
+                          {/* Nested Compact Coordinate / Position Sliders */}
+                          <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1 border-t border-white/[0.06] pt-2">
+                            <div className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold font-sans">Unit Coordinates & Ammo:</div>
+                            {batteries.map((battery, idx) => (
+                              <div key={battery.id} className="p-2.5 rounded-xl bg-black/25 text-[10px] space-y-1.5 border border-white/5">
+                                <div className="flex justify-between items-center text-slate-300 font-medium">
+                                  <span>Unit #{idx + 1}</span>
+                                  {system.category !== 'RADAR' && (
+                                    <div className="flex items-center gap-1.5">
+                                      <span className="text-slate-400">Ammo:</span>
+                                      <button
+                                        type="button"
+                                        onClick={() => adjustBatteryAmmo(battery.id, -2)}
+                                        className="w-4 h-4 rounded-md bg-white/10 hover:bg-white/20 flex items-center justify-center text-[9px] font-bold text-white active:scale-90 transition-all cursor-pointer"
+                                      >
+                                        -2
+                                      </button>
+                                      <input
+                                        type="number"
+                                        min="0"
+                                        value={battery.missilesPurchased}
+                                        onChange={e => {
+                                          const raw = e.target.value;
+                                          if (raw === '') {
+                                            setBatteryAmmo(battery.id, '');
+                                          } else {
+                                            const val = parseInt(raw);
+                                            if (!isNaN(val) && val >= 0) {
+                                              setBatteryAmmo(battery.id, val);
+                                            }
+                                          }
+                                        }}
+                                        className="w-7 text-center bg-transparent text-white text-xs font-mono font-bold outline-none border-none p-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                      />
+                                      <button
+                                        type="button"
+                                        onClick={() => adjustBatteryAmmo(battery.id, 2)}
+                                        className="w-4 h-4 rounded-md bg-white/10 hover:bg-white/20 flex items-center justify-center text-[9px] font-bold text-white active:scale-90 transition-all cursor-pointer"
+                                      >
+                                        +2
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
+                                <div className="grid grid-cols-2 gap-2 text-[9px] text-slate-400">
+                                  <div className="space-y-0.5">
+                                    <div className="flex justify-between">
+                                      <span>Sector X:</span>
+                                      <span className="text-emerald-400 font-mono font-bold">{battery.x}%</span>
+                                    </div>
+                                    <input
+                                      type="range"
+                                      min="10"
+                                      max="90"
+                                      value={battery.x}
+                                      onChange={e => updateBatteryPosition(battery.id, parseInt(e.target.value), battery.y)}
+                                      className="w-full accent-emerald-500 cursor-pointer"
+                                    />
+                                  </div>
+                                  <div className="space-y-0.5">
+                                    <div className="flex justify-between">
+                                      <span>Sector Y:</span>
+                                      <span className="text-emerald-400 font-mono font-bold">{battery.y}%</span>
+                                    </div>
+                                    <input
+                                      type="range"
+                                      min="30"
+                                      max="90"
+                                      value={battery.y}
+                                      onChange={e => updateBatteryPosition(battery.id, battery.x, parseInt(e.target.value))}
+                                      className="w-full accent-emerald-500 cursor-pointer"
+                                    />
+                                  </div>
+                                </div>
+                              </div>
+                            ))}
                           </div>
-                        ))}
-                      </div>
                         </>
                       )}
                     </div>
@@ -2587,36 +3469,40 @@ export default function SimulationPage() {
               })()}
             </div>
 
-            <div className="flex gap-2">
+            <div className="flex gap-2 pt-2">
               <button onClick={() => setPhase('procure_attacker')} className="btn-secondary w-1/3">← Back</button>
               <button
                 onClick={handleConfirmDefender}
                 disabled={defenderProcured.length === 0 || warning !== null}
-                className="btn-primary w-2/3 disabled:opacity-40"
+                className="btn-primary w-2/3 py-2.5 text-xs tracking-tight flex items-center justify-center gap-2 cursor-pointer shadow-lg disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 transition-all"
               >
-                🚀 Run Simulation
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                </svg>
+                <span>Execute Simulation</span>
               </button>
             </div>
           </div>
 
           {/* Catalog (Right) */}
-          <div className="lg:col-span-2 card p-5 space-y-4">
-            <div className="flex flex-wrap gap-4 items-center justify-between border-b border-white/[0.05] pb-3">
-              <h3 className="text-sm font-semibold text-[#00ff88] uppercase tracking-wider">Defender Systems Catalogue</h3>
+          <div className="lg:col-span-2 card p-6 space-y-4 border border-white/10 bg-slate-900/60 backdrop-blur-2xl shadow-[0_16px_40px_rgba(0,0,0,0.5)]">
+            <div className="flex flex-wrap gap-4 items-center justify-between border-b border-white/[0.08] pb-3.5">
+              <h3 className="text-xs font-semibold text-slate-200 tracking-tight">Air Defense Systems Catalog</h3>
               
-              {/* Section Tabs */}
-              <div className="flex flex-wrap gap-1 bg-white/[0.02] border border-white/5 p-0.5 rounded-lg">
+              {/* Apple Segmented Country Tabs */}
+              <div className="flex flex-wrap gap-1 bg-white/[0.06] border border-white/10 p-1 rounded-full shadow-inner">
                 {Object.keys(COUNTRY_META).filter(cid => cid !== 'generic').map(cid => {
                   const meta = COUNTRY_META[cid as keyof typeof COUNTRY_META];
+                  const isActive = defCountryTab === cid;
                   return (
                     <button
                       key={cid}
                       type="button"
                       onClick={() => setDefCountryTab(cid)}
-                      className={`px-2 py-1 rounded text-[10px] font-bold transition-all ${
-                        defCountryTab === cid
-                          ? 'bg-white/10 text-white shadow-sm'
-                          : 'text-[#6b7280] hover:text-white'
+                      className={`px-3 py-1 rounded-full text-xs font-medium transition-all duration-200 select-none active:scale-95 cursor-pointer ${
+                        isActive
+                          ? 'bg-white/20 text-white font-semibold shadow-sm'
+                          : 'text-slate-400 hover:text-white'
                       }`}
                     >
                       {meta.flag} {meta.label}
@@ -2631,19 +3517,40 @@ export default function SimulationPage() {
                 <div
                   key={sys.id}
                   onClick={() => addDefenceBattery(sys)}
-                  className="p-4 rounded-lg bg-white/[0.02] border border-white/[0.05] flex flex-col justify-between cursor-pointer hover:bg-white/[0.05] hover:border-[#00ff88]/30 hover:shadow-lg transition-all"
+                  className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 hover:border-emerald-500/35 hover:bg-white/[0.06] flex flex-col justify-between cursor-pointer transition-all duration-200 shadow-sm active:scale-[0.98] select-none group"
                 >
-                  <div className="mb-4">
-                    <div className="flex justify-between items-start mb-1">
-                      <h4 className="text-sm font-bold text-white">{sys.name}</h4>
-                      <span className="badge badge-green text-[9px] uppercase font-mono">{sys.category}</span>
+                  <div className="mb-3.5">
+                    <div className="flex items-start justify-between gap-3 mb-2.5">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-10 h-10 rounded-xl bg-white/[0.05] border border-white/10 flex items-center justify-center p-1 group-hover:scale-105 transition-transform shrink-0">
+                          {renderEquipmentSilhouette(sys.category, sys.color || '#10b981')}
+                        </div>
+                        <div>
+                          <h4 className="text-sm font-semibold text-white tracking-tight leading-tight">{sys.name}</h4>
+                          <span className="text-[10px] font-sans font-medium px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 inline-block mt-0.5">
+                            {sys.category}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="text-xs font-mono font-bold text-emerald-400">${sys.batteryCost}M</div>
+                        <div className="text-[9px] text-neutral-400 font-sans">Battery Base</div>
+                      </div>
                     </div>
-                    <p className="text-[11px] text-[#6b7280] leading-relaxed mb-2">
-                      Max Range: <strong>{sys.range}km</strong> • Envelope: <strong>{sys.minAlt}m-{sys.maxAlt}m</strong> • Accuracy: <strong>{(sys.accuracy*100).toFixed(0)}%</strong>
-                    </p>
-                    <div className="flex justify-between text-xs font-mono">
-                      <span className="text-[#00ff88]">Unit: ${sys.batteryCost}M</span>
-                      {sys.missileCost > 0 && <span className="text-[#00b4d8]">Missile: ${sys.missileCost}M</span>}
+
+                    <div className="grid grid-cols-3 gap-1.5 p-2 rounded-xl bg-black/25 border border-white/5 text-[10px] text-neutral-300 text-center font-sans mb-1">
+                      <div>
+                        <span className="text-neutral-500 block text-[9px] uppercase">Range</span>
+                        <span className="font-semibold text-white">{sys.range}km</span>
+                      </div>
+                      <div>
+                        <span className="text-neutral-500 block text-[9px] uppercase">Alt Envelope</span>
+                        <span className="font-semibold text-white">{sys.minAlt}-{sys.maxAlt}m</span>
+                      </div>
+                      <div>
+                        <span className="text-neutral-500 block text-[9px] uppercase">Base Pk</span>
+                        <span className="font-semibold text-emerald-400">{(sys.accuracy * 100).toFixed(0)}%</span>
+                      </div>
                     </div>
                   </div>
                   
@@ -2652,9 +3559,9 @@ export default function SimulationPage() {
                       e.stopPropagation();
                       addDefenceBattery(sys);
                     }}
-                    className="w-full py-1.5 rounded bg-[#00ff88]/10 text-[#00ff88] hover:bg-[#00ff88]/20 border border-[#00ff88]/20 text-xs font-bold transition-all"
+                    className="w-full py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-200 text-xs font-semibold active:scale-95 transition-all cursor-pointer flex items-center justify-center gap-1.5"
                   >
-                    Deploy Unit
+                    <span>+ Deploy Unit</span>
                   </button>
                 </div>
               ))}
@@ -2665,107 +3572,537 @@ export default function SimulationPage() {
 
       {/* SIMULATE ENGAGEMENT PHASE */}
       {phase === 'simulate' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-fade-in-up">
-          {/* Canvas visual radar map */}
-          <div className="lg:col-span-2 card p-5 space-y-4 flex flex-col items-center">
-            <div className="w-full flex justify-between items-center border-b border-white/[0.05] pb-2 gap-2 flex-wrap">
-              <span className="text-xs font-mono text-[#6b7280]">TACTICAL RADAR SCROLL SCAN</span>
-              <div className="flex items-center gap-1">
-                <span className="text-[9px] uppercase font-mono text-[#6b7280] mr-1">Speed:</span>
-                {([1, 2, 3, 5, 10] as const).map(speed => (
-                  <button
-                    key={speed}
-                    type="button"
-                    onClick={() => setSimSpeed(speed)}
-                    className={`px-2 py-0.5 text-[9px] font-mono font-bold transition-all ${
-                      simSpeed === speed ? 'bg-[#38bdf8] text-[#0b0f19]' : 'bg-[#1b2340] text-[#64748b] hover:bg-[#232d4a]'
-                    }`}
-                  >
-                    {speed}x
-                  </button>
-                ))}
-              </div>
-              <span className="text-[10px] font-mono text-[#38bdf8]">T+{simTime}s</span>
+        <div className="space-y-4 animate-fade-in-up">
+          {/* Apple VisionOS Quick-Launch Scenario Dock */}
+          <div className="flex items-center justify-between p-2.5 rounded-2xl bg-white/[0.04] border border-white/10 backdrop-blur-2xl shadow-lg gap-2.5 flex-wrap">
+            <div className="flex items-center gap-2 pl-2">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
+              <span className="text-xs font-semibold text-white tracking-tight">Active Battle Scenarios:</span>
             </div>
 
-            <canvas
-              ref={canvasRef}
-              width={800}
-              height={500}
-              className="bg-[#070b12] border border-[rgba(56,189,248,0.15)] w-full max-w-[800px] aspect-[8/5]"
-            />
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {[
+                {
+                  id: 'iron_shield',
+                  title: 'Operation Iron Shield',
+                  subtitle: 'Layered S-400 + Akash',
+                  icon: (
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0">
+                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                    </svg>
+                  ),
+                },
+                {
+                  id: 'hypersonic',
+                  title: 'Hypersonic Salvo',
+                  subtitle: 'Mach 6+ vs BMD',
+                  icon: (
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0">
+                      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                    </svg>
+                  ),
+                },
+                {
+                  id: 'drone_swarm',
+                  title: 'Drone Swarm Incursion',
+                  subtitle: 'Counter-UAS Swarm',
+                  icon: (
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0">
+                      <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
+                    </svg>
+                  ),
+                },
+              ].map(s => {
+                const isActive = activeScenario === s.id;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => loadQuickScenario(s.id as any)}
+                    className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs transition-all duration-200 cursor-pointer select-none active:scale-95 ${
+                      isActive
+                        ? 'bg-white/[0.14] text-white border border-white/25 font-semibold shadow-[0_2px_12px_rgba(0,0,0,0.35),inset_0_1px_0_0_rgba(255,255,255,0.25)]'
+                        : 'bg-white/[0.03] text-neutral-300 hover:text-white hover:bg-white/[0.07] border border-white/5'
+                    }`}
+                  >
+                    <span className={isActive ? 'text-sky-400' : 'text-neutral-400'}>{s.icon}</span>
+                    <div className="text-left">
+                      <div className="leading-none text-[11px] font-medium">{s.title}</div>
+                      <div className="text-[9px] text-neutral-400 leading-tight">{s.subtitle}</div>
+                    </div>
+                  </button>
+                );
+              })}
 
-            <div className="flex gap-4 w-full justify-center text-xs font-mono text-[#6b7280]">
-              <div className="flex items-center gap-1.5">
-                <span className="w-2 h-2 bg-[#4ade80]" /> Defender
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded bg-[#ef4444]" /> Attacker Threat
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded bg-[#00b4d8] border border-[#00b4d8]" /> Interceptor Vector
-              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (activeScenario !== 'custom') {
+                    loadQuickScenario(activeScenario as any);
+                  } else {
+                    initSimulationState();
+                  }
+                }}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-neutral-300 hover:text-white bg-white/[0.03] hover:bg-white/[0.08] border border-white/5 active:scale-95 transition-all cursor-pointer"
+                title="Restart battle simulation"
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <polyline points="1 4 1 10 7 10" />
+                  <path d="M3.51 15a9 9 0 102.13-9.36L1 10" />
+                </svg>
+                <span>Restart</span>
+              </button>
             </div>
           </div>
 
-          {/* Event Logs & Current Stats (Right) */}
-          <div className="card p-5 flex flex-col justify-between h-[480px]">
-            <div>
-              <h3 className="text-sm font-semibold text-[#00ff88] uppercase tracking-wider mb-3">Live Interceptions</h3>
-              
-              <div className="grid grid-cols-2 gap-2 mb-4 text-center font-mono">
-                <div className="bg-white/[0.02] p-2 rounded border border-white/[0.05]">
-                  <div className="text-[10px] text-[#6b7280]">NEUTRALIZED</div>
-                  <div className="text-xl font-bold text-[#00ff88]">{hitCount}</div>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* Canvas visual radar map or 3D Holo Arena */}
+            <div className="lg:col-span-2 card p-5 space-y-4 flex flex-col items-center relative border border-white/10 bg-slate-900/60 backdrop-blur-2xl shadow-[0_16px_40px_rgba(0,0,0,0.5)]">
+              <div className="w-full flex justify-between items-center border-b border-white/[0.08] pb-3.5 gap-3 flex-wrap">
+                {/* DCS Multi-Mode Segmented View Switcher */}
+                <div className="flex items-center p-1 rounded-full bg-white/[0.06] border border-white/10 shadow-inner flex-wrap gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setSimViewMode('map')}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-full transition-all duration-200 cursor-pointer select-none active:scale-95 ${
+                      simViewMode === 'map'
+                        ? 'bg-sky-500 text-slate-950 font-bold shadow-[0_2px_12px_rgba(56,189,248,0.4)]'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                      <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6" />
+                      <line x1="8" y1="2" x2="8" y2="18" />
+                      <line x1="16" y1="6" x2="16" y2="22" />
+                    </svg>
+                    <span>DCS Tactical Map [F10]</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSimViewMode('3d')}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-full transition-all duration-200 cursor-pointer select-none active:scale-95 ${
+                      simViewMode === '3d'
+                        ? 'bg-sky-500 text-slate-950 font-bold shadow-[0_2px_12px_rgba(56,189,248,0.4)]'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                      <path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z" />
+                      <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+                      <line x1="12" y1="22.08" x2="12" y2="12" />
+                    </svg>
+                    <span>3D Arena [F2]</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSimViewMode('cockpit')}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-full transition-all duration-200 cursor-pointer select-none active:scale-95 ${
+                      simViewMode === 'cockpit'
+                        ? 'bg-sky-500 text-slate-950 font-bold shadow-[0_2px_12px_rgba(56,189,248,0.4)]'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                      <circle cx="12" cy="12" r="10" />
+                      <line x1="22" y1="12" x2="18" y2="12" />
+                      <line x1="6" y1="12" x2="2" y2="12" />
+                      <line x1="12" y1="6" x2="12" y2="2" />
+                      <line x1="12" y1="22" x2="12" y2="18" />
+                    </svg>
+                    <span>Cockpit BVR [F1]</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSimViewMode('2d')}
+                    className={`flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] rounded-full transition-all duration-200 cursor-pointer select-none active:scale-95 ${
+                      simViewMode === '2d'
+                        ? 'bg-sky-500 text-slate-950 font-bold shadow-[0_2px_12px_rgba(56,189,248,0.4)]'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <span>2D Canvas</span>
+                  </button>
                 </div>
-                <div className="bg-white/[0.02] p-2 rounded border border-white/[0.05]">
-                  <div className="text-[10px] text-[#6b7280]">HQ LEAKED</div>
-                  <div className="text-xl font-bold text-[#ef4444]">{leakerCount}</div>
+
+                {/* Apple Dynamic Island Simulation Controls */}
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (simLoadStage !== 'active') {
+                        handleSkipCountdown();
+                      } else {
+                        setIsPlaying(!isPlaying);
+                      }
+                    }}
+                    className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all duration-150 cursor-pointer select-none active:scale-95 ${
+                      simLoadStage === 'loading'
+                        ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30'
+                        : simLoadStage === 'countdown'
+                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 animate-pulse'
+                        : isPlaying
+                        ? 'bg-amber-500/15 text-amber-300 border border-amber-500/25 hover:bg-amber-500/25'
+                        : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 hover:bg-emerald-500/25'
+                    }`}
+                  >
+                    {simLoadStage === 'loading' ? (
+                      <>
+                        <span className="w-2 h-2 rounded-full bg-sky-400 animate-ping" />
+                        <span>Loading 3D...</span>
+                      </>
+                    ) : simLoadStage === 'countdown' ? (
+                      <>
+                        <span>Engage (T-Minus {countdownSec}s)</span>
+                        <span>▶</span>
+                      </>
+                    ) : isPlaying ? (
+                      <>
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                          <rect x="6" y="4" width="4" height="16" rx="1" />
+                          <rect x="14" y="4" width="4" height="16" rx="1" />
+                        </svg>
+                        <span>Pause</span>
+                      </>
+                    ) : (
+                      <>
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                          <polygon points="5 3 19 12 5 21 5 3" />
+                        </svg>
+                        <span>Resume</span>
+                      </>
+                    )}
+                  </button>
+
+                  <div className="flex items-center gap-1.5 p-1 rounded-full bg-white/[0.06] border border-white/10 shadow-inner px-2.5">
+                    <span className="text-[10px] font-sans text-slate-400 font-medium pl-1">Speed</span>
+                    {([1, 2, 3, 5, 10] as const).map(speed => (
+                      <button
+                        key={speed}
+                        type="button"
+                        onClick={() => setSimSpeed(speed)}
+                        className={`px-2 py-0.5 text-[10px] font-mono font-semibold rounded-full transition-all duration-150 cursor-pointer active:scale-90 select-none ${
+                          simSpeed === speed
+                            ? 'bg-white/20 text-white font-bold shadow-sm'
+                            : 'text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        {speed}x
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-1.5 text-xs font-mono font-bold text-sky-400 px-3 py-1 rounded-full bg-sky-500/10 border border-sky-500/20 shadow-sm">
+                    <span className="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse" />
+                    T+{simTime}s
+                  </div>
                 </div>
               </div>
 
-              <h4 className="text-xs text-[#9ca3af] uppercase tracking-wider mb-2 font-bold mt-3">System Ammo Status</h4>
-              <div className="space-y-1.5 max-h-[110px] overflow-y-auto p-2 bg-black/30 rounded border border-white/[0.05] text-[10px] font-mono mb-3">
-                {defenderProcuredRef.current.filter(b => b.system.category !== 'RADAR').length === 0 ? (
-                  <div className="text-[#6b7280] text-center">No missile systems active.</div>
+              {/* Display DCS Tactical Map, 3D Arena, Cockpit BVR/RWR, or 2D Tactical Canvas */}
+              <div className="relative w-full rounded-3xl overflow-hidden shadow-[0_24px_54px_rgba(0,0,0,0.7)]">
+                {simViewMode === 'map' ? (
+                  <DCSSimulationMapView
+                    threats={[...visualThreatsRef.current]}
+                    defenders={[...defenderProcuredRef.current]}
+                    interceptors={[...visualInterceptorsRef.current]}
+                    explosions={explosionsRef.current.map(e => ({ id: e.id, x: e.x, y: e.y, createdAt: (e as any).createdAt || Date.now() }))}
+                    simTime={simTime}
+                    isPlaying={isPlaying}
+                    simSpeed={simSpeed}
+                    weather={weather}
+                    ecm={ecm}
+                    onSelectTarget={setInspectedTarget}
+                  />
+                ) : simViewMode === '3d' ? (
+                  <Simulation3DView
+                    threats={[...visualThreatsRef.current]}
+                    defenders={[...defenderProcuredRef.current]}
+                    interceptors={[...visualInterceptorsRef.current]}
+                    explosions={[...explosionsRef.current]}
+                    onSelectTarget={setInspectedTarget}
+                    onSceneReady={handleSceneReady}
+                  />
+                ) : simViewMode === 'cockpit' ? (
+                  <DCSCockpitBVRView
+                    threats={[...visualThreatsRef.current]}
+                    defenders={[...defenderProcuredRef.current]}
+                    interceptors={[...visualInterceptorsRef.current]}
+                    simTime={simTime}
+                    isPlaying={isPlaying}
+                  />
                 ) : (
-                  defenderProcuredRef.current.filter(b => b.system.category !== 'RADAR').map((battery, idx) => (
-                    <div key={battery.id} className="flex justify-between items-center">
-                      <span className="text-white flex items-center gap-1.5">
-                        <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: battery.system.color }} />
-                        {battery.system.name.split(' ')[0]} #{idx + 1}
-                      </span>
-                      <span className={battery.isDestroyed ? 'text-[#ef4444] font-bold' : battery.missilesPurchased === 0 ? 'text-[#f97316] font-bold' : 'text-[#00ff88]'}>
-                        {battery.isDestroyed ? 'KIA' : `${battery.missilesPurchased} left`}
-                      </span>
-                    </div>
-                  ))
+                  <canvas
+                    ref={canvasRef}
+                    width={800}
+                    height={500}
+                    className="bg-[#050811] rounded-3xl border border-white/10 w-full h-full cursor-pointer"
+                    onClick={handleCanvasClick}
+                  />
                 )}
+
+                {/* Tactical Pre-Engagement Countdown / Loading HUD Overlay */}
+                {(simLoadStage === 'loading' || simLoadStage === 'countdown') && (
+                  <div className="absolute inset-0 z-30 flex flex-col items-center justify-center p-6 bg-slate-950/80 backdrop-blur-md rounded-3xl border border-white/15 animate-in fade-in duration-200">
+                    {simLoadStage === 'loading' ? (
+                      <div className="flex flex-col items-center gap-4 text-center max-w-md">
+                        <div className="relative flex items-center justify-center">
+                          <div className="w-16 h-16 rounded-full border-2 border-sky-500/20 border-t-sky-400 animate-spin" />
+                          <div className="absolute w-8 h-8 rounded-full border border-sky-400/40 animate-ping" />
+                          <span className="text-xl">📡</span>
+                        </div>
+                        <div className="space-y-1.5">
+                          <div className="text-xs font-mono font-bold tracking-widest text-sky-400 uppercase">
+                            INITIALIZING 3D TACTICAL BATTLESPACE
+                          </div>
+                          <div className="text-sm font-sans font-medium text-slate-200">
+                            {countdownMessage || 'Synchronizing AESA Radars & Target Geodesics...'}
+                          </div>
+                          <div className="text-[11px] font-mono text-slate-400">
+                            Compiling 3D Shaders • Locking Initial Trajectories at Perimeter
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-3 pt-2">
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[10px] font-mono text-slate-300">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                            {defenderProcured.length} Batteries Online
+                          </span>
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[10px] font-mono text-slate-300">
+                            <span className="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse" />
+                            {threatCountTotal} Inbound Threats
+                          </span>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col items-center gap-4 text-center max-w-lg">
+                        {/* Big Digital Countdown Number */}
+                        <div className="relative flex items-center justify-center">
+                          <div className="w-24 h-24 rounded-full border-2 border-sky-500/30 flex items-center justify-center bg-slate-900/90 shadow-[0_0_30px_rgba(56,189,248,0.25)]">
+                            {countdownSec === 0 ? (
+                              <span className="text-sm font-mono font-extrabold tracking-wider text-emerald-400 animate-pulse">
+                                ENGAGE!
+                              </span>
+                            ) : (
+                              <span className="text-4xl font-mono font-extrabold text-sky-400 scale-110 transition-transform duration-200">
+                                {countdownSec}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="space-y-1">
+                          <div className="text-[10px] font-mono font-bold tracking-widest text-sky-400 uppercase">
+                            TACTICAL AIR DEFENSE BRIEFING • T-MINUS {countdownSec}s
+                          </div>
+                          <div className="text-sm font-sans font-semibold text-white tracking-wide">
+                            {countdownMessage}
+                          </div>
+                          <div className="text-[11px] font-mono text-slate-400">
+                            Threats standing by at perimeter • Tactical timeline commences at T+0s
+                          </div>
+                        </div>
+
+                        {/* Fast-forward Skip Button */}
+                        <button
+                          type="button"
+                          onClick={handleSkipCountdown}
+                          className="mt-1 flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-400/40 text-xs font-mono font-semibold transition-all hover:scale-105 active:scale-95 cursor-pointer shadow-lg"
+                        >
+                          <span>Engage Immediately (T+0s)</span>
+                          <span>▶</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Floating Tactical Equipment Inspector inside battlefield viewport */}
+                <EquipmentInspector
+                  target={inspectedTarget}
+                  onClose={() => setInspectedTarget(null)}
+                />
               </div>
 
-              <h4 className="text-xs text-[#9ca3af] uppercase tracking-wider mb-2 font-bold">HQ Signal Log</h4>
-              <div className="space-y-2 h-[140px] overflow-y-auto p-2 bg-black/30 rounded border border-white/[0.05] text-[11px] font-mono">
-                {simLogs.map((log, index) => {
-                  let colorClass = 'text-[#9ca3af]';
-                  if (log.type === 'LAUNCH') colorClass = 'text-[#a855f7]';
-                  if (log.type === 'DETECTION') colorClass = 'text-[#eab308]';
-                  if (log.type === 'INTERCEPT_SUCCESS') colorClass = 'text-[#00ff88]';
-                  if (log.type === 'INTERCEPT_FAIL') colorClass = 'text-[#f97316]';
-                  if (log.type === 'BREACH') colorClass = 'text-[#ef4444]';
 
-                  return (
-                    <div key={index} className="flex gap-2">
-                      <span className="text-[#4b5563]">{log.time}s</span>
-                      <span className={colorClass}>{log.message}</span>
-                    </div>
-                  );
-                })}
+              {/* Tactical Equipment Legend */}
+              <div className="flex gap-4 w-full justify-center text-xs font-sans text-slate-400 pt-1 flex-wrap select-none">
+                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.03] border border-white/5">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.5)]" /> SAM Battery / Radar
+                </div>
+                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.03] border border-white/5">
+                  <span className="w-2 h-2 rounded-full bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.5)]" /> Inbound Threat
+                </div>
+                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.03] border border-white/5">
+                  <span className="w-2 h-2 rounded-full bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.5)]" /> Interceptor In Flight
+                </div>
+                <div className="text-[11px] text-slate-500 font-sans self-center">
+                  Click any equipment on battlefield to inspect technical specifications
+                </div>
               </div>
             </div>
 
-            <div className="pt-4 border-t border-white/[0.05]">
-              <div className="text-[10px] text-[#6b7280] font-mono text-center">
-                AUTOMATIC RESOLVING ENGAGEMENTS...
+            {/* Live Tactical Telemetry & Events Sidebar (Right) */}
+            <div className="card p-5 flex flex-col justify-between h-[580px] border border-white/10 bg-slate-900/60 backdrop-blur-2xl shadow-[0_16px_40px_rgba(0,0,0,0.5)]">
+              <div className="space-y-4 overflow-hidden flex flex-col flex-1">
+                <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
+                  <h3 className="text-xs font-semibold text-white tracking-tight flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
+                    Live Engagement
+                  </h3>
+                  <span className="text-[10px] font-sans px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 font-medium">
+                    Active Combat
+                  </span>
+                </div>
+                
+                {/* Apple Activity Metric Ring & Counters */}
+                <div className="grid grid-cols-2 gap-2.5 text-center">
+                  <div className="bg-emerald-500/[0.08] p-3 rounded-2xl border border-emerald-500/20 shadow-sm">
+                    <div className="text-[10px] font-sans font-medium text-emerald-300">Neutralized</div>
+                    <div className="text-2xl font-bold font-mono text-emerald-400 mt-0.5">{hitCount}</div>
+                    <div className="text-[9px] text-emerald-400/70 font-sans">Targets Down</div>
+                  </div>
+                  <div className="bg-rose-500/[0.08] p-3 rounded-2xl border border-rose-500/20 shadow-sm">
+                    <div className="text-[10px] font-sans font-medium text-rose-300">Penetrations</div>
+                    <div className="text-2xl font-bold font-mono text-rose-400 mt-0.5">{leakerCount}</div>
+                    <div className="text-[9px] text-rose-400/70 font-sans">HQ Breaches</div>
+                  </div>
+                </div>
+
+                {/* Air Defense Batteries Ammunition */}
+                <div className="space-y-1.5">
+                  <div className="flex justify-between items-center text-[11px] text-neutral-300 font-medium">
+                    <span>Air Defense Systems</span>
+                    <span className="text-[10px] text-neutral-400 font-mono">
+                      {defenderProcuredRef.current.filter(b => b.system.category !== 'RADAR').length} Batteries Active
+                    </span>
+                  </div>
+                  <div className="space-y-2 max-h-[140px] overflow-y-auto pr-1">
+                    {defenderProcuredRef.current.filter(b => b.system.category !== 'RADAR').length === 0 ? (
+                      <div className="text-neutral-500 text-center py-3 text-xs">No missile systems active.</div>
+                    ) : (
+                      defenderProcuredRef.current.filter(b => b.system.category !== 'RADAR').map((battery, idx) => {
+                        const maxAmmo = battery.initialMissilesPurchased || battery.system.defaultAmmo || 16;
+                        const currAmmo = Number(battery.missilesPurchased) || 0;
+                        const pct = maxAmmo > 0 ? Math.min(100, (currAmmo / maxAmmo) * 100) : 0;
+                        return (
+                          <div
+                            key={battery.id}
+                            onClick={() =>
+                              setInspectedTarget({
+                                id: battery.id,
+                                name: battery.system.name,
+                                type: 'DEFENDER',
+                                category: battery.system.category,
+                                country: battery.system.country,
+                                range: battery.system.range,
+                                cost: battery.system.batteryCost,
+                                ammo: battery.missilesPurchased,
+                                missileName: battery.selectedMissile?.name || battery.system.missileName,
+                                status: battery.isDestroyed
+                                  ? 'DESTROYED'
+                                  : `${battery.missilesPurchased} Interceptors Ready`,
+                                description: 'Surface-to-Air Missile Transporter Erector Launcher Battery.',
+                              })
+                            }
+                            className="p-2.5 rounded-xl bg-white/[0.03] border border-white/5 hover:border-sky-500/40 hover:bg-white/[0.06] space-y-1.5 cursor-pointer transition-all active:scale-[0.98]"
+                            title="Click to inspect 3D military equipment model"
+                          >
+                            <div className="flex justify-between items-center text-[11px]">
+                              <span className="text-neutral-200 font-medium flex items-center gap-1.5">
+                                <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: battery.system.color }} />
+                                <span className="truncate">{battery.system.name}</span>
+                                <span className="text-neutral-500 text-[10px]">#{idx + 1}</span>
+                              </span>
+                              <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${
+                                battery.isDestroyed
+                                  ? 'bg-rose-500/20 text-rose-400 font-bold'
+                                  : currAmmo === 0
+                                  ? 'bg-amber-500/20 text-amber-300 font-bold'
+                                  : 'bg-emerald-500/15 text-emerald-300 font-medium'
+                              }`}>
+                                {battery.isDestroyed ? 'Destroyed' : `${currAmmo} ready`}
+                              </span>
+                            </div>
+                            {/* Ammo Bar */}
+                            {!battery.isDestroyed && (
+                              <div className="w-full bg-white/[0.08] rounded-full h-1.5 overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full transition-all duration-300 ${
+                                    pct > 40 ? 'bg-emerald-400' : pct > 0 ? 'bg-amber-400' : 'bg-rose-500'
+                                  }`}
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+
+                {/* Combat Telemetry Feed */}
+                <div className="space-y-1.5 flex-1 flex flex-col min-h-0">
+                  <div className="flex justify-between items-center text-[11px] text-neutral-300 font-medium">
+                    <span>Combat Telemetry</span>
+                    <span className="text-[10px] text-neutral-400 font-mono">{simLogs.length} Events</span>
+                  </div>
+                  <div className="space-y-1.5 overflow-y-auto flex-1 p-2 rounded-xl bg-black/40 border border-white/5 text-[11px] font-sans">
+                    {simLogs.length === 0 ? (
+                      <div className="text-neutral-500 text-center py-4 text-xs font-sans">
+                        Scanning airspace for hostile radar contacts...
+                      </div>
+                    ) : (
+                      simLogs.slice().reverse().map((log, index) => {
+                        let badgeBg = 'bg-white/[0.08] text-neutral-300';
+                        let tag = 'INFO';
+                        if (log.type === 'LAUNCH') { badgeBg = 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'; tag = 'LAUNCH'; }
+                        if (log.type === 'DETECTION') { badgeBg = 'bg-sky-500/20 text-sky-300 border border-sky-500/30'; tag = 'TRACK'; }
+                        if (log.type === 'INTERCEPT_SUCCESS') { badgeBg = 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'; tag = 'KILL'; }
+                        if (log.type === 'INTERCEPT_FAIL') { badgeBg = 'bg-amber-500/20 text-amber-300 border border-amber-500/30'; tag = 'MISS'; }
+                        if (log.type === 'BREACH') { badgeBg = 'bg-rose-500/20 text-rose-300 border border-rose-500/30'; tag = 'BREACH'; }
+
+                        const cleanMsg = log.message.replace(/^\[[A-Z_\s]+\]\s*/i, '');
+                        return (
+                          <div
+                            key={index}
+                            onClick={() => {
+                              const text = log.message;
+                              if (text.includes('Wing Loong') || text.includes('UAV') || text.includes('Drone')) {
+                                setInspectedTarget({ id: 'uav-1', name: 'Wing Loong II', type: 'THREAT', category: 'UAV', country: 'cn', speed: 0.28, altitude: 4500, rcs: 1.5, cost: 2.0, description: 'Medium-Altitude Long-Endurance (MALE) Armed Reconnaissance UAV with Electro-Optical Turret.' });
+                              } else if (text.includes('JF-17') || text.includes('Fighter') || text.includes('Thunder')) {
+                                setInspectedTarget({ id: 'jet-1', name: 'JF-17 Thunder Block III', type: 'THREAT', category: 'FIGHTER', country: 'pk', speed: 1.6, altitude: 8500, rcs: 3.0, cost: 32.0, description: '4.5th-Gen Multirole Fighter with AESA Radar and Air-to-Air Missiles.' });
+                              } else if (text.includes('Babur') || text.includes('Cruise')) {
+                                setInspectedTarget({ id: 'cruise-1', name: 'Babur-3 Cruise Missile', type: 'THREAT', category: 'CRUISE', country: 'pk', speed: 0.8, altitude: 80, rcs: 0.2, cost: 1.8, description: 'Terrain-hugging subsonic cruise missile with deployable wings and turbofan.' });
+                              } else if (text.includes('BrahMos')) {
+                                setInspectedTarget({ id: 'brahmos-1', name: 'BrahMos PJ-10', type: 'THREAT', category: 'CRUISE', country: 'in', speed: 2.8, altitude: 14000, rcs: 0.4, cost: 3.5, description: 'Supersonic ramjet cruise missile with central air inlet spike.' });
+                              } else if (text.includes('Agni') || text.includes('Shaheen') || text.includes('Ghauri') || text.includes('Ballistic')) {
+                                setInspectedTarget({ id: 'ballistic-1', name: 'Agni-P Canisterized MRBM', type: 'THREAT', category: 'BALLISTIC', country: 'in', speed: 8.5, altitude: 45000, rcs: 0.1, cost: 8.0, description: 'Two-stage solid-propellant ballistic missile with maneuverable RV warhead.' });
+                              } else if (text.includes('40N6') || text.includes('Interceptor') || text.includes('Barak')) {
+                                setInspectedTarget({ id: 'int-1', name: '40N6E Ultra Long-Range Interceptor', type: 'INTERCEPTOR', category: 'SAM_INTERCEPTOR', country: 'ru', speed: 6.2, altitude: 30000, rcs: 0.05, cost: 2.5, description: 'Active radar kinetic SAM interceptor with attitude thruster ring.' });
+                              } else if (text.includes('S-400')) {
+                                setInspectedTarget({ id: 's400-1', name: 'S-400 Triumf Regiment', type: 'DEFENDER', category: 'SAM', country: 'ru', range: 400, cost: 500, description: 'Heavy 8x8 TEL launcher with quad launch canisters.' });
+                              }
+                            }}
+                            className="flex items-center gap-2 py-1.5 px-2 rounded-lg hover:bg-sky-500/15 cursor-pointer transition-colors border-b border-white/[0.03] last:border-0 active:scale-[0.99]"
+                            title="Click to inspect equipment in 3D turntable"
+                          >
+                            <span className="text-[9px] font-mono text-neutral-400 shrink-0">+{log.time}s</span>
+                            <span className={`text-[8.5px] font-sans tracking-wide px-2 py-0.5 rounded-full shrink-0 font-medium ${badgeBg}`}>
+                              {tag}
+                            </span>
+                            <span className="text-neutral-200 truncate text-[11px] font-sans">{cleanMsg}</span>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-white/[0.08]">
+                <div className="text-[10px] text-neutral-400 font-sans text-center flex items-center justify-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  Physics-backed kinematics & AESA cued resolution active
+                </div>
               </div>
             </div>
           </div>
@@ -2775,86 +4112,149 @@ export default function SimulationPage() {
       {/* AFTER-ACTION REPORT PHASE */}
       {phase === 'report' && (
         <div className="space-y-6 animate-fade-in-up">
-          {/* Main Stats Summary */}
-          <div className="card p-4 border-[rgba(56,189,248,0.15)] space-y-4">
-            <h2 className="text-sm font-mono font-bold text-[#38bdf8] uppercase tracking-[0.1em]">Engagement After-Action Report</h2>
-            
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center font-mono">
-              <div className="p-3 bg-[#0b0f19] border border-[rgba(148,163,184,0.08)]">
-                <div className="text-[10px] text-[#6b7280] uppercase">Interception Success</div>
-                <div className="text-xl font-bold font-mono text-[#4ade80] mt-1">
-                  {((hitCount / threatCountTotal) * 100).toFixed(1)}%
+          {/* Main Executive Summary Card */}
+          <div className="card p-6 border border-white/10 bg-slate-900/60 backdrop-blur-2xl shadow-[0_20px_48px_rgba(0,0,0,0.5)] space-y-5">
+            <div className="flex items-center justify-between border-b border-white/[0.08] pb-5 flex-wrap gap-4">
+              <div className="flex items-center gap-5">
+                {/* Circular Efficiency Ring */}
+                <div className="relative w-20 h-20 shrink-0 flex items-center justify-center">
+                  <svg className="w-20 h-20 -rotate-90" viewBox="0 0 100 100">
+                    <circle cx="50" cy="50" r="40" stroke="rgba(255,255,255,0.08)" strokeWidth="8" fill="transparent" />
+                    <circle
+                      cx="50"
+                      cy="50"
+                      r="40"
+                      stroke="url(#emeraldGradReport)"
+                      strokeWidth="8"
+                      fill="transparent"
+                      strokeDasharray={2 * Math.PI * 40}
+                      strokeDashoffset={2 * Math.PI * 40 * (1 - Math.min(1, hitCount / (threatCountTotal || 1)))}
+                      strokeLinecap="round"
+                    />
+                    <defs>
+                      <linearGradient id="emeraldGradReport" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stopColor="#34d399" />
+                        <stop offset="100%" stopColor="#059669" />
+                      </linearGradient>
+                    </defs>
+                  </svg>
+                  <div className="absolute text-center">
+                    <span className="text-sm font-bold font-mono text-emerald-400">
+                      {((hitCount / (threatCountTotal || 1)) * 100).toFixed(0)}%
+                    </span>
+                  </div>
                 </div>
-                <div className="text-[10px] text-[#4b5563] mt-1">{hitCount} / {threatCountTotal} Threats</div>
+
+                <div>
+                  <h2 className="text-lg font-bold tracking-tight text-white flex items-center gap-2">
+                    <span>After-Action Intelligence Debrief</span>
+                    <span className={`text-[10px] font-sans font-medium px-2.5 py-0.5 rounded-full ${
+                      hitCount >= threatCountTotal * 0.8
+                        ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25'
+                        : 'bg-amber-500/15 text-amber-400 border border-amber-500/25'
+                    }`}>
+                      {hitCount >= threatCountTotal * 0.8 ? 'OPTIMAL INTERCEPTION' : 'DEFENSE COMPROMISED'}
+                    </span>
+                  </h2>
+                  <p className="text-xs text-slate-400 font-sans mt-0.5">
+                    Automated kinetic resolution analysis and expenditure asymmetry overview
+                  </p>
+                </div>
               </div>
 
-              <div className="p-4 rounded-lg bg-white/[0.03] border border-white/[0.05]">
-                <div className="text-[10px] text-[#6b7280] uppercase">HQ Leaks (Fails)</div>
-                <div className="text-2xl font-black text-[#ef4444] mt-1">
+              <div className="text-right">
+                <span className="text-[11px] text-slate-400 font-sans block">Overall Interception Rate</span>
+                <span className="text-2xl font-bold font-mono text-emerald-400">
+                  {((hitCount / (threatCountTotal || 1)) * 100).toFixed(1)}%
+                </span>
+              </div>
+            </div>
+            
+            {/* 4 Apple Hero Metric Cards */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
+              <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/10 shadow-sm text-center">
+                <div className="text-[10px] uppercase font-sans text-slate-400 font-semibold tracking-wider">Interceptions</div>
+                <div className="text-2xl font-bold font-mono text-emerald-400 mt-1">
+                  {hitCount} <span className="text-sm text-slate-400 font-normal">/ {threatCountTotal}</span>
+                </div>
+                <div className="text-[11px] text-slate-400 font-sans mt-1">Hostile munitions killed</div>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/10 shadow-sm text-center">
+                <div className="text-[10px] uppercase font-sans text-slate-400 font-semibold tracking-wider">HQ Penetrations</div>
+                <div className="text-2xl font-bold font-mono text-rose-400 mt-1">
                   {leakerCount}
                 </div>
-                <div className="text-[10px] text-[#4b5563] mt-1">Penetrated command limits</div>
+                <div className="text-[11px] text-slate-400 font-sans mt-1">Breached command limits</div>
               </div>
 
-              <div className="p-4 rounded-lg bg-white/[0.03] border border-white/[0.05]">
-                <div className="text-[10px] text-[#6b7280] uppercase">Defensive Cost Outlay</div>
-                <div className="text-2xl font-black text-white mt-1">
+              <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/10 shadow-sm text-center">
+                <div className="text-[10px] uppercase font-sans text-slate-400 font-semibold tracking-wider">Defensive Outlay</div>
+                <div className="text-2xl font-bold font-mono text-white mt-1">
                   ${finalDefenderCostCalculated.toFixed(1)}M
                 </div>
-                <div className="text-[10px] text-[#4b5563] mt-1">Hardware loss & ammo cost</div>
+                <div className="text-[11px] text-slate-400 font-sans mt-1">Hardware loss & ammo spent</div>
               </div>
 
-              <div className="p-4 rounded-lg bg-white/[0.03] border border-white/[0.05]">
-                <div className="text-[10px] text-[#6b7280] uppercase">Defensive Efficiency</div>
-                <div className={`text-xl font-bold font-mono mt-1 ${hitCount >= threatCountTotal * 0.8 ? 'text-[#4ade80]' : 'text-[#f59e0b]'}`}>
-                  {hitCount >= threatCountTotal * 0.8 ? 'OPTIMAL' : 'COMPROMISED'}
+              <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/10 shadow-sm text-center">
+                <div className="text-[10px] uppercase font-sans text-slate-400 font-semibold tracking-wider">Exchange Ratio</div>
+                <div className="text-2xl font-bold font-mono text-sky-400 mt-1">
+                  {(finalAttackerCostCalculated > 0 ? (finalDefenderCostCalculated / finalAttackerCostCalculated) : 1).toFixed(2)}x
                 </div>
-                <div className="text-[10px] text-[#4b5563] mt-1">Layer evaluation rank</div>
+                <div className="text-[11px] text-slate-400 font-sans mt-1">Defender-to-attacker cost</div>
               </div>
             </div>
           </div>
 
-          {/* Financial Breakdown Card */}
-          <div className="card p-5 space-y-4">
-            <h3 className="text-sm font-semibold text-[#9ca3af] uppercase tracking-wider">Procurement Cost Analysis</h3>
+          {/* Financial Breakdown Card (Apple Comparison Cards) */}
+          <div className="card p-6 border border-white/10 bg-slate-900/60 backdrop-blur-2xl shadow-[0_20px_48px_rgba(0,0,0,0.5)] space-y-4">
+            <h3 className="text-xs font-semibold text-slate-300 uppercase tracking-wider">Asymmetric Financial Outlay Analysis</h3>
             
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="bg-[#ef4444]/5 p-4 rounded border border-[#ef4444]/10">
-                <h4 className="text-xs text-[#ef4444] uppercase tracking-wider font-bold mb-2">Attacker Expenses</h4>
-                <div className="space-y-2 text-xs font-mono">
-                  <div className="flex justify-between">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {/* Attacker Outlay Card */}
+              <div className="bg-rose-500/[0.06] p-5 rounded-2xl border border-rose-500/20 shadow-sm space-y-3">
+                <div className="flex items-center justify-between border-b border-rose-500/20 pb-2">
+                  <h4 className="text-xs text-rose-400 uppercase tracking-wider font-bold">Attacker Expenses</h4>
+                  <span className="text-xs font-mono font-bold text-rose-400">${finalAttackerCostCalculated.toFixed(1)}M</span>
+                </div>
+                <div className="space-y-2 text-xs font-sans">
+                  <div className="flex justify-between text-slate-300">
                     <span>Missiles & Munitions Used:</span>
-                    <span className="text-white">${firedWeaponsCost.toFixed(1)}M</span>
+                    <span className="font-mono font-semibold text-white">${firedWeaponsCost.toFixed(1)}M</span>
                   </div>
                   {lostAircraftCost > 0 && (
-                    <div className="flex justify-between">
-                      <span>Lost Jets & UAVs:</span>
-                      <span className="text-white">${lostAircraftCost.toFixed(1)}M</span>
+                    <div className="flex justify-between text-slate-300">
+                      <span>Lost Aircraft & UAVs:</span>
+                      <span className="font-mono font-semibold text-white">${lostAircraftCost.toFixed(1)}M</span>
                     </div>
                   )}
-                  <div className="flex justify-between border-t border-[#ef4444]/15 pt-2 text-sm font-bold">
-                    <span>Final Attacker Outlay:</span>
-                    <span className="text-[#ef4444]">${finalAttackerCostCalculated.toFixed(1)}M</span>
+                  <div className="flex justify-between border-t border-rose-500/20 pt-2 font-medium">
+                    <span className="text-slate-200">Net Attacker Outlay:</span>
+                    <span className="text-rose-400 font-mono font-bold text-sm">${finalAttackerCostCalculated.toFixed(1)}M</span>
                   </div>
                 </div>
               </div>
 
-              <div className="bg-[#00ff88]/5 p-4 rounded border border-[#00ff88]/10">
-                <h4 className="text-xs text-[#00ff88] uppercase tracking-wider font-bold mb-2">Defender Expenses</h4>
-                <div className="space-y-2 text-xs font-mono">
-                  <div className="flex justify-between">
+              {/* Defender Outlay Card */}
+              <div className="bg-emerald-500/[0.06] p-5 rounded-2xl border border-emerald-500/20 shadow-sm space-y-3">
+                <div className="flex items-center justify-between border-b border-emerald-500/20 pb-2">
+                  <h4 className="text-xs text-emerald-400 uppercase tracking-wider font-bold">Defender Expenses</h4>
+                  <span className="text-xs font-mono font-bold text-emerald-400">${finalDefenderCostCalculated.toFixed(1)}M</span>
+                </div>
+                <div className="space-y-2 text-xs font-sans">
+                  <div className="flex justify-between text-slate-300">
                     <span>Fired Missile Salvos:</span>
-                    <span className="text-white">${spentDefenderMissilesCost.toFixed(1)}M</span>
+                    <span className="font-mono font-semibold text-white">${spentDefenderMissilesCost.toFixed(1)}M</span>
                   </div>
                   {destroyedBatteriesCostCalculated > 0 && (
-                    <div className="flex justify-between">
+                    <div className="flex justify-between text-slate-300">
                       <span>Destroyed SAM Units:</span>
-                      <span className="text-white">${destroyedBatteriesCostCalculated.toFixed(1)}M</span>
+                      <span className="font-mono font-semibold text-white">${destroyedBatteriesCostCalculated.toFixed(1)}M</span>
                     </div>
                   )}
-                  <div className="flex justify-between border-t border-[#00ff88]/15 pt-2 text-sm font-bold">
-                    <span>Final Defender Outlay:</span>
-                    <span className="text-[#00ff88]">${finalDefenderCostCalculated.toFixed(1)}M</span>
+                  <div className="flex justify-between border-t border-emerald-500/20 pt-2 font-medium">
+                    <span className="text-slate-200">Net Defender Outlay:</span>
+                    <span className="text-emerald-400 font-mono font-bold text-sm">${finalDefenderCostCalculated.toFixed(1)}M</span>
                   </div>
                 </div>
               </div>
@@ -2862,18 +4262,17 @@ export default function SimulationPage() {
           </div>
 
           {/* SAM System Performance Breakdown */}
-          <div className="card p-5 space-y-4">
-            <h3 className="text-sm font-semibold text-[#00ff88] uppercase tracking-wider">SAM System Performance Breakdown</h3>
+          <div className="card p-6 border border-white/10 bg-slate-900/60 backdrop-blur-2xl shadow-[0_20px_48px_rgba(0,0,0,0.5)] space-y-4">
+            <h3 className="text-xs font-semibold text-slate-300 uppercase tracking-wider">SAM Battery Kinetic Performance Breakdown</h3>
             
-            <div className="space-y-6">
+            <div className="space-y-4">
               {(() => {
-                // Find all NON-RADAR systems that were deployed
                 const deployedSystems = Array.from(new Set(defenderProcuredRef.current.map(b => b.system.id))).map(id => {
                   return defenderProcuredRef.current.find(b => b.system.id === id)!.system;
                 }).filter(system => system.category !== 'RADAR');
 
                 if (deployedSystems.length === 0) {
-                  return <div className="text-xs text-[#6b7280] font-mono">No SAM systems deployed.</div>;
+                  return <div className="text-xs text-slate-500 font-sans py-2">No SAM systems deployed.</div>;
                 }
 
                 return deployedSystems.map(system => {
@@ -2887,37 +4286,42 @@ export default function SimulationPage() {
                   const threatTypes = ['BALLISTIC', 'CRUISE', 'FIGHTER', 'UAV', 'SWARM', 'HYPERSONIC', 'GLIDE_BOMB', 'ROCKET'];
                   
                   return (
-                    <div key={system.id} className="p-4 rounded bg-white/[0.02] border border-white/[0.05] space-y-3">
-                      <div className="flex justify-between items-center border-b border-white/[0.05] pb-2">
+                    <div key={system.id} className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-3.5 shadow-sm">
+                      <div className="flex justify-between items-center border-b border-white/[0.06] pb-2.5 flex-wrap gap-2">
                         <div className="flex items-center gap-2">
-                          <span className="w-2 h-2 rounded-full" style={{ backgroundColor: system.color }} />
+                          <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: system.color }} />
                           <h4 className="text-sm font-bold text-white">{system.name}</h4>
+                          <span className="text-[10px] text-slate-400 font-sans px-2 py-0.5 rounded-full bg-white/[0.05] border border-white/10">
+                            {system.category}
+                          </span>
                         </div>
-                        <div className="text-xs font-mono">
-                          Overall Interception Rate: <span className="font-bold text-[#00ff88]">{overallRate.toFixed(1)}%</span>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center font-mono text-xs border-b border-white/[0.05] pb-3 mb-2">
-                        <div className="p-2 rounded bg-white/[0.02] border border-white/[0.03]">
-                          <div className="text-[10px] text-[#6b7280] uppercase">Missiles Fired</div>
-                          <div className="text-sm font-bold text-white mt-0.5">{overallTotal}</div>
-                        </div>
-                        <div className="p-2 rounded bg-white/[0.02] border border-white/[0.03]">
-                          <div className="text-[10px] text-[#6b7280] uppercase">Missiles Left</div>
-                          <div className="text-sm font-bold text-[#00ff88] mt-0.5">{overallLeft}</div>
-                        </div>
-                        <div className="p-2 rounded bg-white/[0.02] border border-white/[0.03]">
-                          <div className="text-[10px] text-[#6b7280] uppercase">Intercepted</div>
-                          <div className="text-sm font-bold text-[#00ff88] mt-0.5">{overallSuccess}</div>
-                        </div>
-                        <div className="p-2 rounded bg-white/[0.02] border border-white/[0.03]">
-                          <div className="text-[10px] text-[#6b7280] uppercase">Missed</div>
-                          <div className="text-sm font-bold text-[#ef4444] mt-0.5">{overallMissed}</div>
+                        <div className="text-xs font-sans text-slate-300">
+                          Interception Rate: <span className="font-bold font-mono text-emerald-400">{overallRate.toFixed(1)}%</span>
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      {/* Stat summary pills */}
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
+                        <div className="p-2.5 rounded-xl bg-white/[0.02] border border-white/[0.04]">
+                          <div className="text-[10px] text-slate-400 uppercase font-sans">Fired Salvos</div>
+                          <div className="text-sm font-bold font-mono text-white mt-0.5">{overallTotal}</div>
+                        </div>
+                        <div className="p-2.5 rounded-xl bg-white/[0.02] border border-white/[0.04]">
+                          <div className="text-[10px] text-slate-400 uppercase font-sans">Ammo Left</div>
+                          <div className="text-sm font-bold font-mono text-emerald-400 mt-0.5">{overallLeft}</div>
+                        </div>
+                        <div className="p-2.5 rounded-xl bg-white/[0.02] border border-white/[0.04]">
+                          <div className="text-[10px] text-slate-400 uppercase font-sans">Intercepted</div>
+                          <div className="text-sm font-bold font-mono text-emerald-400 mt-0.5">{overallSuccess}</div>
+                        </div>
+                        <div className="p-2.5 rounded-xl bg-white/[0.02] border border-white/[0.04]">
+                          <div className="text-[10px] text-slate-400 uppercase font-sans">Missed / Leaked</div>
+                          <div className="text-sm font-bold font-mono text-rose-400 mt-0.5">{overallMissed}</div>
+                        </div>
+                      </div>
+
+                      {/* Threat breakdown pills */}
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                         {threatTypes.map(type => {
                           const typeEngagements = systemEngagements.filter(e => e.threatType === type);
                           const total = typeEngagements.length;
@@ -2938,18 +4342,13 @@ export default function SimulationPage() {
                           if (total === 0) return null;
 
                           return (
-                            <div key={type} className="p-2 rounded bg-black/30 border border-white/[0.03] text-center font-mono text-[11px]">
-                              <div className="text-[#9ca3af] mb-1">{labelMap[type] || type}</div>
-                              <div className="text-xs font-bold text-[#00ff88]">{rate.toFixed(0)}%</div>
-                              <div className="text-[9px] text-[#4b5563]">{success}/{total} hits</div>
+                            <div key={type} className="p-2.5 rounded-xl bg-black/30 border border-white/[0.04] text-center text-xs">
+                              <div className="text-slate-400 text-[10px] mb-1 font-sans">{labelMap[type] || type}</div>
+                              <div className="text-xs font-bold font-mono text-emerald-400">{rate.toFixed(0)}%</div>
+                              <div className="text-[10px] text-slate-500 font-mono mt-0.5">{success}/{total} hits</div>
                             </div>
                           );
                         })}
-                        {overallTotal === 0 && (
-                          <div className="col-span-full text-center py-2 text-xs text-[#4b5563] font-mono">
-                            No active kinetic engagements registered for this system.
-                          </div>
-                        )}
                       </div>
                     </div>
                   );
@@ -2958,15 +4357,15 @@ export default function SimulationPage() {
             </div>
           </div>
 
-          {/* Radar Intelligence Support Breakdown — only shown if RADAR systems were deployed */}
+          {/* Radar Intelligence Support Breakdown */}
           {defenderProcuredRef.current.some(b => b.system.category === 'RADAR') && (
-            <div className="card p-5 space-y-4 border-[#6366f1]/20">
+            <div className="card p-6 border border-white/10 bg-slate-900/60 backdrop-blur-2xl shadow-[0_20px_48px_rgba(0,0,0,0.5)] space-y-4">
               <div className="flex items-center gap-2">
-                <span className="text-lg">📡</span>
-                <h3 className="text-sm font-semibold text-[#6366f1] uppercase tracking-wider">Radar Intelligence Support Report</h3>
+                <span className="text-xl">📡</span>
+                <h3 className="text-xs font-semibold text-sky-400 uppercase tracking-wider">AESA Radar Early Warning & Target Cueing Report</h3>
               </div>
-              <p className="text-[11px] text-[#6b7280] leading-relaxed">
-                Radar stations provide rotating AESA sweep cueing — when the beam illuminates a target, linked modern SAM systems receive a real-time accuracy boost for 1.5 seconds per sweep pass.
+              <p className="text-xs text-slate-400 leading-relaxed font-sans">
+                Active AESA phased-array radar stations illuminate threat vectors in real-time, providing kinetic accuracy cueing boosts to linked surface-to-air missile batteries.
               </p>
 
               <div className="space-y-4">
@@ -2978,45 +4377,42 @@ export default function SimulationPage() {
                     radarGroups[b.system.id].count++;
                   });
 
-                  // Aggregate cueing stats across all radar instances
                   const totalCueEvents = Object.values(radarCuedKillsRef.current).reduce((s, r) => s + r.cueEvents, 0);
                   const totalCuedKills = Object.values(radarCuedKillsRef.current).reduce((s, r) => s + r.cuedKills, 0);
                   const allAssistedSAMs = new Set<string>();
                   Object.values(radarCuedKillsRef.current).forEach(r => r.assistedSAMs.forEach(n => allAssistedSAMs.add(n)));
 
-                  // Overall summary stats
                   const totalSAMs = defenderProcuredRef.current.filter(b => b.system.category !== 'RADAR').length;
                   const radarCount = radarBatteries.length;
 
                   return (
                     <>
                       {/* Summary stats row */}
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center font-mono text-xs">
-                        <div className="p-3 rounded bg-[#6366f1]/10 border border-[#6366f1]/20">
-                          <div className="text-[10px] text-[#6366f1] uppercase">Radar Units Active</div>
-                          <div className="text-lg font-black text-white mt-1">{radarCount}</div>
-                          <div className="text-[9px] text-[#4b5563]">deployed stations</div>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center text-xs">
+                        <div className="p-3.5 rounded-2xl bg-sky-500/[0.08] border border-sky-500/20 shadow-sm">
+                          <div className="text-[10px] text-sky-400 uppercase font-sans font-semibold">Radar Stations</div>
+                          <div className="text-xl font-bold font-mono text-white mt-1">{radarCount}</div>
+                          <div className="text-[10px] text-slate-400 font-sans mt-0.5">active emitters</div>
                         </div>
-                        <div className="p-3 rounded bg-[#6366f1]/10 border border-[#6366f1]/20">
-                          <div className="text-[10px] text-[#6366f1] uppercase">SAMs Assisted</div>
-                          <div className="text-lg font-black text-[#00ff88] mt-1">{allAssistedSAMs.size} / {totalSAMs}</div>
-                          <div className="text-[9px] text-[#4b5563]">unique units cued</div>
+                        <div className="p-3.5 rounded-2xl bg-sky-500/[0.08] border border-sky-500/20 shadow-sm">
+                          <div className="text-[10px] text-sky-400 uppercase font-sans font-semibold">SAMs Assisted</div>
+                          <div className="text-xl font-bold font-mono text-emerald-400 mt-1">{allAssistedSAMs.size} / {totalSAMs}</div>
+                          <div className="text-[10px] text-slate-400 font-sans mt-0.5">unique units cued</div>
                         </div>
-                        <div className="p-3 rounded bg-[#6366f1]/10 border border-[#6366f1]/20">
-                          <div className="text-[10px] text-[#6366f1] uppercase">Kills Under Cue</div>
-                          <div className="text-lg font-black text-[#00ff88] mt-1">{totalCuedKills}</div>
-                          <div className="text-[9px] text-[#4b5563]">radar-assisted neutralizations</div>
+                        <div className="p-3.5 rounded-2xl bg-sky-500/[0.08] border border-sky-500/20 shadow-sm">
+                          <div className="text-[10px] text-sky-400 uppercase font-sans font-semibold">Cued Kills</div>
+                          <div className="text-xl font-bold font-mono text-emerald-400 mt-1">{totalCuedKills}</div>
+                          <div className="text-[10px] text-slate-400 font-sans mt-0.5">assisted neutralizations</div>
                         </div>
-                        <div className="p-3 rounded bg-[#6366f1]/10 border border-[#6366f1]/20">
-                          <div className="text-[10px] text-[#6366f1] uppercase">Sweep Cue Events</div>
-                          <div className="text-lg font-black text-white mt-1">{totalCueEvents}</div>
-                          <div className="text-[9px] text-[#4b5563]">beam illuminations fired</div>
+                        <div className="p-3.5 rounded-2xl bg-sky-500/[0.08] border border-sky-500/20 shadow-sm">
+                          <div className="text-[10px] text-sky-400 uppercase font-sans font-semibold">Beam Cue Events</div>
+                          <div className="text-xl font-bold font-mono text-white mt-1">{totalCueEvents}</div>
+                          <div className="text-[10px] text-slate-400 font-sans mt-0.5">illuminations fired</div>
                         </div>
                       </div>
 
                       {/* Per-radar breakdown */}
                       {Object.entries(radarGroups).map(([sysId, { system, count }]) => {
-                        const instanceIds = radarBatteries.filter(b => b.system.id === sysId).map(b => b.id);
                         const instanceCueData = Object.entries(radarCuedKillsRef.current)
                           .filter(([, v]) => v.radarName === system.name);
                         const instanceCueEvents = instanceCueData.reduce((s, [, v]) => s + v.cueEvents, 0);
@@ -3025,59 +4421,45 @@ export default function SimulationPage() {
                         instanceCueData.forEach(([, v]) => v.assistedSAMs.forEach(n => instanceAssistedSAMs.add(n)));
 
                         return (
-                          <div key={sysId} className="p-3 rounded bg-white/[0.02] border border-[#6366f1]/15 space-y-2">
-                            <div className="flex justify-between items-start">
+                          <div key={sysId} className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-3">
+                            <div className="flex justify-between items-start flex-wrap gap-2">
                               <div className="flex items-center gap-2">
-                                <span className="w-2 h-2 rounded-full bg-[#6366f1]" />
+                                <span className="w-2.5 h-2.5 rounded-full bg-sky-400" />
                                 <div>
                                   <div className="text-sm font-bold text-white">{system.name}</div>
-                                  <div className="text-[10px] text-[#6b7280]">{count} unit{count > 1 ? 's' : ''} deployed • Detection range: {system.range}km • Rotation: 6 RPM</div>
+                                  <div className="text-[11px] text-slate-400 font-sans">{count} unit{count > 1 ? 's' : ''} deployed • Detection range: {system.range}km • Rotation: 6 RPM</div>
                                 </div>
                               </div>
-                              <span className="badge text-[9px] font-mono" style={{ backgroundColor: '#6366f120', color: '#6366f1', border: '1px solid #6366f144' }}>AESA RADAR</span>
+                              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-sans font-medium bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                                AESA PHASED ARRAY
+                              </span>
                             </div>
 
                             {instanceCueEvents > 0 ? (
                               <div className="space-y-2">
-                                <div className="grid grid-cols-3 gap-2 text-center text-[10px] font-mono">
-                                  <div className="p-2 rounded bg-black/30">
-                                    <div className="text-[#6b7280] uppercase mb-0.5">Cue Events</div>
-                                    <div className="font-bold text-[#6366f1]">{instanceCueEvents}</div>
+                                <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                                  <div className="p-2.5 rounded-xl bg-black/30 border border-white/5">
+                                    <div className="text-slate-400 text-[10px] uppercase font-sans mb-0.5">Cue Events</div>
+                                    <div className="font-bold font-mono text-sky-400">{instanceCueEvents}</div>
                                   </div>
-                                  <div className="p-2 rounded bg-black/30">
-                                    <div className="text-[#6b7280] uppercase mb-0.5">Cued Kills</div>
-                                    <div className="font-bold text-[#00ff88]">{instanceCuedKills}</div>
+                                  <div className="p-2.5 rounded-xl bg-black/30 border border-white/5">
+                                    <div className="text-slate-400 text-[10px] uppercase font-sans mb-0.5">Cued Kills</div>
+                                    <div className="font-bold font-mono text-emerald-400">{instanceCuedKills}</div>
                                   </div>
-                                  <div className="p-2 rounded bg-black/30">
-                                    <div className="text-[#6b7280] uppercase mb-0.5">Cue Kill Rate</div>
-                                    <div className="font-bold text-[#00ff88]">{instanceCueEvents > 0 ? ((instanceCuedKills / instanceCueEvents) * 100).toFixed(0) : 0}%</div>
+                                  <div className="p-2.5 rounded-xl bg-black/30 border border-white/5">
+                                    <div className="text-slate-400 text-[10px] uppercase font-sans mb-0.5">Cue Kill Rate</div>
+                                    <div className="font-bold font-mono text-emerald-400">{instanceCueEvents > 0 ? ((instanceCuedKills / instanceCueEvents) * 100).toFixed(0) : 0}%</div>
                                   </div>
                                 </div>
-                                {instanceAssistedSAMs.size > 0 && (
-                                  <div className="text-[10px] font-mono">
-                                    <span className="text-[#6b7280]">Assisted SAM Units: </span>
-                                    <span className="text-[#00b4d8]">{Array.from(instanceAssistedSAMs).join(', ')}</span>
-                                  </div>
-                                )}
                               </div>
                             ) : (
-                              <div className="text-[10px] text-[#4b5563] font-mono bg-black/20 rounded p-2">
-                                ⚠️ No sweep cue events triggered during this engagement. Radar was rotating but beam did not align with active threat vectors during SAM launch windows. Consider repositioning closer to threat axis.
+                              <div className="text-[11px] text-slate-400 font-sans bg-black/30 rounded-xl p-3 border border-white/5">
+                                No active cue sweeps registered during this engagement run. Radar was operational and scanning sectors.
                               </div>
                             )}
                           </div>
                         );
                       })}
-
-                      {/* Assisted SAM names summary */}
-                      {allAssistedSAMs.size > 0 && (
-                        <div className="p-3 rounded bg-[#00ff88]/5 border border-[#00ff88]/15 text-[11px] font-mono">
-                          <div className="text-[#00ff88] font-semibold mb-1">📊 Radar-Assisted Kill Summary</div>
-                          <div className="text-[#9ca3af]">
-                            <span className="text-white font-bold">{totalCuedKills}</span> out of <span className="text-white font-bold">{hitCount}</span> total kills were achieved under active radar sweep illumination ({hitCount > 0 ? ((totalCuedKills / hitCount) * 100).toFixed(0) : 0}% of all neutralizations were radar-cued).
-                          </div>
-                        </div>
-                      )}
                     </>
                   );
                 })()}
@@ -3085,8 +4467,8 @@ export default function SimulationPage() {
             </div>
           )}
 
-          {/* Actions */}
-          <div className="flex gap-3 flex-wrap">
+          {/* Action Buttons with Apple Tactile Feedback */}
+          <div className="flex gap-3 flex-wrap pt-2">
             <button
               onClick={() => {
                 const resetDefender = defenderProcured.map(battery => ({
@@ -3099,9 +4481,12 @@ export default function SimulationPage() {
                 setLeakerCount(0);
                 setHitCount(0);
               }}
-              className="px-5 py-2 font-mono text-xs font-bold uppercase tracking-wider rounded-[2px] transition-all bg-[#00ff88] hover:bg-[#00dd77] text-black border-none cursor-pointer flex items-center gap-1.5"
+              className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-md cursor-pointer flex items-center gap-2 active:scale-95 transition-all duration-150 select-none"
             >
-              <span>🔄</span> Retry with Exact Loadout
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.73-5.73" />
+              </svg>
+              <span>Retry with Exact Loadout</span>
             </button>
 
             <button
@@ -3113,9 +4498,12 @@ export default function SimulationPage() {
                 setLeakerCount(0);
                 setHitCount(0);
               }}
-              className="btn-primary"
+              className="btn-primary flex items-center justify-center gap-2"
             >
-              LAUNCH NEW EXERCISE
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                <polygon points="5 3 19 12 5 21 5 3" />
+              </svg>
+              <span>Launch New Exercise</span>
             </button>
             
             <button
@@ -3125,27 +4513,24 @@ export default function SimulationPage() {
                 setLeakerCount(0);
                 setHitCount(0);
               }}
-              className="btn-secondary"
+              className="btn-secondary flex items-center justify-center gap-2"
             >
-              RE-LAYER DEFENSE
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              </svg>
+              <span>Re-Layer Defense</span>
             </button>
           </div>
         </div>
       )}
 
-      {/* Educational Disclaimer */}
-      <div className="card p-3 border-[rgba(120,101,13,0.25)]">
-        <div className="flex items-start gap-2">
-          <svg className="w-3.5 h-3.5 text-[#d97706] mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-          <div>
-            <p className="text-[10px] text-[#d97706] font-mono font-semibold tracking-[0.05em] mb-0.5">EDUCATIONAL DISCLAIMER</p>
-            <p className="text-[10px] text-[#475569] leading-relaxed font-mono">
-              This simulator highlights asymmetric cost structures between threat delivery vehicles and defensive platforms. Missile costs represent approximated declassified figures.
-            </p>
-          </div>
+      {/* Discreet Apple Telemetry Note */}
+      <div className="flex items-center justify-between text-[11px] text-neutral-500 px-3 py-3 border-t border-white/[0.06] mt-4">
+        <div className="flex items-center gap-2">
+          <span className="w-1.5 h-1.5 rounded-full bg-sky-400/60" />
+          <span>IADES Kinematics Engine • Physics-backed radar cross-section & kinetic envelope resolution</span>
         </div>
+        <span className="font-mono text-[10px] text-neutral-600">v2.4 Pro</span>
       </div>
     </div>
   );

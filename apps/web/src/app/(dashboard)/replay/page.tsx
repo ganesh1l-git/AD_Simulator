@@ -177,7 +177,7 @@ export default function ReplayPage() {
           setReplays(combined.slice(0, 3));
         }
       } catch (err) {
-        console.error('Failed to load simulations list:', err);
+        console.warn('Failed to load simulations list, falling back to cached/mock replays:', err);
       }
     };
     loadReplays();

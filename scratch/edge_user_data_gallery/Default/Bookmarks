@@ -1,0 +1,420 @@
+{
+   "checksum": "2fe5cd043f66bd5d48d10d891ef3c473",
+   "roots": {
+      "bookmark_bar": {
+         "children": [ {
+            "date_added": "13360587515389920",
+            "date_last_used": "13432633515315487",
+            "guid": "9c0e962b-57e5-4b48-9a9c-ecb666adedc4",
+            "id": "7",
+            "name": "Problems - LeetCode",
+            "show_icon": false,
+            "source": "sync",
+            "type": "url",
+            "url": "https://leetcode.com/problemset/",
+            "visit_count": 53
+         }, {
+            "date_added": "13360859931670136",
+            "date_last_used": "13401611456690106",
+            "guid": "e0902cb5-fd68-4c17-890f-57c7065d18dc",
+            "id": "8",
+            "meta_info": {
+               "power_bookmark_meta": ""
+            },
+            "name": "GeeksforGeeks | A computer science portal for geeks",
+            "show_icon": false,
+            "source": "sync",
+            "type": "url",
+            "url": "https://www.geeksforgeeks.org/",
+            "visit_count": 22
+         }, {
+            "date_added": "13382538587882704",
+            "date_last_used": "13428855880339271",
+            "guid": "af82257c-aa75-4590-86b6-ccc1904a7a96",
+            "id": "9",
+            "meta_info": {
+               "power_bookmark_meta": ""
+            },
+            "name": "WhatsApp",
+            "show_icon": false,
+            "source": "sync",
+            "type": "url",
+            "url": "https://web.whatsapp.com/",
+            "visit_count": 223
+         }, {
+            "date_added": "13387450978784773",
+            "date_last_used": "13406446960803363",
+            "guid": "30ffc71f-1ecd-4506-bdb8-9adbad2e9295",
+            "id": "10",
+            "meta_info": {
+               "power_bookmark_meta": ""
+            },
+            "name": "Stream Realtime | Google AI Studio",
+            "show_icon": false,
+            "source": "sync",
+            "type": "url",
+            "url": "https://aistudio.google.com/live",
+            "visit_count": 8
+         }, {
+            "children": [ {
+               "children": [ {
+                  "date_added": "13388381667962297",
+                  "date_last_used": "13397230229087931",
+                  "guid": "95cb762d-7c47-4ee5-b796-60da23a7dade",
+                  "id": "13",
+                  "name": "Learn to become a modern Python developer",
+                  "show_icon": false,
+                  "source": "sync",
+                  "type": "url",
+                  "url": "https://roadmap.sh/python",
+                  "visit_count": 3
+               }, {
+                  "date_added": "13388381667963063",
+                  "date_last_used": "0",
+                  "guid": "92bafb4e-1e84-4613-a131-cc9142e335cf",
+                  "id": "14",
+                  "name": "Frontend Developer Roadmap: What is Frontend Development?",
+                  "show_icon": false,
+                  "source": "sync",
+                  "type": "url",
+                  "url": "https://roadmap.sh/frontend",
+                  "visit_count": 0
+               }, {
+                  "date_added": "13388381667963525",
+                  "date_last_used": "0",
+                  "guid": "0777e774-0cba-4b3c-a4c0-160ffc53e280",
+                  "id": "15",
+                  "name": "Full Stack Developer Roadmap",
+                  "show_icon": false,
+                  "source": "sync",
+                  "type": "url",
+                  "url": "https://roadmap.sh/full-stack",
+                  "visit_count": 0
+               }, {
+                  "date_added": "13388381667963906",
+                  "date_last_used": "0",
+                  "guid": "b7f8be78-ebb2-4ab7-8589-e5d8ffdbe28e",
+                  "id": "16",
+                  "name": "Backend Developer Roadmap: What is Backend Development?",
+                  "show_icon": false,
+                  "source": "sync",
+                  "type": "url",
+                  "url": "https://roadmap.sh/backend",
+                  "visit_count": 0
+               }, {
+                  "date_added": "13388381667964291",
+                  "date_last_used": "0",
+                  "guid": "7cbf704d-0f2f-4d5d-a5a2-23fa57a2fd2e",
+                  "id": "17",
+                  "name": "DevOps Roadmap: Learn to become a DevOps Engineer or SRE",
+                  "show_icon": false,
+                  "source": "sync",
+                  "type": "url",
+                  "url": "https://roadmap.sh/devops",
+                  "visit_count": 0
+               } ],
+               "date_added": "13388381667961130",
+               "date_last_used": "0",
+               "date_modified": "13388381667964291",
+               "guid": "213b935b-e7db-4752-b178-c0260d5b7e32",
+               "id": "12",
+               "name": "New folder",
+               "source": "unknown",
+               "type": "folder"
+            }, {
+               "date_added": "13397151144534963",
+               "date_last_used": "0",
+               "guid": "76e346bb-e253-405e-9e10-f62f41bd18da",
+               "id": "18",
+               "name": "Data Structures and Algorithms Roadmap",
+               "show_icon": false,
+               "source": "sync",
+               "type": "url",
+               "url": "https://roadmap.sh/datastructures-and-algorithms",
+               "visit_count": 1
+            }, {
+               "date_added": "13397231537196707",
+               "date_last_used": "0",
+               "guid": "8f05fe7a-0bfc-4830-b92a-bfaa3cccbc19",
+               "id": "19",
+               "name": "Python Full Course for Beginners - YouTube",
+               "show_icon": false,
+               "source": "sync",
+               "type": "url",
+               "url": "https://www.youtube.com/watch?v=_uQrJ0TkZlc",
+               "visit_count": 1
+            }, {
+               "date_added": "13397492545966979",
+               "date_last_used": "0",
+               "guid": "d6c8ad50-b202-4840-a1e6-e467ca5d2a94",
+               "id": "20",
+               "name": "Google Gemini",
+               "show_icon": false,
+               "source": "sync",
+               "type": "url",
+               "url": "https://gemini.google.com/u/2/app?_gl=1*im1y6z*_gcl_au*ODQ4MjE3Nzc0LjE3NTI4MjAwODI.*_ga*ODA5MTgwNzE4LjE3NTI4MjAwMTg.*_ga_WC57KJ50ZZ*czE3NTMwMTgzNTYkbzIkZzEkdDE3NTMwMTg5MjQkajQyJGwwJGgw",
+               "visit_count": 1
+            }, {
+               "date_added": "13397492646761109",
+               "date_last_used": "13405495484627366",
+               "guid": "84128bbd-59d9-4dbf-b4a3-e51640943163",
+               "id": "21",
+               "name": "Flow",
+               "show_icon": false,
+               "source": "sync",
+               "type": "url",
+               "url": "https://labs.google/fx/tools/flow",
+               "visit_count": 3
+            } ],
+            "date_added": "13388381659075379",
+            "date_last_used": "0",
+            "date_modified": "13397492646761109",
+            "guid": "1d1a34f2-3731-4cba-805b-587ca5a2ffd0",
+            "id": "11",
+            "name": "New folder",
+            "source": "unknown",
+            "type": "folder"
+         }, {
+            "date_added": "13389192885270631",
+            "date_last_used": "13428693162676824",
+            "guid": "e2aac3a4-d0d6-4663-a651-0113d5752fa5",
+            "id": "22",
+            "name": "KillariGanesh-5296 | Microsoft Learn",
+            "show_icon": false,
+            "source": "sync",
+            "type": "url",
+            "url": "https://learn.microsoft.com/en-us/users/killariganesh-5296/",
+            "visit_count": 12
+         }, {
+            "date_added": "13389194635717003",
+            "date_last_used": "13417339437027997",
+            "guid": "65bf00c5-a59e-4adf-9410-1d9d586552dd",
+            "id": "23",
+            "name": "Firebase Studio",
+            "show_icon": false,
+            "source": "sync",
+            "type": "url",
+            "url": "https://studio.firebase.google.com/?utm_source=firebase_studio_marketing&utm_medium=et&utm_campaign=FY25-Q2-firebasestudio_nextlaunch&utm_content=quickstart_getstarted&utm_term=-&pli=1",
+            "visit_count": 3
+         }, {
+            "date_added": "13403197977348872",
+            "date_last_used": "13405083674192960",
+            "guid": "51ad9da0-2c6b-4997-9bb6-fa959d662f32",
+            "id": "24",
+            "name": "Solve SVCE | FOP C Questions | Contests | HackerRank",
+            "show_icon": false,
+            "source": "sync",
+            "type": "url",
+            "url": "https://www.hackerrank.com/contests/svce-a-fop-c/challenges",
+            "visit_count": 5
+         }, {
+            "date_added": "13389974768895139",
+            "date_last_used": "13403436450308903",
+            "guid": "fdd470a2-dd7d-4314-83fe-efd266a0b0d2",
+            "id": "25",
+            "name": "Figma: The Collaborative Interface Design Tool",
+            "show_icon": false,
+            "source": "sync",
+            "type": "url",
+            "url": "https://www.figma.com/",
+            "visit_count": 4
+         }, {
+            "date_added": "13390381321461914",
+            "date_last_used": "13427640243029303",
+            "guid": "80b3c768-fe27-4cfd-8295-92a661d26e37",
+            "id": "26",
+            "name": "Code Search | Grep by Vercel",
+            "show_icon": false,
+            "source": "sync",
+            "type": "url",
+            "url": "https://grep.app/",
+            "visit_count": 2
+         }, {
+            "date_added": "13391413252133372",
+            "date_last_used": "13398959495905740",
+            "guid": "321a63ca-0c6a-4bf9-9d4f-d33182e64caf",
+            "id": "27",
+            "name": "Supa | Your AI Teammate",
+            "show_icon": false,
+            "source": "sync",
+            "type": "url",
+            "url": "https://www.superai.inc/",
+            "visit_count": 4
+         }, {
+            "date_added": "13395217541891809",
+            "date_last_used": "13409082447770635",
+            "guid": "ed92e766-109c-40dc-b41b-ce2ab1b09396",
+            "id": "28",
+            "name": "Edunet - CyberSecurity | SkillsBuild",
+            "show_icon": false,
+            "source": "sync",
+            "type": "url",
+            "url": "https://skills.yourlearning.ibm.com/activity/PLAN-34E71B3AA2C1?focuslmsId=MDL-403",
+            "visit_count": 3
+         }, {
+            "date_added": "13399111824696863",
+            "date_last_used": "13399192463198060",
+            "guid": "0f5b9a82-bb74-4bbf-9780-0ad23632c2da",
+            "id": "29",
+            "name": "μTorrent Web",
+            "show_icon": false,
+            "source": "sync",
+            "type": "url",
+            "url": "https://utweb.rainberrytv.com/gui/index.html?v=1.4.0.6042&localauth=localapi44b654f9e5b2825d:#/library",
+            "visit_count": 2
+         }, {
+            "date_added": "13407495333634500",
+            "date_last_used": "0",
+            "guid": "9e449c91-172a-4c2f-a290-beeacba93ffc",
+            "id": "30",
+            "name": "Course | CS50's Introduction to Programming with Python | edX",
+            "show_icon": false,
+            "source": "sync",
+            "type": "url",
+            "url": "https://learning.edx.org/course/course-v1:HarvardX+CS50P+Python/home",
+            "visit_count": 1
+         }, {
+            "date_added": "13409082178714106",
+            "date_last_used": "0",
+            "guid": "f3ee500c-69e9-4706-83cb-6c7d9f8a6763",
+            "id": "31",
+            "name": "Aptitude Questions and Answers - GeeksforGeeks",
+            "show_icon": false,
+            "source": "sync",
+            "type": "url",
+            "url": "https://www.geeksforgeeks.org/aptitude/aptitude-questions-and-answers/",
+            "visit_count": 1
+         }, {
+            "date_added": "13428762400621006",
+            "date_last_used": "13428937038576347",
+            "guid": "360db50f-91d9-4cfd-b812-bf141e1a2630",
+            "id": "32",
+            "name": "Coddy - Java/Fundamentals",
+            "show_icon": false,
+            "source": "sync",
+            "type": "url",
+            "url": "https://coddy.tech/journeys/java/fundamentals",
+            "visit_count": 9
+         }, {
+            "date_added": "13428785641659601",
+            "date_last_used": "0",
+            "guid": "ec366c2f-43a4-4793-8200-594931267f01",
+            "id": "33",
+            "name": "Fresher Jobs - Resume Builder Service - Interview Preparation - Naukri.com",
+            "show_icon": false,
+            "source": "sync",
+            "type": "url",
+            "url": "https://www.naukri.com/mnjuser/homepage",
+            "visit_count": 0
+         }, {
+            "date_added": "13428785732224867",
+            "date_last_used": "0",
+            "guid": "adb63afc-1e2f-4ea0-bd00-3d11fb198e8c",
+            "id": "34",
+            "name": "Prime Minister Internship Scheme",
+            "show_icon": false,
+            "source": "sync",
+            "type": "url",
+            "url": "https://pminternship.mca.gov.in/",
+            "visit_count": 0
+         }, {
+            "children": [ {
+               "date_added": "13433943400784749",
+               "date_last_used": "0",
+               "guid": "60c9a6d9-5f87-4b5e-9b7c-8b4038c7ea58",
+               "id": "36",
+               "name": "GroqCloud",
+               "show_icon": false,
+               "source": "sync",
+               "type": "url",
+               "url": "https://console.groq.com/dashboard/usage",
+               "visit_count": 1
+            }, {
+               "date_added": "13433943427056854",
+               "date_last_used": "13434012685612264",
+               "guid": "06fe7ae6-bd21-42c7-824e-d43b6a24eccf",
+               "id": "37",
+               "name": "Rate Limit | Google AI Studio",
+               "show_icon": false,
+               "source": "sync",
+               "type": "url",
+               "url": "https://aistudio.google.com/u/0/rate-limit?timeRange=last-28-days",
+               "visit_count": 2
+            }, {
+               "date_added": "13433943434787422",
+               "date_last_used": "0",
+               "guid": "c9b68d02-3316-4cd6-b961-906c67bbb699",
+               "id": "38",
+               "name": "Billing - Overview",
+               "show_icon": false,
+               "source": "sync",
+               "type": "url",
+               "url": "https://console.deepgram.com/project/af29fee4-3377-4fbb-ad41-28fdef063c1a/billing/overview",
+               "visit_count": 1
+            }, {
+               "date_added": "13433943441836634",
+               "date_last_used": "13434194368670895",
+               "guid": "25874d2b-b70e-4395-9101-30cea92c76db",
+               "id": "39",
+               "name": "interview assistence- 3.drawio - draw.io",
+               "show_icon": false,
+               "source": "sync",
+               "type": "url",
+               "url": "https://app.diagrams.net/?pv=0&grid=0#G15w_VmAzJRODovFWvOfvzGfCUFkmFCvM0#%7B%22pageId%22%3A%223eT561F8WI5Yi7DUNaYZ%22%7D",
+               "visit_count": 2
+            } ],
+            "date_added": "13433943423455257",
+            "date_last_used": "0",
+            "date_modified": "13433943441836634",
+            "guid": "cb7e37de-3f0e-48bc-a748-281938396e70",
+            "id": "35",
+            "name": "ai assisstence project",
+            "source": "unknown",
+            "type": "folder"
+         } ],
+         "date_added": "13434365548801466",
+         "date_last_used": "0",
+         "date_modified": "13428785732224867",
+         "guid": "0bc5d13f-2cba-5d74-951f-3f233fe6c908",
+         "id": "1",
+         "name": "Favorites bar",
+         "source": "unknown",
+         "type": "folder"
+      },
+      "other": {
+         "children": [  ],
+         "date_added": "13434365548801466",
+         "date_last_used": "0",
+         "date_modified": "0",
+         "guid": "82b081ec-3dd3-529c-8475-ab6c344590dd",
+         "id": "2",
+         "name": "Other favorites",
+         "source": "unknown",
+         "type": "folder"
+      },
+      "synced": {
+         "children": [  ],
+         "date_added": "13434365548801466",
+         "date_last_used": "0",
+         "date_modified": "0",
+         "guid": "4cf2e351-0e85-532b-bb37-df045d8f8d0f",
+         "id": "3",
+         "name": "Mobile favorites",
+         "source": "unknown",
+         "type": "folder"
+      },
+      "workspaces_v2": {
+         "children": [  ],
+         "date_added": "13434365548801466",
+         "date_last_used": "0",
+         "date_modified": "0",
+         "guid": "75aa6670-344f-549d-b742-660f029506ab",
+         "id": "5",
+         "name": "Workspaces",
+         "source": "unknown",
+         "type": "folder"
+      }
+   },
+   "sync_metadata": "CjEKDgiIgQISCCAi3L2gAQAAEgAqGGFyN21PWTFRUXJpcTlJajJSWjEvSXc9PUgDoAYHEowBCAUShwEKHHdSQnJaTCs2UEE5YXZLZ2pOUDdKWERMY2Z2cz0SJDYzZTdjZmFjLTcwNTgtNWZmOS05NDNmLTZhODEwYWY1OThhMBgAIAAoADCC+d/npDM45vzf56QzQOb83+ekM0ocbm14NjVzUUR2eEk4VGdFZXYrQStudHRvU240PWUAAAAAwj4CYAASrQEIJxKoAQocNlVYTFdORG53NXZUVWlSR3dGVUxpckdxRFRvPRIkMjU4NzRkMmItYjcwZS00Mzk1LTkxMDEtMzBjZWE5MmM3NmRiGAAgACgAMNH3rp2LNDiI09ulijRAiNPbpYo0ShxyL3l2amx5ak1WeVVnSWZiOCs3cnh5NjNSUkk9Wh8iHe9ETEdDSWlvaDZaWjJ0di9LMXkrcjhIdUlGSkk9ZWupUXvCPgJgBRKtAQglEqgBChxuTnVybFFkRzVDQTdOTy9SSTYxZGhRTkxlM1k9EiQwNmZlN2FlNi1iZDIxLTQyYzctODI0ZS1kNDNiNmEyNGVjY2YYACAAKAAw9/Xdxoo0OIzf2qWKNECM39qlijRKHHFjUDRtTW9TTU9sY1RTRHlzdHBtK1V5bTRSQT1aHyIdvHNjTDYweWdEK01lcFRrZHgrRDU5Y21DS1RGRT1lIXHPN8I+AmAFEqwBCCQSpwEKHDFPM0ZJd1dsWEJrVFQxSW9jaVNiNHZybU1Kcz0SJDYwYzlhNmQ5LTVmODctNGI1ZS05YjdjLThiNDAzOGM3ZWE1OBgAIAAoADC3vtqlijQ46Y3ZpYo0QOmN2aWKNEocbHFxTlpkK2cxVVBRNm1CNDlaUUViNGNJc3N3PVoeIhx4em54b01VdXkvS1RxRHNzN2pHcS9BdnZNdmM9ZdRL8MnCPgJgBRK1AQgjErABChxDcm1saTR0Ty8zWDdhbkpLdUxQb2RSVHQrcXM9EiRjYjdlMzdkZS0zZjBlLTQ4YmMtYTc0OC0yODE5MzgzOTZlNzAYACAAKAAwtr7apYo0OP/C2qWKNED/wtqlijRKHGN2dGV5UldXUkF1cDQ5eHQwZytubk80Yzgvaz1aJyIl/////wAAAAe8WVFFdDNQUnFYWUdQNnNWL0tIcy9WK2w1cVFvPWUAAAAAwj4CYAAStQEIIRKwAQocS25UelVEZ3dsNFdGNHoyRHpPdW8zNXpaWjljPRIkZWMzNjZjMmYtNDNhNC00NzkzLTgyMDAtNTk0OTMxMjY3ZjAxGAAgACgAML7I05/3MzjVgNSf9zNA1YDUn/czShxaOVpPU0dlZFh3dVBHRUZMalFjdUZxd2orQ2M9WiciJf////8AAAAG/khRSE4vZk5rYWd5MVQ4QlZ4Mnc3S0tSdVRBVT1lSJN7i8I+AmAFErUBCB8SsAEKHGFOamNTQ0VEZXRJVjRCMkk4V1BLRXVBUjJhQT0SJGYzZWU1MDBjLTY5ZTktNDcwNi04M2NiLTZjN2Q5ZjhhNjc2MxgAIAAoADDo/s2Y+DM438/41q0zQN/P+NatM0ocYnNndnR4bG5vZEJEMDN4L0k0S2J2LzZHTzV3PVonIiX/////AAAABrtKN2VOYStKOExVb21KcFJOTmVCdjRGR3pzdUU9ZaOaVzjCPgJgBRK1AQgeErABChxPd1hxUktCZmxYbHJVaFNXMUZpRFlQUlkzVWc9EiQ5ZTQ0OWM5MS0xNzJhLTRjMmYtYTI5MC1iZWVhY2JhOTNmZmMYACAAKAAw3oSj4qczONyIo+KnM0DciKPipzNKHDF1cHRycTA3YlNyQVROZTA1SUo1L2lWVWdzMD1aJyIl/////wAAAAX7czZGNFdoUDhVODF0Y2tDdEVvQXgyd3pweFRZPWVw2RyJwj4CYAUStQEIHRKwAQocbDhXY1F3cHY5NUJTY0pkbDNaQzRzRG5xaXZBPRIkMGY1YjlhODItYmI3NC00YmJmLTk3ODAtMGFkMjM2MzJjMmRhGAAgACgAMLii3Y6eMzj97NrEiDNA/ezaxIgzShxSbHhBV0FvclRmY2IvSzB6ZzJRUzczSVN2NjA9WiciJf////8AAAAE0yswVGdDZ0tmZCtsNmlib0lnUzdjNGJkZzdsWT1l5FKbqMI+AmAFErABCBsSqwEKHHpHVmJ2dDkvUzZjTFdyKzZYZG92TE0wTEhlVT0SJDMyMWE2M2NhLTBjNmEtNGJmOS05ZDRmLWQzMzE4MmU2NGNhZhgAIAAoADCnsIn8hzM4tNHi7esyQLTR4u3rMkoccFpSSmVPcUFtbVlKbjdYQ0JwaVNIbEdLMEdFPVoiIiD////9NkNEMEZJRHdmZy9RRlhnYTBjdjd4Q1Zrekc0PWVeNbwmwj4CYAUSrAEIDBKnAQocMnZIZHhSaU9aNmZBMHNoQTBDV3diWVBlOUpvPRIkMjEzYjkzNWItZTdkYi00NzUyLWIxNzgtYzAyNjBkNWI3ZTMyGAAgACgAMI2QlsjgMjjykpbI4DJA8pKWyOAyShxNSzZrVXo0ZDVJQUYxMHdrenI1VnBET1pkNk09Wh4iHHZTMnlMdFlQOGFwdGttWlRUQ2duYk1HN2c4dz1lAAAAAMI+AmAAEq8BCBYSqgEKHFgyeGdoZDE4MzBxbGpxcXI0WXBvald6RDE4VT0SJGUyYWFjM2E0LWQwZDYtNDY2My1hNjUxLTAxMTNkNTc1MmZhNRgAIAAoADDI/pfe9jM4htb/yuMyQIbW/8rjMkocYXNQUUJTcE9tR0NsRDBjUDFPTlUrSm1xa0E0PVohIh///+5CRUFPSzVXZ2FzVGJZNFZBMUJSalpacFhvYjg9ZcvU9MfCPgJgBRKtAQgIEqgBChwvbmRSR0ZzamhGeWk5WmNmeDRmVTVnYUgvV0E9EiRlMDkwMmNiNS1mZDY4LTRjMTctODkwZi01N2M3MDY1ZDE4ZGMYACAAKAAwqMHIgvgzOLeS5IT6MUC3kuSE+jFKHDhYRFFKV3ovYnl3djFCbUNkMks0cVY5NldHZz1aHyId9FdKWWdjZTQ5bnhCOTNuZHRXNGMrYm9YWFg0VT1lo5pXOMI+AmAFEq0BCBUSqAEKHG94aEFqOTVzcFJFb3FqWHNES2E3dVc0ajJzUT0SJDg0MTI4YmJkLTU5ZDktNGRiZi1iNGEzLWU1MTY0MDk0MzE2MxgAIAAoADCOotaooDM42NPPwIIzQNjTz8CCM0occFd1cU9nenpkQkVVU0JFcWFKZUVITkpPTERZPVofIh33RGd5ZTBOLzI4SGNUdy9TSU5rTUdkZkdvVnZjPWWubdY7wj4CYAUSrwEIFxKqAQocYzNReHRWWjNrVjMzSDJuRHVIdm83UENlLzNzPRIkNjViZjAwYzUtYTU5ZS00YWRmLTk0MTAtMWQ5ZDU4NjU1MmRkGAAgACgAMPbZp7jMMzjHrOrL4zJAx6zqy+MyShwrWW9vckgzb29JOThKRXNDZ0VpNlc4RUl3ZG89WiEiH///+2dxclcxZjEyTE5LUEZvdVVmWEVwbnBnbVZBQT1lXAkm3MI+AmAFErQBCBwSrwEKHFcySm9rNTZGOTlOdXhZTWJUbjRnN3FTWldRdz0SJGVkOTJlNzY2LTEwOWMtNDBkYy1iNDFiLWNlMmFiMWIwOTM5NhgAIAAoADCDlInXrTM4/57kg/oyQP+e5IP6MkoceVF6bnFqNlB3T2ZWM04rMVJ2SjdIZkNpajdZPVomIiT/////AAAABExnUUc2Mjh2ajljdFBCbnI0dCtrRGRtZTE5UT1lYWWv0cI+AmAFEq0BCA8SqAEKHDUwdVZvajE3Z0ZrMTU0ay9taWQzeVBrN2Jocz0SJDA3NzdlNzc0LTBjYmEtNGIzYy1hNGMwLTE2MGZmYzUzZTI4MBgAIAAoADCRkJbI4DI415OWyOAyQNeTlsjgMkocT2NFeVNCNW1LSWZiVVlCbkZMYS96QTVhbXpjPVofIh3dTnI5ZXN2VjA0MHhSS1FpK2VsY09SU0ozZ25jPWX45JVTwj4CYAUSrQEIExKoAQoceW9UanN5NjZFOG5MME9pUTB6K0V4RWNGSVdJPRIkOGYwNWZlN2EtMGJmYy00ODMwLWI5MmEtYmZhYTNjY2NiYzE5GAAgACgAMO342uGBMzjL/NrhgTNAy/za4YEzShxsaEdPVklvU04yejAvV3RXOFhXQ00zV2xzMm89Wh8iHd1QL29KbUlZRzBKTDdDRGZjeTNNVmhFalhpS2c9Zf2cjErCPgJgBRK1AQggErABChwxeHNrbVVCMy80M3ZhRzZnRHlyOFRNb05wRUU9EiQzNjBkYjUwZi05MWQ5LTRjZmQtYjgxMi1iZjE0MWUxYTI2MzAYACAAKAAwyYS90vczOPiW/efyM0D4lv3n8jNKHHcvU0hkNUV5Vy9ndVp6WEtxQ0drakF6Nm83TT1aJyIl/////wAAAAbuTmpkRnNDdVJPSjc5VW1qK1NpbjhRbHE4MTlRPWXyt5oQwj4CYAUSrQEIEhKoAQocYUhsVXdBem13Rjk5RDdPVnRzZ0FlUmtYVUZnPRIkNzZlMzQ2YmItZTI1My00MDVlLTllMTAtZjYyZjQxYmQxOGRhGAAgACgAMJPG5Z2BMzjS3eSdgTNA0t3knYEzShxuK29YRFBiVFNPTkdSdTFnTlBORTI3TTdrWTQ9Wh8iHbtlU1lnZldtRWx6M1pSb01yeFJ2Zkp0aVk5c0E9ZfjklVPCPgJgBRKMAQgDEocBChxuamdEdTg4ZUNydlhwODZwRDdmSEdjcUZwODg9EiQwODkwNGMwZS1lNDUzLTU3ZDEtODYwOC1kNzhmNTZlODJlYjMYACAAKAAwocTauPgxOOrN2rj4MUDqzdq4+DFKHHl6TkIwMWNuNTRBN2NSVTB1VCsvUGdtVHRVbz1lAAAAAMI+AmAAErABCBoSqwEKHG1hdDA1SkNlMzFnNWFndTI5QnhtR3E3TzNvQT0SJDgwYjNjNzY4LWZlMjctNGNmZC04Mjk1LTkyYTY2MWQyNmUzNxgAIAAoADCQ8Y7o8jM41anXgegyQNWp14HoMkocT2dORDlyU2pjVGtHTVdtS3RMdFpJRUtHaW1jPVoiIiD////SUmxvOU5jd3YrdWZFdFVMc29EVlAyWjZ2ZmNFPWUHNHZuwj4CYAUSrQEIERKoAQoceUdoWW5ETXJmdjBjZ1FPS2tjazJqUU9Jem00PRIkN2NiZjcwNGQtMGYyZi00ZDVkLWE1YTItMjNmYTU3YTJmZDJlGAAgACgAMJOQlsjgMjiLlJbI4DJAi5SWyOAyShw2UVVtbkl5S2VmNlZZZ3c3N2ViT3VUaiszSUE9Wh8iHfdhenZFUThEREtKQTNtM0dLdXlqZS91U3BIUFE9ZfjklVPCPgJgBRK0AQgiEq8BChxDK1ZsM3NRbnFFUVB1THJYbklZQ3RWc29wenc9EiRhZGI2M2FmYy0xZTJmLTRlYTAtYmQwMC0zZDExZmIxOThlOGMYACAAKAAwzKrU34Y0ON3+05/3M0Dd/tOf9zNKHDllKzFPZG41aTM5dzhxTE1yZVRaYU1hWjByUT1aJiIk/////wAAAAc3MXd0Mnd4SlZWejRMenE3N0VPSDBwTjN1NDA9ZZfW6lzCPgJgBRKMAQgBEocBChx5eEovNmZ2a2VjcjdrcDVFUXpCNHRXTHBkYkU9EiQxMzJiZWM1OC0wZDY3LTVhMzUtOGE4OC04ZDA0ZjFlMWNhZWYYACAAKAAwm8TauPgxONHM2rj4MUDRzNq4+DFKHGFSQ1dMZ2hGOWI1SW5xS0lEdnVKL2p2UWtGYz1lAAAAAMI+AmAAEq8BCBkSqgEKHFRSdVIyRXVHNVhxSml5Q3YwWEFwQ1gyQVB0OD0SJGZkZDQ3MGEyLWRkN2QtNDMxNC04M2ZlLWVmZDI2NmEwYjBkMhgAIAAoADDZ0sbWiDQ4mpbpv+YyQJqW6b/mMkocS3N3Zk50MUdOS1BnRS9Hcy96NzlYQndNdU1FPVohIh////9FODlVaTNpVGFRNWkyN2NDM2ZLbG4zS2ZMQVE9ZYUW0ZbCPgJgBRKvAQgLEqoBChwxREJBci9UcFJiTXRDMmdubWxrV3lDREpuWFk9EiQxZDFhMzRmMi0zNzMxLTRjYmEtODA1Yi01ODdjYTVhMmZmZDAYACAAKAAw18qVyOAyOKrNlcjgMkCqzZXI4DJKHEF5ZURuOWcwNjFCWjdPZnlTaGdYZGNVbWNxYz1aISIf//+7bjVyNjV1MWlsRnRQTjFlSzlnMXlVUU8vNXo0PWUAAAAAwj4CYAASrAEIDRKnAQocbXVtZnl2WHpKZ0YwNStLc3Z4YmVvRW4xd200PRIkOTVjYjc2MmQtN2M0Ny00ZWU1LWI3OTYtNjBkYTIzYTdkYWRlGAAgACgAMJvrvsOBMzilk5bI4DJApZOWyOAyShxaQVVMRnU0MzBKTUxFbC9RbC9ycExvUWlaTlk9Wh4iHHdTYkRSUkFXUVAxTUpNK00xeUhVbVNOdUo5dz1l+OSVU8I+AmAFEq0BCAcSqAEKHDJ0Z0lXV1RkQ2NnRTREZm93QVA5VDZPTm03VT0SJDljMGU5NjJiLTU3ZTUtNGI0OC05YTljLWVjYjY2NmFkZWRjNBgAIAAoADC9lIy1hTQ479XwgvkxQO/V8IL5MUocSmltOTdzZ2svZmlDNjlmdVIrQitRdE96OFM0PVofIh2mN2RQMDhTS09QMWlKWTd0RHVYS0FycERyaGVBPWU0OHqDwj4CYAUSrgEIChKpAQocTXZ5cGkyMHpLaGRhMUNOQUJqWWsva3JTWW5BPRIkMzBmZmM3MWYtMWVjZC00NTA2LWJkYjgtOWFkYmFkMmU5Mjk1GAAgACgAMOaPsO6jMzjU+LGM3TJA1PixjN0yShxEWWpyZmxudkQ5WTdvdjVDY0U5a2JkSXpZbWc9WiAiHv/+L3loOTJGQVJOYURRamtoZUhoc2hPTHhPMnJRPWUp+sPJwj4CYAUSrgEICRKpAQocL0gvOHZLeldXMUNOR1BLaDF6bGlVY3lqMVBvPRIkYWY4MjI1N2MtYWE3NS00NTkwLTg2YjYtY2NjMTkwNGE3YTk2GAAgACgAMLTD46v3MziE8fzlyjJAhPH85coyShwvZzNmdXE3YThsalFia0hUKzVaTXNKQnorRnM9WiAiHv+9anp6NUhneEYxR1d1RGN2Y0JLZlppRHd6ZStvPWUOvYg+wj4CYAUSrQEIFBKoAQocNW51VDhxWnRaSlAxY08vZ0N4TE45RnMwUXVJPRIkZDZjOGFkNTAtYjIwMi00ODQwLWExZTYtZTQ2N2NhNWQyYTk0GAAgACgAMNO81qWKNDjdxsnAgjNA3cbJwIIzShxXbnZDLzZCNmRJZzd3VnFzekNQQTBXZmw1RkU9Wh8iHe5hL0FDRmtxZ3g5NVlhZkxiUmIvbFkwdEk2eEU9ZYVwsQTCPgJgBRKtAQgQEqgBChw5bC90Sm5ickZpdWpHU1BNTHpmQ1RHT3dVRTg9EiRiN2Y4YmU3OC1lYmIyLTRhYjctODU4OS1lNWQ4ZmZkYmUyOGUYACAAKAAwkpCWyOAyOPKTlsjgMkDyk5bI4DJKHFVrZkZFQnNuU09xM2FYTFplUUh4cjg5LzJhQT1aHyId7nNodnVlKzFEWlpic1dIUnA2RTVnV2NrVUoxRT1l+OSVU8I+AmAFEq0BCCYSqAEKHC9YZE5SejlQRzV2L2RnaG1oS2ZKMGZrVThvQT0SJGM5YjY4ZDAyLTMzMTYtNGNkNi1iOTYxLTkwNmM2N2JiYjY5ORgAIAAoADCrl9ulijQ455vbpYo0QOeb26WKNEocRVlCclJnakNnL0FOVFpkTjcvRlpTVVFHdElrPVofIh3eM2RaZEZwYmlBZHVFem56a0hMWEhydWVXbGhJPWWM+L+awj4CYAUSjAEIAhKHAQocWWNTVG9udkVTUHdxQ3M0TDJjclZodjY4TDk4PRIkMGU4MDg0OGUtOWU0Ni01NDA2LWJmODEtMzYyNjc2MTRiZTQ1GAAgACgAMJzE2rj4MTj/zNq4+DFA/8zauPgxShxvUFZraHdCUmJWNjVLQ1dSMitJT05IV29PdTg9ZQAAAADCPgJgABKtAQgOEqgBChxja0xkZCswRytkVHVmdUtZOFc4T1VZWjZ3OFE9EiQ5MmJhZmI0ZS0xZTg0LTQ2MTMtYTEzMS1jYzkxNDJlMzM1Y2YYACAAKAAwkJCWyOAyOL6TlsjgMkC+k5bI4DJKHDcvNWtzSmxiV0p5cDVRTlNNTFV2Ui9UYTZTcz1aHyIduzQ1c3JJcElNcUdqOExVWWFPTGZkVW5BRVJrbz1l+OSVU8I+AmAFEq8BCBgSqgEKHGVoYzAwcU1wZE01OXJnVUpMKzE5Q2l3OGxuOD0SJDUxYWQ5ZGEwLTJjNmItNDk5Ny05YmI2LWZhOTU5ZDY2MmYzMhgAIAAoADCkgqjknjM47fuR4ZczQO37keGXM0ocOVY4MWxuTnFlbGxjOGYvNWdzWnN6S3RQcmpRPVohIh////1yZ2E4M0pTYUdyY1pyTzFlTEJ0QktRd3NKS3M9ZTkEwbHCPgJgBTAAOAA=",
+   "version": 1
+}

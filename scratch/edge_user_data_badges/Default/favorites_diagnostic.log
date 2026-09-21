@@ -1,0 +1,59 @@
+2026-09-20 08:11:42.012: [INFO] CurrentProfilePath: C:\Users\Admin\Downloads\project\Project-AD\AD_Simulator\scratch\edge_user_data_badges\Default
+2026-09-20 08:11:42.012: [INFO] Profiles total count: 1
+2026-09-20 08:11:42.012: [INFO] Profile: name=Profile 1 path=C:\Users\Admin\Downloads\project\Project-AD\AD_Simulator\scratch\edge_user_data_badges\Default lastActive=null
+2026-09-20 08:11:42.012: [INFO] LastUsedProfileDir: C:\Users\Admin\Downloads\project\Project-AD\AD_Simulator\scratch\edge_user_data_badges\Default
+2026-09-20 08:11:42.012: [INFO] VisibilityChanged: 0
+2026-09-20 08:11:42.023: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 0
+2026-09-20 08:11:42.023: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 0
+2026-09-20 08:11:42.024: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 0
+2026-09-20 08:11:42.024: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 0
+2026-09-20 08:11:42.025: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 0
+2026-09-20 08:11:42.025: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 0
+2026-09-20 08:11:42.026: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 0
+2026-09-20 08:11:42.026: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 0
+2026-09-20 08:11:42.027: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 0
+2026-09-20 08:11:42.027: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 0
+2026-09-20 08:11:42.045: [INFO] OnDoneLoading sync enabled: 0
+2026-09-20 08:11:42.045: [INFO] BookmarkModelLoaded, ids_reassigned: 0
+2026-09-20 08:11:42.045: [INFO] BookmarksLoadDropped droppedNodes=0
+2026-09-20 08:11:42.045: [INFO] BookmarksSnapshot Startup total=0 bar=0 other=0 mobile=0 showBar=0 showBarNTP=1
+2026-09-20 08:11:42.119: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 0
+2026-09-20 08:11:44.228: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 0
+2026-09-20 08:11:44.231: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 3
+2026-09-20 08:11:44.233: [INFO] Primary account changed.
+2026-09-20 08:11:44.233: [INFO] OnPrimaryAccountChanged PrimaryAccountChangeEvent::Type::kSet
+2026-09-20 08:11:44.244: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 3
+2026-09-20 08:11:44.260: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 3
+2026-09-20 08:11:55.151: [INFO] BookmarkNodeAdded, ABU: 0
+2026-09-20 08:11:55.151: [INFO] BookmarkNodeAdded, ABU: 0
+2026-09-20 08:11:55.151: [INFO] BookmarkNodeAdded, ABU: 0
+2026-09-20 08:11:55.152: [INFO] BookmarkNodeAdded, ABU: 0
+2026-09-20 08:11:55.152: [INFO] BookmarkNodeAdded, ABU: 0
+2026-09-20 08:11:55.152: [INFO] BookmarkNodeAdded, ABU: 0
+2026-09-20 08:11:55.152: [INFO] BookmarkNodeAdded, ABU: 0
+2026-09-20 08:11:55.152: [INFO] BookmarkNodeAdded, ABU: 0
+2026-09-20 08:11:55.153: [INFO] BookmarkNodeAdded, ABU: 0
+2026-09-20 08:11:55.153: [INFO] BookmarkNodeAdded, ABU: 0
+2026-09-20 08:11:55.153: [INFO] BookmarkNodeAdded, ABU: 0
+2026-09-20 08:11:55.154: [INFO] BookmarkNodeAdded, ABU: 0
+2026-09-20 08:11:55.154: [INFO] BookmarkNodeAdded, ABU: 0
+2026-09-20 08:11:55.154: [INFO] BookmarkNodeAdded, ABU: 0
+2026-09-20 08:11:55.155: [INFO] BookmarkNodeAdded, ABU: 0
+2026-09-20 08:11:55.155: [INFO] BookmarkNodeAdded, ABU: 0
+2026-09-20 08:11:55.155: [INFO] BookmarkNodeAdded, ABU: 0
+2026-09-20 08:11:55.155: [INFO] BookmarkNodeAdded, ABU: 0
+2026-09-20 08:11:55.156: [INFO] BookmarkNodeAdded, ABU: 0
+2026-09-20 08:11:55.156: [INFO] BookmarkNodeAdded, ABU: 0
+2026-09-20 08:11:55.156: [INFO] BookmarkNodeAdded, ABU: 0
+2026-09-20 08:11:55.156: [INFO] BookmarkNodeAdded, ABU: 0
+2026-09-20 08:11:55.157: [INFO] BookmarkNodeAdded, ABU: 0
+2026-09-20 08:11:55.157: [INFO] BookmarkNodeAdded, ABU: 0
+2026-09-20 08:11:55.157: [INFO] BookmarkNodeAdded, ABU: 0
+2026-09-20 08:11:55.157: [INFO] BookmarkNodeAdded, ABU: 0
+2026-09-20 08:11:55.158: [INFO] BookmarkNodeAdded, ABU: 0
+2026-09-20 08:11:55.158: [INFO] BookmarkNodeAdded, ABU: 0
+2026-09-20 08:11:55.158: [INFO] BookmarkNodeAdded, ABU: 0
+2026-09-20 08:11:55.158: [INFO] BookmarkNodeAdded, ABU: 0
+2026-09-20 08:11:55.158: [INFO] BookmarkNodeAdded, ABU: 0
+2026-09-20 08:11:55.159: [INFO] BookmarkNodeAdded, ABU: 0
+2026-09-20 08:11:55.159: [INFO] BookmarkNodeAdded, ABU: 0

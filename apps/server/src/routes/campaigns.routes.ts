@@ -1,6 +1,6 @@
 import { Router, Response } from 'express';
 import { prisma } from '../config/database';
-import { authMiddleware, AuthRequest } from '../middleware/auth';
+import { authMiddleware, optionalAuthMiddleware, AuthRequest } from '../middleware/auth';
 
 export const campaignsRouter = Router();
 
@@ -33,8 +33,11 @@ campaignsRouter.post('/', authMiddleware, async (req: AuthRequest, res: Response
 });
 
 // GET /campaigns
-campaignsRouter.get('/', authMiddleware, async (req: AuthRequest, res: Response) => {
+campaignsRouter.get('/', optionalAuthMiddleware, async (req: AuthRequest, res: Response) => {
   try {
+    if (!req.userId) {
+      return res.json({ success: true, data: [] });
+    }
     const campaigns = await prisma.campaign.findMany({
       where: { userId: req.userId },
       orderBy: { createdAt: 'desc' },

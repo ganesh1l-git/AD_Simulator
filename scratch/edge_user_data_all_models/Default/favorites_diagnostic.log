@@ -1,0 +1,26 @@
+2026-09-20 08:10:46.400: [INFO] CurrentProfilePath: C:\Users\Admin\Downloads\project\Project-AD\AD_Simulator\scratch\edge_user_data_all_models\Default
+2026-09-20 08:10:46.400: [INFO] Profiles total count: 1
+2026-09-20 08:10:46.400: [INFO] Profile: name=Profile 1 path=C:\Users\Admin\Downloads\project\Project-AD\AD_Simulator\scratch\edge_user_data_all_models\Default lastActive=null
+2026-09-20 08:10:46.400: [INFO] LastUsedProfileDir: C:\Users\Admin\Downloads\project\Project-AD\AD_Simulator\scratch\edge_user_data_all_models\Default
+2026-09-20 08:10:46.400: [INFO] VisibilityChanged: 0
+2026-09-20 08:10:46.409: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 0
+2026-09-20 08:10:46.410: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 0
+2026-09-20 08:10:46.411: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 0
+2026-09-20 08:10:46.411: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 0
+2026-09-20 08:10:46.412: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 0
+2026-09-20 08:10:46.413: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 0
+2026-09-20 08:10:46.414: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 0
+2026-09-20 08:10:46.414: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 0
+2026-09-20 08:10:46.414: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 0
+2026-09-20 08:10:46.415: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 0
+2026-09-20 08:10:46.427: [INFO] OnDoneLoading sync enabled: 0
+2026-09-20 08:10:46.427: [INFO] BookmarkModelLoaded, ids_reassigned: 0
+2026-09-20 08:10:46.427: [INFO] BookmarksLoadDropped droppedNodes=0
+2026-09-20 08:10:46.427: [INFO] BookmarksSnapshot Startup total=0 bar=0 other=0 mobile=0 showBar=0 showBarNTP=1
+2026-09-20 08:10:46.503: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 0
+2026-09-20 08:10:48.934: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 0
+2026-09-20 08:10:48.937: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 3
+2026-09-20 08:10:48.940: [INFO] Primary account changed.
+2026-09-20 08:10:48.940: [INFO] OnPrimaryAccountChanged PrimaryAccountChangeEvent::Type::kSet
+2026-09-20 08:10:48.954: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 3
+2026-09-20 08:10:48.968: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 3
