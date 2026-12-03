@@ -62,7 +62,7 @@ export default function TopProgressBar() {
       aria-hidden="true"
     >
       <div
-        className="h-full bg-gradient-to-r from-sky-400 via-indigo-400 to-sky-300 shadow-[0_0_12px_rgba(56,189,248,0.8)] transition-all duration-300 ease-out"
+        className="h-full bg-gradient-to-r from-[#8e7442] via-[#c8a96a] to-[#e4cf9f] shadow-[0_0_12px_rgba(200,169,106,0.7)] transition-all duration-300 ease-out"
         style={{
           width: `${progress}%`,
           opacity: progress === 100 ? 0 : 1,

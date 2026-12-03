@@ -5,10 +5,11 @@ import { Canvas } from '@react-three/fiber';
 import { OrbitControls, Center } from '@react-three/drei';
 import { COUNTRY_FLAGS } from './EquipmentRenderer2D';
 import {
-  S400LauncherModel,
+  AirDefenceLauncherModel,
   PhasedArrayRadarModel,
   FighterJetModel,
   BrahMosMissileModel,
+  SubsonicCruiseMissileModel,
   CombatDroneModel,
   SAMInterceptorModel,
   BallisticMissileModel,
@@ -25,6 +26,8 @@ export interface InspectorTarget {
   altitude?: number; // meters
   rcs?: number; // m²
   range?: number; // km
+  flownKm?: number;
+  maxRangeKm?: number;
   cost?: number; // USD M
   status?: string;
   ammo?: number;
@@ -54,22 +57,55 @@ function Inspector3DPreview({
   let ModelComponent: React.ReactNode = null;
 
   if (cat === 'RADAR' || name.includes('RADAR')) {
-    ModelComponent = <PhasedArrayRadarModel color="#fbbf24" />;
-  } else if (cat === 'FIGHTER' || name.includes('SU-') || name.includes('RAFALE') || name.includes('J-20') || name.includes('JF-17') || name.includes('TEJAS')) {
-    ModelComponent = <FighterJetModel color={isThreat ? '#ef4444' : '#38bdf8'} />;
+    ModelComponent = <PhasedArrayRadarModel color="#f59e0b" />;
+  } else if (
+    cat === 'FIGHTER' ||
+    name.includes('SU-') ||
+    name.includes('RAFALE') ||
+    name.includes('J-20') ||
+    name.includes('JF-17') ||
+    name.includes('F-16') ||
+    name.includes('TEJAS')
+  ) {
+    const jetVariant = name.includes('SU-')
+      ? 'su30'
+      : name.includes('J-20')
+      ? 'j20'
+      : name.includes('TEJAS')
+      ? 'tejas'
+      : name.includes('JF-17') || name.includes('F-16')
+      ? 'f16'
+      : 'rafale';
+    ModelComponent = (
+      <FighterJetModel
+        color={isThreat ? '#ef4444' : '#71717a'}
+        variant={jetVariant}
+      />
+    );
   } else if (cat === 'HYPERSONIC' || name.includes('DF-17') || name.includes('AVANGARD') || name.includes('HGV')) {
-    ModelComponent = <HypersonicGlideModel color={isThreat ? '#f43f5e' : '#0284c7'} />;
+    ModelComponent = <HypersonicGlideModel color={isThreat ? '#ef4444' : '#ea580c'} />;
   } else if (cat === 'BALLISTIC' || name.includes('AGNI') || name.includes('SHAHEEN') || name.includes('GHAURI') || name.includes('DF-21') || name.includes('DF-26')) {
-    ModelComponent = <BallisticMissileModel color={isThreat ? '#94a3b8' : '#cbd5e1'} isHypersonic={name.includes('AGNI-P')} />;
-  } else if (cat === 'UAV' || cat === 'DRONE' || name.includes('DRONE') || name.includes('LOONG') || name.includes('PREDATOR')) {
-    ModelComponent = <CombatDroneModel color={isThreat ? '#f43f5e' : '#94a3b8'} />;
-  } else if (cat === 'CRUISE' || name.includes('BRAHMOS') || name.includes('BABUR') || name.includes('RA\'AD')) {
-    ModelComponent = <BrahMosMissileModel color={isThreat ? '#ef4444' : '#0284c7'} />;
+    ModelComponent = <BallisticMissileModel color={isThreat ? '#71717a' : '#a1a1aa'} isHypersonic={name.includes('AGNI-P')} />;
+  } else if (cat === 'UAV' || cat === 'DRONE' || cat === 'SWARM' || cat === 'LOITERING_MUNITION' || name.includes('DRONE') || name.includes('LOONG') || name.includes('PREDATOR') || name.includes('SHAHED') || name.includes('HAROP') || name.includes('FATEH')) {
+    const isKamikaze = cat === 'LOITERING_MUNITION' || name.includes('SHAHED') || name.includes('HAROP') || name.includes('CH-901') || name.includes('ALS-50');
+    ModelComponent = <CombatDroneModel color={isThreat ? '#dc2626' : '#52525b'} variant={isKamikaze ? 'kamikaze' : 'ucav'} />;
+  } else if (cat === 'CRUISE' || name.includes('BRAHMOS') || name.includes('BABUR') || name.includes('RA\'AD') || name.includes('NIRBHAY') || name.includes('SCALP') || name.includes('TAIMOOR')) {
+    const isSupersonic = name.includes('BRAHMOS') || (target.speed ?? 0) >= 2.2 || name.includes('ZIRCON') || name.includes('CM-302');
+    ModelComponent = isSupersonic ? (
+      <BrahMosMissileModel color={isThreat ? '#ef4444' : '#d97706'} />
+    ) : (
+      <SubsonicCruiseMissileModel color={isThreat ? '#ef4444' : '#d97706'} />
+    );
   } else if (target.type === 'INTERCEPTOR' || name.includes('INTERCEPTOR') || name.includes('40N6')) {
-    ModelComponent = <SAMInterceptorModel color="#38bdf8" />;
+    ModelComponent = <SAMInterceptorModel color="#22c55e" />;
   } else {
-    // Default SAM Launcher TEL
-    ModelComponent = <S400LauncherModel color={isThreat ? '#f43f5e' : '#10b981'} />;
+    ModelComponent = (
+      <AirDefenceLauncherModel
+        name={target.name}
+        category={target.category}
+        color={isThreat ? '#dc2626' : '#4a5538'}
+      />
+    );
   }
 
   return (
@@ -91,7 +127,7 @@ export default function EquipmentInspector({ target, onClose }: EquipmentInspect
   const isThreat = target.type === 'THREAT';
 
   return (
-    <div className="absolute top-4 right-4 z-40 w-96 rounded-3xl bg-[#080d1a]/95 backdrop-blur-3xl border border-white/20 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.2),0_24px_54px_rgba(0,0,0,0.95)] p-4 text-slate-100 animate-in fade-in slide-in-from-right-3 duration-200 flex flex-col gap-3 select-none">
+    <div className="absolute top-4 right-4 z-40 w-96 rounded-3xl bg-[#0b0b0d]/95 backdrop-blur-3xl border border-amber-500/20 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12),0_24px_54px_rgba(0,0,0,0.95)] p-4 text-zinc-100 animate-in fade-in slide-in-from-right-3 duration-200 flex flex-col gap-3 select-none">
       {/* HEADER WITH COUNTRY & DISMISS BUTTON */}
       <div className="flex items-center justify-between border-b border-white/[0.08] pb-2.5">
         <div className="flex items-center gap-2.5">
@@ -119,16 +155,14 @@ export default function EquipmentInspector({ target, onClose }: EquipmentInspect
       </div>
 
       {/* ---------------- INTERACTIVE 3D EQUIPMENT TURNTABLE ---------------- */}
-      <div className="relative w-full h-44 rounded-2xl overflow-hidden bg-slate-950/80 border border-white/10 shadow-inner">
-        {/* Hologram Grid Lines Background */}
-        <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(#1e293b_1px,transparent_1px)] [background-size:12px_12px] opacity-40" />
+      <div className="relative w-full h-44 rounded-2xl overflow-hidden bg-zinc-950/90 border border-white/10 shadow-inner">
+        <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(#27272a_1px,transparent_1px)] [background-size:12px_12px] opacity-40" />
 
-        {/* 3D Canvas */}
         <Canvas camera={{ position: [2.8, 1.8, 3.2], fov: 42 }}>
-          <ambientLight intensity={0.7} />
-          <directionalLight position={[5, 8, 5]} intensity={1.5} castShadow />
-          <directionalLight position={[-5, -4, -5]} intensity={0.5} />
-          <pointLight position={[0, 4, 0]} intensity={1.2} color="#38bdf8" />
+          <ambientLight intensity={0.75} />
+          <directionalLight position={[5, 8, 5]} intensity={1.7} color="#fffbeb" castShadow />
+          <directionalLight position={[-5, -4, -5]} intensity={0.55} />
+          <pointLight position={[0, 4, 0]} intensity={1.3} color="#f59e0b" />
 
           <Suspense fallback={null}>
             <Inspector3DPreview target={target} viewStyle={viewStyle} />
@@ -146,8 +180,8 @@ export default function EquipmentInspector({ target, onClose }: EquipmentInspect
 
         {/* 3D Turntable Top Controls Bar */}
         <div className="absolute top-2 inset-x-2 flex justify-between items-center pointer-events-none">
-          <div className="px-2 py-0.5 rounded-full bg-slate-900/80 border border-white/10 text-[9px] font-mono text-sky-400 font-bold flex items-center gap-1.5 shadow">
-            <span className="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse" />
+          <div className="px-2 py-0.5 rounded-full bg-zinc-900/90 border border-amber-500/25 text-[9px] font-mono text-amber-400 font-bold flex items-center gap-1.5 shadow">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
             <span>3D TACTICAL MODEL</span>
           </div>
 
@@ -157,8 +191,8 @@ export default function EquipmentInspector({ target, onClose }: EquipmentInspect
               onClick={() => setIsAutoRotating(!isAutoRotating)}
               className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold transition-all cursor-pointer ${
                 isAutoRotating
-                  ? 'bg-sky-500/20 text-sky-400 border border-sky-500/40'
-                  : 'bg-white/5 text-slate-400 hover:text-white border border-white/10'
+                  ? 'bg-amber-500/20 text-amber-400 border border-amber-500/40'
+                  : 'bg-white/5 text-zinc-400 hover:text-white border border-white/10'
               }`}
               title="Toggle Auto Rotation"
             >
@@ -169,7 +203,7 @@ export default function EquipmentInspector({ target, onClose }: EquipmentInspect
 
         {/* 3D Turntable Bottom Helper */}
         <div className="absolute bottom-1.5 inset-x-2 flex justify-center pointer-events-none">
-          <span className="text-[9px] font-mono text-slate-500 bg-slate-950/60 px-2 py-0.5 rounded-full border border-white/5">
+          <span className="text-[9px] font-mono text-zinc-500 bg-zinc-950/75 px-2 py-0.5 rounded-full border border-white/5">
             DRAG TO ORBIT • PINCH/SCROLL TO ZOOM
           </span>
         </div>
@@ -204,19 +238,23 @@ export default function EquipmentInspector({ target, onClose }: EquipmentInspect
           </div>
         )}
 
-        {target.altitude !== undefined && (
+        {(target.maxRangeKm !== undefined || target.range !== undefined) && (
           <div className="bg-white/[0.04] p-2 rounded-xl border border-white/[0.06]">
-            <span className="text-[10px] font-sans text-neutral-400 block mb-0.5 font-medium">Flight Ceiling</span>
-            <span className="text-white font-mono font-bold">
-              {target.altitude >= 1000 ? `${(target.altitude / 1000).toFixed(1)} km` : `${target.altitude} m`}
+            <span className="text-[10px] font-sans text-neutral-400 block mb-0.5 font-medium">
+              {target.type === 'THREAT' ? 'Max Strike Range' : 'Engagement Range'}
+            </span>
+            <span className="text-amber-400 font-mono font-bold">
+              {target.maxRangeKm ?? target.range} km
             </span>
           </div>
         )}
 
-        {target.range !== undefined && (
+        {target.flownKm !== undefined && (
           <div className="bg-white/[0.04] p-2 rounded-xl border border-white/[0.06]">
-            <span className="text-[10px] font-sans text-neutral-400 block mb-0.5 font-medium">Engagement Range</span>
-            <span className="text-sky-400 font-mono font-bold">{target.range} km</span>
+            <span className="text-[10px] font-sans text-neutral-400 block mb-0.5 font-medium">Distance Flown</span>
+            <span className="text-white font-mono font-bold">
+              {Math.round(target.flownKm)} km
+            </span>
           </div>
         )}
 
@@ -244,8 +282,8 @@ export default function EquipmentInspector({ target, onClose }: EquipmentInspect
 
       {/* LOADED MISSILE NOTE */}
       {target.missileName && (
-        <div className="text-[11px] text-slate-200 bg-sky-500/10 border border-sky-500/20 rounded-xl p-2 leading-relaxed">
-          <span className="text-sky-400 font-semibold block mb-0.5">Armed Interceptor:</span>
+        <div className="text-[11px] text-zinc-200 bg-amber-500/10 border border-amber-500/25 rounded-xl p-2 leading-relaxed">
+          <span className="text-amber-400 font-semibold block mb-0.5">Armed Interceptor:</span>
           <span className="font-mono text-white">{target.missileName}</span>
         </div>
       )}

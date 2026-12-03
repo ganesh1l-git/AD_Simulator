@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState, useMemo } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { InspectorTarget } from './EquipmentInspector';
+import { STRATEGIC_AIRBASES, StrategicAirbase } from '../map/IndiaGeoData';
 
 // ---------------------------------------------------------------------------
 // DCS THEATER PRESETS: Authentic geopolitical sectors with realistic coordinates
@@ -25,7 +26,25 @@ export interface DCSTheater {
   description: string;
 }
 
+import { haversineKm, localSimOffsetToLatLng } from './TheaterGeoUtils';
+
 export const DCS_THEATERS: DCSTheater[] = [
+  {
+    id: 'full_theater',
+    name: 'Full Strategic Theater (India–Pakistan Sector)',
+    code: 'THEATER-ALL',
+    center: [29.8, 72.5],
+    zoom: 6,
+    bounds: {
+      minLat: 22.0,
+      maxLat: 37.2,
+      minLng: 61.2,
+      maxLng: 82.0,
+    },
+    hqCoord: [31.25, 75.75],
+    hqName: 'Western & Integrated Air Command Theater',
+    description: 'Full cross-border theater linking forward Pakistani launch zones and Indian strategic airbase air-defence shields.',
+  },
   {
     id: 'punjab_west',
     name: 'Western Front (Punjab / Lahore Axis)',
@@ -106,9 +125,18 @@ export interface ThreatData {
     rcs?: number;
     cost?: number;
     country?: string;
+    color?: string;
   };
   x: number;
   y: number;
+  lat?: number;
+  lng?: number;
+  targetLat?: number;
+  targetLng?: number;
+  targetBaseName?: string;
+  maxRangeKm?: number;
+  flownKm?: number;
+  fellShort?: boolean;
   currentAlt?: number;
   targetX?: number;
   targetY?: number;
@@ -136,6 +164,9 @@ export interface DefenderData {
   };
   x: number;
   y: number;
+  lat?: number;
+  lng?: number;
+  stationedBaseName?: string;
   missilesPurchased?: number | string;
   isDestroyed?: boolean;
   selectedMissile?: {
@@ -153,6 +184,8 @@ export interface InterceptorData {
   startY: number;
   x: number;
   y: number;
+  lat?: number;
+  lng?: number;
   alt?: number;
   progress: number;
   isDead: boolean;
@@ -164,6 +197,8 @@ export interface ExplosionData {
   id: string;
   x: number;
   y: number;
+  lat?: number;
+  lng?: number;
   createdAt: number;
 }
 
@@ -177,6 +212,7 @@ export interface DCSSimulationMapViewProps {
   simSpeed: number;
   weather?: string;
   ecm?: string;
+  targetAirbase?: StrategicAirbase | null;
   onSelectTarget: (target: InspectorTarget) => void;
 }
 
@@ -184,15 +220,25 @@ export interface DCSSimulationMapViewProps {
 // GEODESIC COORDINATE CONVERTER
 // ---------------------------------------------------------------------------
 // Converts simulation normalized 0..100 percentages to real theater (lat, lng)
-function simToLatLng(simX: number, simY: number, theater: DCSTheater): [number, number] {
+export function simToLatLng(simX: number, simY: number, theater: DCSTheater = DCS_THEATERS[0]): [number, number] {
   const lng = theater.bounds.minLng + (simX / 100) * (theater.bounds.maxLng - theater.bounds.minLng);
   // simY: 0 is top (North), 100 is bottom (South)
   const lat = theater.bounds.maxLat - (simY / 100) * (theater.bounds.maxLat - theater.bounds.minLat);
   return [lat, lng];
 }
 
+// Converts real theater (lat, lng) to simulation normalized 0..100 percentages
+export function latLngToSim(lat: number, lng: number, theater: DCSTheater = DCS_THEATERS[0]): { x: number; y: number } {
+  const simX = ((lng - theater.bounds.minLng) / (theater.bounds.maxLng - theater.bounds.minLng)) * 100;
+  const simY = ((theater.bounds.maxLat - lat) / (theater.bounds.maxLat - theater.bounds.minLat)) * 100;
+  return {
+    x: Math.max(15, Math.min(85, Math.round(simX * 10) / 10)),
+    y: Math.max(45, Math.min(88, Math.round(simY * 10) / 10)),
+  };
+}
+
 // Computes bearing from point A to point B in degrees (0..360)
-function computeBearing(from: [number, number], to: [number, number]): number {
+export function computeBearing(from: [number, number], to: [number, number]): number {
   const [lat1, lon1] = from.map(deg => (deg * Math.PI) / 180);
   const [lat2, lon2] = to.map(deg => (deg * Math.PI) / 180);
   const dLon = lon2 - lon1;
@@ -212,6 +258,7 @@ export default function DCSSimulationMapView({
   simSpeed,
   weather = 'CLEAR',
   ecm = 'OFF',
+  targetAirbase,
   onSelectTarget,
 }: DCSSimulationMapViewProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -219,17 +266,22 @@ export default function DCSSimulationMapView({
   const tileLayerRef = useRef<L.TileLayer | null>(null);
 
   // Layers
+  const airbasesLayerRef = useRef<L.LayerGroup | null>(null);
   const defendersLayerRef = useRef<L.LayerGroup | null>(null);
   const domesLayerRef = useRef<L.LayerGroup | null>(null);
   const threatsLayerRef = useRef<L.LayerGroup | null>(null);
   const interceptorsLayerRef = useRef<L.LayerGroup | null>(null);
   const effectsLayerRef = useRef<L.LayerGroup | null>(null);
 
+  // Persistent Leaflet marker caches to eliminate DOM thrashing on live simulation ticks
+  const threatCacheRef = useRef<Map<string, { marker: L.Marker; line?: L.Polyline; isLocked?: boolean; isReturning?: boolean; fellShort?: boolean }>>(new Map());
+  const interceptorCacheRef = useRef<Map<string, L.Marker>>(new Map());
+
   // State
   const [activeTheater, setActiveTheater] = useState<DCSTheater>(DCS_THEATERS[0]);
   const [tileProvider, setTileProvider] = useState<'dark' | 'satellite' | 'street'>('dark');
   const [showRmax, setShowRmax] = useState(true);
-  const [showRne, setShowRne] = useState(true);
+  const [showRne, setShowRne] = useState(false);
   const [showRmin, setShowRmin] = useState(false);
   const [showLabels, setShowLabels] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -263,7 +315,7 @@ export default function DCSSimulationMapView({
       zoom: activeTheater.zoom,
       zoomControl: false,
       attributionControl: false,
-      minZoom: 6,
+      minZoom: 4,
       maxZoom: 16,
     });
 
@@ -279,6 +331,7 @@ export default function DCSSimulationMapView({
 
     // Tactical Layer Groups
     domesLayerRef.current = L.layerGroup().addTo(map);
+    airbasesLayerRef.current = L.layerGroup().addTo(map);
     defendersLayerRef.current = L.layerGroup().addTo(map);
     threatsLayerRef.current = L.layerGroup().addTo(map);
     interceptorsLayerRef.current = L.layerGroup().addTo(map);
@@ -327,33 +380,29 @@ export default function DCSSimulationMapView({
     defendersLayerRef.current.clearLayers();
     domesLayerRef.current.clearLayers();
 
-    // Render Theater Command HQ marker
+    // Render muted background Theater Command HQ beacon (low contrast so live missiles stand out)
     const hqLatLng = activeTheater.hqCoord;
     const hqIcon = L.divIcon({
       className: 'custom-leaflet-marker',
       html: `
-        <div style="position: relative; display: flex; align-items: center; justify-content: center;">
-          <div style="width: 24px; height: 24px; border-radius: 6px; background: rgba(14, 165, 233, 0.2); border: 1.5px solid #38bdf8; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 16px rgba(56, 189, 248, 0.5);">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.5">
-              <polygon points="12 2 2 7 12 12 22 7 12 2" />
-              <polyline points="2 17 12 22 22 17" />
-              <polyline points="2 12 12 17 22 12" />
-            </svg>
-          </div>
-          <div style="position: absolute; top: -16px; font-family: monospace; font-size: 9px; font-weight: 800; color: #38bdf8; text-shadow: 0 1px 3px #000; white-space: nowrap; pointer-events: none;">
-            HQ ${activeTheater.code}
-          </div>
+        <div style="opacity:0.42;display:flex;align-items:center;justify-content:center;">
+          <div style="width:14px;height:14px;border-radius:4px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.45);"></div>
         </div>
       `,
-      iconSize: [24, 24],
-      iconAnchor: [12, 12],
+      iconSize: [14, 14],
+      iconAnchor: [7, 7],
     });
-    const hqMarker = L.marker(hqLatLng, { icon: hqIcon }).addTo(defendersLayerRef.current);
+    const hqMarker = L.marker(hqLatLng, { icon: hqIcon, zIndexOffset: 20 }).addTo(defendersLayerRef.current);
     hqMarker.bindTooltip(activeTheater.hqName, { direction: 'top', className: 'tactical-tooltip' });
 
     // Render Each Placed Defender Battery
     defenders.forEach(battery => {
-      const latlng = simToLatLng(battery.x, battery.y, activeTheater);
+      const latlng: [number, number] =
+        battery.lat !== undefined && battery.lng !== undefined
+          ? [battery.lat, battery.lng]
+          : targetAirbase
+          ? localSimOffsetToLatLng(battery.x, battery.y, targetAirbase.lat, targetAirbase.lng)
+          : simToLatLng(battery.x, battery.y, activeTheater);
       const isRadar = battery.system.category === 'RADAR';
       const rangeKm = battery.selectedMissile?.range || battery.system.range || 70;
       const isSelected = selectedUnitId === battery.id;
@@ -371,32 +420,31 @@ export default function DCSSimulationMapView({
         : isRadar
         ? '#fbbf24'
         : rangeKm >= 200
-        ? '#38bdf8'
-        : '#10b981';
+        ? '#f59e0b'
+        : '#22c55e';
 
-      // 1. Rmax Ring (Maximum Aerodynamic Reach)
+      // 1. Rmax Ring (Subtle blended background outline so range color never washes out combat)
       if (showRmax && !battery.isDestroyed) {
         L.circle(latlng, {
           radius: rMaxMeters,
           color: color,
-          weight: isSelected ? 2 : 1.2,
-          opacity: isSelected ? 0.8 : 0.4,
+          weight: isSelected ? 1.8 : 0.85,
+          opacity: isSelected ? 0.65 : 0.14,
           fillColor: color,
-          fillOpacity: isSelected ? 0.08 : 0.03,
+          fillOpacity: isSelected ? 0.04 : 0.008,
           dashArray: '6, 6',
         }).addTo(domesLayerRef.current!);
       }
 
-      // 2. Rne (No-Escape Zone)
+      // 2. Rne (No-Escape Zone, ultra-subtle unless selected)
       if (showRne && !battery.isDestroyed && !isRadar) {
         L.circle(latlng, {
           radius: rNeMeters,
           color: color,
-          weight: 1.5,
-          opacity: 0.7,
-          fillColor: color,
-          fillOpacity: 0.05,
-          dashArray: '3, 4',
+          weight: isSelected ? 1.4 : 0.75,
+          opacity: isSelected ? 0.55 : 0.14,
+          fillOpacity: 0,
+          dashArray: '3, 5',
         }).addTo(domesLayerRef.current!);
       }
 
@@ -405,44 +453,30 @@ export default function DCSSimulationMapView({
         L.circle(latlng, {
           radius: rMinMeters,
           color: '#f43f5e',
-          weight: 1.2,
-          opacity: 0.7,
+          weight: 1.0,
+          opacity: 0.45,
           fillColor: '#f43f5e',
-          fillOpacity: 0.1,
+          fillOpacity: 0.05,
         }).addTo(domesLayerRef.current!);
       }
 
-      // Battery Tactical Icon
+      // Active Air Defence System Marker (Crisp emerald/gold diamond without noisy upright banner unless selected)
       const iconHtml = `
         <div style="position: relative; display: flex; flex-direction: column; align-items: center;">
           <div style="
-            width: 22px; height: 22px;
+            width: 18px; height: 18px;
             transform: rotate(45deg);
-            background: ${battery.isDestroyed ? 'rgba(239, 68, 68, 0.3)' : 'rgba(15, 23, 42, 0.8)'};
-            border: 1.5px solid ${color};
-            box-shadow: 0 0 12px ${color}88;
+            background: ${battery.isDestroyed ? 'rgba(239, 68, 68, 0.3)' : 'rgba(12, 16, 22, 0.92)'};
+            border: 2px solid ${color};
+            box-shadow: 0 0 12px ${color};
             display: flex; align-items: center; justify-content: center;
             cursor: pointer;
           ">
-            <div style="
-              transform: rotate(-45deg);
-              font-size: 10px; line-height: 1;
-              color: ${color}; font-weight: bold;
-            ">
-              ${isRadar ? '📡' : '🎯'}
-            </div>
+            <div style="width:6px;height:6px;border-radius:50%;background:${color};"></div>
           </div>
           ${
-            showLabels
-              ? `<div style="
-                  margin-top: 5px;
-                  font-family: monospace; font-size: 9px; font-weight: 700;
-                  color: ${color}; background: rgba(5, 8, 17, 0.85);
-                  padding: 1px 4px; border-radius: 3px; border: 0.5px solid ${color}44;
-                  white-space: nowrap; pointer-events: none;
-                ">
-                  ${battery.system.name.split(' ')[0]} [${rangeKm}km]
-                </div>`
+            showLabels && isSelected
+              ? `<div style="margin-top:5px;font-family:monospace;font-size:8.5px;font-weight:700;color:${color};background:rgba(10,12,16,0.92);padding:1px 4px;border-radius:3px;border:0.5px solid ${color}55;white-space:nowrap;pointer-events:none;">${battery.system.name.split(' ')[0]} [${rangeKm}km]</div>`
               : ''
           }
         </div>
@@ -469,94 +503,220 @@ export default function DCSSimulationMapView({
           cost: battery.system.batteryCost,
           ammo: Number(battery.missilesPurchased) || 0,
           missileName: battery.selectedMissile?.name || battery.system.missileName,
-          status: battery.isDestroyed ? 'DESTROYED' : 'OPERATIONAL',
+          status: battery.isDestroyed ? 'DESTROYED' : battery.stationedBaseName ? `STATIONED: ${battery.stationedBaseName}` : 'OPERATIONAL',
           description: `DCS WEZ Envelopes: Rmax: ${rangeKm}km | Rne: ${(rangeKm * 0.55).toFixed(0)}km | Rmin: ${Math.min(5, rangeKm * 0.05).toFixed(1)}km`,
         });
       });
     });
-  }, [defenders, activeTheater, showRmax, showRne, showRmin, showLabels, selectedUnitId]);
+  }, [defenders, activeTheater, targetAirbase, showRmax, showRne, showRmin, showLabels, selectedUnitId]);
 
-  // 5. Render Inbound Threats (DCS Red Coalition Bogeys)
+  // 4b. Render Strategic Airbases & Defended Target Reticle
+  useEffect(() => {
+    if (!mapInstanceRef.current || !airbasesLayerRef.current) return;
+    airbasesLayerRef.current.clearLayers();
+
+    // Airbases in or near active theater bounds
+    const theaterAirbases = STRATEGIC_AIRBASES.filter(ab =>
+      ab.lat >= activeTheater.bounds.minLat - 0.5 &&
+      ab.lat <= activeTheater.bounds.maxLat + 0.5 &&
+      ab.lng >= activeTheater.bounds.minLng - 0.5 &&
+      ab.lng <= activeTheater.bounds.maxLng + 0.5
+    );
+
+    // Ensure targetAirbase is in the render list even if slightly outside bounds
+    const airbasesToRender = [...theaterAirbases];
+    if (targetAirbase && !airbasesToRender.some(ab => ab.id === targetAirbase.id)) {
+      airbasesToRender.push(targetAirbase);
+    }
+
+    airbasesToRender.forEach(ab => {
+      const isTarget = targetAirbase ? (targetAirbase.id === ab.id || targetAirbase.name === ab.name) : false;
+      const isSelected = selectedUnitId === ab.id;
+
+      const airbaseIconHtml = isTarget
+        ? `
+          <div style="position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer;">
+            <!-- Pulsing Alarm Warning Wave -->
+            <div style="
+              position: absolute;
+              width: 44px; height: 44px; border-radius: 50%;
+              border: 2px solid #ef4444;
+              box-shadow: 0 0 16px #ef4444;
+              animation: ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+              pointer-events: none;
+            "></div>
+
+            <!-- Rotating Target Reticle Ring -->
+            <div style="
+              position: absolute;
+              width: 32px; height: 32px; border-radius: 50%;
+              border: 1.5px dashed #f87171;
+              animation: spin 5s linear infinite;
+              box-shadow: 0 0 12px rgba(239, 68, 68, 0.6);
+              pointer-events: none;
+            "></div>
+
+            <!-- Core Target Airbase Beacon -->
+            <div style="
+              width: 24px; height: 24px; border-radius: 50%;
+              background: rgba(220, 38, 38, 0.95);
+              border: 2px solid #ffffff;
+              display: flex; align-items: center; justify-content: center;
+              box-shadow: 0 0 16px #ef4444;
+              z-index: 2;
+            ">
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="#ffffff">
+                <path d="M12 2 L14 8 L20 10 L15 14 L16 20 L12 17 L8 20 L9 14 L4 10 L10 8 Z" />
+              </svg>
+            </div>
+
+            <!-- Tactical Target Callout Badge -->
+            <div style="
+              margin-top: 6px;
+              background: rgba(15, 23, 42, 0.95);
+              border: 1px solid #ef4444;
+              padding: 2px 6px;
+              border-radius: 4px;
+              box-shadow: 0 2px 10px rgba(0,0,0,0.8);
+              white-space: nowrap;
+              pointer-events: none;
+              display: flex; flex-direction: column; align-items: center;
+              z-index: 3;
+            ">
+              <span style="font-family: monospace; font-size: 8px; font-weight: 900; color: #fca5a5; letter-spacing: 0.5px;">
+                🎯 DEFENDED TARGET
+              </span>
+              <span style="font-family: monospace; font-size: 10px; font-weight: 800; color: #ffffff;">
+                ${ab.name}
+              </span>
+            </div>
+          </div>
+        `
+        : `
+          <div style="display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:${isSelected ? 0.95 : 0.32};">
+            <div style="
+              width: 10px; height: 10px; border-radius: 50%;
+              background: rgba(22, 163, 74, 0.55);
+              border: 1.5px solid rgba(134, 239, 172, 0.85);
+            "></div>
+          </div>
+        `;
+
+      const marker = L.marker([ab.lat, ab.lng], {
+        icon: L.divIcon({
+          className: 'custom-leaflet-marker',
+          html: airbaseIconHtml,
+          iconSize: isTarget ? [44, 44] : [14, 14],
+          iconAnchor: isTarget ? [22, 22] : [7, 7],
+        }),
+        zIndexOffset: isTarget ? 280 : 30,
+      }).addTo(airbasesLayerRef.current!);
+
+      marker.bindTooltip(`${ab.name} (${ab.command})`, { direction: 'top' });
+
+      marker.on('click', () => {
+        setSelectedUnitId(ab.id);
+        onSelectTarget({
+          id: ab.id,
+          name: ab.name,
+          type: 'DEFENDER',
+          category: 'MILITARY_AIRBASE',
+          country: 'India',
+          status: isTarget ? 'DEFENDED TARGET UNDER ATTACK' : ab.status,
+          description: `${ab.command} Air Base • Elev: ${ab.elevation}m • Squadrons: ${ab.squadrons} • Aircraft: ${ab.aircraft.join(', ')} • Runways: ${ab.runways}`,
+        });
+      });
+    });
+  }, [activeTheater, targetAirbase, showLabels, selectedUnitId]);
+
+  // 5. Render Inbound Threats with In-Place Marker Pooling (Zero DOM Thrash)
   useEffect(() => {
     if (!mapInstanceRef.current || !threatsLayerRef.current) return;
-    threatsLayerRef.current.clearLayers();
+    const layer = threatsLayerRef.current;
+    const cache = threatCacheRef.current;
+    const activeIds = new Set<string>();
 
     threats.forEach(t => {
       if (t.isDead || t.isLeaked) return;
+      activeIds.add(t.id);
 
-      const currentLatLng = simToLatLng(t.x, t.y, activeTheater);
-      const targetLatLng = simToLatLng(t.targetX ?? 50, t.targetY ?? 80, activeTheater);
+      const currentLatLng: [number, number] =
+        t.lat !== undefined && t.lng !== undefined
+          ? [t.lat, t.lng]
+          : simToLatLng(t.x, t.y, activeTheater);
+      const targetLatLng: [number, number] =
+        t.targetLat !== undefined && t.targetLng !== undefined
+          ? [t.targetLat, t.targetLng]
+          : targetAirbase
+          ? [targetAirbase.lat, targetAirbase.lng]
+          : simToLatLng(t.targetX ?? 50, t.targetY ?? 80, activeTheater);
+
       const heading = computeBearing(currentLatLng, targetLatLng);
-      const altMeters = t.currentAlt ?? t.threat.altitude ?? 5000;
-      const mach = t.threat.speed.toFixed(1);
-      const isAircraft = t.threat.type === 'FIGHTER' || t.threat.type === 'UAV';
+      const isLocked = !!t.detected;
+      const isFellShort = !!t.fellShort;
 
-      // Velocity Vector Leader length in pixels (proportional to Mach)
-      const leaderLength = Math.max(16, t.threat.speed * 12);
+      const existing = cache.get(t.id);
+      if (
+        existing &&
+        existing.isLocked === isLocked &&
+        existing.isReturning === !!t.isReturning &&
+        existing.fellShort === isFellShort
+      ) {
+        existing.marker.setLatLng(currentLatLng);
+        existing.line?.setLatLngs([currentLatLng, targetLatLng]);
+        const el = existing.marker.getElement();
+        const rotEl = el?.querySelector('[data-rotator="true"]') as HTMLElement | null;
+        if (rotEl) rotEl.style.transform = `rotate(${heading}deg)`;
+        return;
+      }
 
-      // Check if target is currently under radar lock
-      const isLocked = t.detected;
+      if (existing) {
+        layer.removeLayer(existing.marker);
+        if (existing.line) layer.removeLayer(existing.line);
+        cache.delete(t.id);
+      }
+
+      const vectorLine = L.polyline([currentLatLng, targetLatLng], {
+        color: isFellShort ? '#71717a' : '#ef4444',
+        weight: 1.2,
+        opacity: isFellShort ? 0.25 : 0.38,
+        dashArray: '4, 6',
+        interactive: false,
+      }).addTo(layer);
+
+      const leaderLength = isFellShort ? 0 : Math.max(14, t.threat.speed * 10);
+      const threatColor = isFellShort ? '#a1a1aa' : t.isReturning ? '#94a3b8' : t.threat.color || '#ef4444';
+      const threatType = t.threat.type || 'CRUISE';
+      let bogeySvgContent = '';
+
+      if (isFellShort) {
+        bogeySvgContent = `
+          <circle cx="12" cy="12" r="8" fill="none" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="3 2" />
+          <line x1="7" y1="7" x2="17" y2="17" stroke="#f59e0b" stroke-width="2" />
+          <line x1="17" y1="7" x2="7" y2="17" stroke="#f59e0b" stroke-width="2" />
+        `;
+      } else if (threatType === 'BALLISTIC') {
+        bogeySvgContent = `<path d="M12 1 L13.8 5 L13.5 19 L15.5 22 L14 23 L12 21.5 L10 23 L8.5 22 L10.5 19 L10.2 5 Z" fill="${threatColor}" stroke="#ffffff" stroke-width="0.8" />`;
+      } else if (threatType === 'CRUISE' || threatType === 'HYPERSONIC' || threatType === 'GLIDE_BOMB' || threatType === 'TACTICAL_MISSILE') {
+        bogeySvgContent = `<path d="M12 1 L13.5 6 L13.5 10 L19 14 L18 15.5 L13.5 13.5 L13.5 19 L16 22 L14.5 22.5 L12 20.5 L9.5 22.5 L8 22 L10.5 19 L10.5 13.5 L6 15.5 L5 14 L10.5 10 L10.5 6 Z" fill="${threatColor}" stroke="#ffffff" stroke-width="0.8" />`;
+      } else if (threatType === 'FIGHTER') {
+        bogeySvgContent = `<path d="M12 2 L13.2 6 L14.5 9 L22 16 L20.5 17.5 L14.5 15.5 L14.5 18.5 L18 21.5 L16.5 22.5 L13.5 21 L12 21.8 L10.5 21 L7.5 22.5 L6 21.5 L9.5 18.5 L9.5 15.5 L3.5 17.5 L2 16 L9.5 9 L10.8 6 Z" fill="${threatColor}" stroke="#ffffff" stroke-width="0.8" /><circle cx="12" cy="7.5" r="1.2" fill="#f59e0b" />`;
+      } else {
+        bogeySvgContent = `<line x1="12" y1="2" x2="12" y2="22" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" /><line x1="2" y1="9" x2="22" y2="9" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" /><path d="M12 4 C13.2 4 14 6 14 9 C14 12 13.2 14 12 14 C10.8 14 10 12 10 9 C10 6 10.8 4 12 4 Z" fill="${threatColor}" stroke="#ffffff" stroke-width="0.8" />`;
+      }
 
       const threatIconHtml = `
         <div style="position: relative; display: flex; flex-direction: column; align-items: center; cursor: pointer;">
-          <!-- DCS Bogey Chevron -->
-          <div style="
-            width: 24px; height: 24px;
-            display: flex; align-items: center; justify-content: center;
-            transform: rotate(${heading}deg);
-          ">
-            <!-- Speed Leader Vector Line -->
-            <div style="
-              position: absolute;
-              bottom: 12px;
-              width: 1.5px;
-              height: ${leaderLength}px;
-              background: #ef4444;
-              box-shadow: 0 0 6px #ef4444;
-              transform-origin: bottom center;
-            "></div>
-
-            <!-- Bogey SVG Symbol -->
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="#ef4444" stroke="#ffffff" stroke-width="1">
-              ${
-                t.threat.type === 'CRUISE' || t.threat.type === 'BALLISTIC'
-                  ? `<polygon points="12 2 16 14 12 11 8 14" />
-                     <rect x="11" y="11" width="2" height="11" />`
-                  : `<polygon points="12 2 22 20 12 16 2 20" />`
-              }
-            </svg>
+          <div data-rotator="true" style="width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; transform: rotate(${heading}deg);">
+            ${leaderLength > 0 ? `<div style="position: absolute; bottom: 12px; width: 1.5px; height: ${leaderLength}px; background: #ef4444; box-shadow: 0 0 6px #ef4444; transform-origin: bottom center;"></div>` : ''}
+            <svg width="22" height="22" viewBox="0 0 24 24">${bogeySvgContent}</svg>
           </div>
-
-          <!-- Radar Lock Strobe -->
-          ${
-            isLocked
-              ? `<div style="
-                  position: absolute; top: -6px;
-                  width: 32px; height: 32px; border-radius: 50%;
-                  border: 1.5px dashed #f43f5e;
-                  animation: spin 3s linear infinite;
-                  box-shadow: 0 0 8px #f43f5e;
-                "></div>`
-              : ''
-          }
-
-          <!-- DCS Tactical Data Tag -->
+          ${isLocked && !isFellShort ? `<div style="position: absolute; top: -6px; width: 32px; height: 32px; border-radius: 50%; border: 1.5px dashed #f43f5e; animation: spin 3s linear infinite;"></div>` : ''}
           ${
             showLabels
-              ? `<div style="
-                  margin-top: 4px;
-                  display: flex; flex-direction: column; align-items: center;
-                  background: rgba(15, 23, 42, 0.9);
-                  padding: 2px 6px; border-radius: 4px;
-                  border: 0.5px solid #ef444488;
-                  white-space: nowrap; pointer-events: none;
-                  box-shadow: 0 2px 8px rgba(0,0,0,0.7);
-                ">
-                  <span style="font-family: monospace; font-size: 9px; font-weight: 800; color: #f87171;">
-                    ${t.threat.name}
-                  </span>
-                  <span style="font-family: monospace; font-size: 8px; color: #94a3b8;">
-                    M${mach} • FL${(altMeters / 30.48).toFixed(0)} (${(altMeters / 1000).toFixed(1)}km)
+              ? `<div style="margin-top: 4px; background: rgba(14, 16, 20, 0.92); padding: 2px 6px; border-radius: 4px; border: 0.5px solid ${isFellShort ? '#f59e0b88' : '#ef444488'}; white-space: nowrap; pointer-events: none;">
+                  <span style="font-family: monospace; font-size: 9px; font-weight: 800; color: ${isFellShort ? '#fbbf24' : '#f87171'};">
+                    ${isFellShort ? `${t.threat.name.split(' ')[0]} [FELL SHORT]` : t.threat.name}
                   </span>
                 </div>`
               : ''
@@ -571,10 +731,11 @@ export default function DCSSimulationMapView({
           iconSize: [28, 28],
           iconAnchor: [14, 14],
         }),
-      }).addTo(threatsLayerRef.current!);
+      }).addTo(layer);
 
       marker.on('click', () => {
         setSelectedUnitId(t.id);
+        const remKm = Math.round(haversineKm(currentLatLng[0], currentLatLng[1], targetLatLng[0], targetLatLng[1]));
         onSelectTarget({
           id: t.id,
           name: t.threat.name,
@@ -582,70 +743,99 @@ export default function DCSSimulationMapView({
           category: t.threat.type,
           country: t.threat.country,
           speed: t.threat.speed,
-          altitude: altMeters,
+          flownKm: t.flownKm,
+          maxRangeKm: t.maxRangeKm,
           rcs: t.threat.rcs,
           cost: t.threat.cost,
-          status: t.isReturning ? 'RETREATING (RTB)' : t.detected ? 'LOCKED BY RADAR' : 'INBOUND PENETRATION',
-          description: `Ingress Vector: Heading ${heading.toFixed(0)}° | Slant Distance to Target: ${(t.distanceToTarget ?? 200).toFixed(0)}km | Altitude: ${altMeters}m AGL`,
+          status: isFellShort
+            ? 'RANGE EXHAUSTED (FELL SHORT)'
+            : t.isReturning
+            ? 'RETREATING (RTB)'
+            : t.detected
+            ? 'LOCKED BY RADAR'
+            : 'INBOUND PENETRATION',
+          description: `Heading ${heading.toFixed(0)}° • Range Flown: ${Math.round(t.flownKm ?? 0)} / ${t.maxRangeKm ?? '--'} km • To Target (${t.targetBaseName || 'Sector'}): ${remKm} km`,
         });
       });
-    });
-  }, [threats, activeTheater, showLabels]);
 
-  // 6. Render SAM Interceptors & Terminal Proportional Navigation
+      cache.set(t.id, {
+        marker,
+        line: vectorLine,
+        isLocked,
+        isReturning: !!t.isReturning,
+        fellShort: isFellShort,
+      });
+    });
+
+    cache.forEach((entry, id) => {
+      if (!activeIds.has(id)) {
+        layer.removeLayer(entry.marker);
+        if (entry.line) layer.removeLayer(entry.line);
+        cache.delete(id);
+      }
+    });
+  }, [threats, activeTheater, showLabels, targetAirbase]);
+
+  // 6. Render SAM Interceptors with In-Place Marker Pooling (Zero DOM Thrash)
   useEffect(() => {
     if (!mapInstanceRef.current || !interceptorsLayerRef.current) return;
-    interceptorsLayerRef.current.clearLayers();
+    const layer = interceptorsLayerRef.current;
+    const cache = interceptorCacheRef.current;
+    const activeIds = new Set<string>();
 
     interceptors.forEach(int => {
       if (int.isDead) return;
+      activeIds.add(int.id);
 
-      const currentLatLng = simToLatLng(int.x, int.y, activeTheater);
+      const currentLatLng: [number, number] =
+        int.lat !== undefined && int.lng !== undefined
+          ? [int.lat, int.lng]
+          : targetAirbase
+          ? localSimOffsetToLatLng(int.x, int.y, targetAirbase.lat, targetAirbase.lng)
+          : simToLatLng(int.x, int.y, activeTheater);
+
+      const existing = cache.get(int.id);
+      if (existing) {
+        existing.setLatLng(currentLatLng);
+        return;
+      }
+
       const targetThreat = threats.find(t => t.id === int.targetId);
-      const targetLatLng = targetThreat ? simToLatLng(targetThreat.x, targetThreat.y, activeTheater) : currentLatLng;
+      const targetLatLng: [number, number] =
+        targetThreat && targetThreat.lat !== undefined && targetThreat.lng !== undefined
+          ? [targetThreat.lat, targetThreat.lng]
+          : targetThreat
+          ? simToLatLng(targetThreat.x, targetThreat.y, activeTheater)
+          : currentLatLng;
       const heading = computeBearing(currentLatLng, targetLatLng);
 
       const interceptorHtml = `
         <div style="position: relative; display: flex; align-items: center; justify-content: center;">
-          <!-- Supersonic Rocket Exhaust Flame -->
-          <div style="
-            position: absolute;
-            width: 3px; height: 16px;
-            background: linear-gradient(to top, rgba(255,255,255,0.9), #38bdf8, transparent);
-            box-shadow: 0 0 10px #38bdf8;
-            transform: rotate(${heading}deg);
-            transform-origin: center bottom;
-          "></div>
-
-          <!-- Interceptor Missile Body -->
-          <div style="
-            width: 8px; height: 8px; border-radius: 50%;
-            background: #ffffff;
-            border: 1.5px solid #38bdf8;
-            box-shadow: 0 0 12px #38bdf8;
-          "></div>
-
-          <!-- Active Seeker Ping Pulse -->
-          <div style="
-            position: absolute;
-            width: 20px; height: 20px; border-radius: 50%;
-            border: 1px solid #38bdf8;
-            opacity: 0.8;
-            animation: ping 1.2s cubic-bezier(0, 0, 0.2, 1) infinite;
-          "></div>
+          <div style="position: absolute; width: 3.5px; height: 22px; background: linear-gradient(to top, #ffffff, #bef264, #22c55e, transparent); box-shadow: 0 0 10px #bef264; transform: rotate(${heading}deg); transform-origin: center bottom;"></div>
+          <div style="width: 10px; height: 10px; border-radius: 50%; background: #ffffff; border: 2px solid #22c55e; box-shadow: 0 0 14px #bef264, 0 0 6px #ffffff;"></div>
         </div>
       `;
 
-      L.marker(currentLatLng, {
+      const marker = L.marker(currentLatLng, {
         icon: L.divIcon({
           className: 'custom-leaflet-marker',
           html: interceptorHtml,
-          iconSize: [16, 16],
-          iconAnchor: [8, 8],
+          iconSize: [20, 20],
+          iconAnchor: [10, 10],
         }),
-      }).addTo(interceptorsLayerRef.current!);
+        zIndexOffset: 800,
+      }).addTo(layer);
+
+      cache.set(int.id, marker);
     });
-  }, [interceptors, threats, activeTheater]);
+
+    cache.forEach((marker, id) => {
+      if (!activeIds.has(id)) {
+        layer.removeLayer(marker);
+        cache.delete(id);
+      }
+    });
+  }, [interceptors, threats, activeTheater, targetAirbase]);
 
   // 7. Render Kinetic Detonation Explosions on Map
   useEffect(() => {
@@ -654,34 +844,40 @@ export default function DCSSimulationMapView({
 
     const now = Date.now();
     explosions.forEach(exp => {
+      if (!exp.createdAt) return;
       const ageMs = now - exp.createdAt;
-      if (ageMs > 2500) return; // Disappear after 2.5 seconds
+      if (ageMs < 0 || ageMs > 1800) return; // Fade cleanly after 1.8s
 
-      const latlng = simToLatLng(exp.x, exp.y, activeTheater);
-      const blastRadius = 3000 + (ageMs / 2500) * 8000; // Physical blast wave in meters
+      const latlng: [number, number] =
+        exp.lat !== undefined && exp.lng !== undefined
+          ? [exp.lat, exp.lng]
+          : targetAirbase
+          ? localSimOffsetToLatLng(exp.x, exp.y, targetAirbase.lat, targetAirbase.lng)
+          : simToLatLng(exp.x, exp.y, activeTheater);
+      const blastRadius = 2500 + (ageMs / 1800) * 6500;
 
-      // Kinetic Shockwave Blast Ring
+      // Subtle translucent kinetic shockwave pulse
       L.circle(latlng, {
         radius: blastRadius,
-        color: '#f97316',
-        weight: 2,
-        opacity: Math.max(0, 1 - ageMs / 2500),
-        fillColor: '#facc15',
-        fillOpacity: Math.max(0, 0.3 - ageMs / 2500),
+        color: '#f59e0b',
+        weight: 1.5,
+        opacity: Math.max(0, 0.75 * (1 - ageMs / 1800)),
+        fillColor: '#fbbf24',
+        fillOpacity: Math.max(0, 0.16 * (1 - ageMs / 1800)),
       }).addTo(effectsLayerRef.current!);
 
-      // Splash Callout Badge
+      // Compact translucent splash tag (does not obscure sky or incoming salvo)
       const splashHtml = `
         <div style="
-          padding: 2px 8px; border-radius: 4px;
-          background: rgba(239, 68, 68, 0.9);
-          border: 1px solid #fecaca;
-          color: white; font-family: monospace; font-size: 10px; font-weight: 900;
-          letter-spacing: 0.5px; white-space: nowrap;
-          box-shadow: 0 0 16px rgba(239, 68, 68, 0.8);
-          animation: bounce 0.6s ease-out;
+          padding: 1px 6px; border-radius: 3px;
+          background: rgba(15, 23, 42, 0.78);
+          border: 1px solid rgba(251, 191, 36, 0.55);
+          color: #fde68a; font-family: monospace; font-size: 9px; font-weight: 800;
+          letter-spacing: 0.4px; white-space: nowrap;
+          box-shadow: 0 0 10px rgba(245, 158, 11, 0.35);
+          opacity: ${Math.max(0.15, 1 - ageMs / 1800).toFixed(2)};
         ">
-          💥 KINETIC HIT • TARGET SPLASHED
+          SPLASH
         </div>
       `;
 
@@ -689,12 +885,12 @@ export default function DCSSimulationMapView({
         icon: L.divIcon({
           className: 'custom-leaflet-marker',
           html: splashHtml,
-          iconSize: [180, 24],
-          iconAnchor: [90, 12],
+          iconSize: [56, 18],
+          iconAnchor: [28, 9],
         }),
       }).addTo(effectsLayerRef.current!);
     });
-  }, [explosions, activeTheater]);
+  }, [explosions, activeTheater, targetAirbase]);
 
   return (
     <div
@@ -721,25 +917,25 @@ export default function DCSSimulationMapView({
               if (selected) handleSelectTheater(selected);
             }}
             aria-label="Select DCS Theater Sector"
-            className="bg-slate-900 text-xs font-mono font-bold text-slate-200 border border-white/10 rounded-lg px-2 py-1 outline-none cursor-pointer hover:border-sky-400/50"
+            className="bg-zinc-900 text-xs font-mono font-bold text-zinc-200 border border-white/10 rounded-lg px-2 py-1 outline-none cursor-pointer hover:border-amber-400/50"
           >
             {DCS_THEATERS.map(th => (
               <option key={th.id} value={th.id}>
-                📍 {th.name}
+                {th.name}
               </option>
             ))}
           </select>
         </div>
 
         {/* Right: Map Layers & WEZ Rings Toggle */}
-        <div className="flex items-center gap-1.5 pointer-events-auto bg-slate-950/80 backdrop-blur-md p-1.5 px-2.5 rounded-full border border-white/15 shadow-xl">
+        <div className="flex items-center gap-1.5 pointer-events-auto bg-zinc-950/85 backdrop-blur-md p-1.5 px-2.5 rounded-full border border-white/15 shadow-xl">
           {/* Basemap Switcher */}
           <div className="flex items-center p-0.5 bg-white/5 rounded-full border border-white/10 text-[10px] font-mono font-semibold">
             <button
               type="button"
               onClick={() => setTileProvider('dark')}
               className={`px-2 py-0.5 rounded-full transition-all cursor-pointer ${
-                tileProvider === 'dark' ? 'bg-sky-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-white'
+                tileProvider === 'dark' ? 'bg-amber-500 text-zinc-950 font-bold' : 'text-zinc-400 hover:text-white'
               }`}
             >
               Dark C2
@@ -748,7 +944,7 @@ export default function DCSSimulationMapView({
               type="button"
               onClick={() => setTileProvider('satellite')}
               className={`px-2 py-0.5 rounded-full transition-all cursor-pointer ${
-                tileProvider === 'satellite' ? 'bg-sky-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-white'
+                tileProvider === 'satellite' ? 'bg-amber-500 text-zinc-950 font-bold' : 'text-zinc-400 hover:text-white'
               }`}
             >
               Satellite
@@ -757,7 +953,7 @@ export default function DCSSimulationMapView({
               type="button"
               onClick={() => setTileProvider('street')}
               className={`px-2 py-0.5 rounded-full transition-all cursor-pointer ${
-                tileProvider === 'street' ? 'bg-sky-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-white'
+                tileProvider === 'street' ? 'bg-amber-500 text-zinc-950 font-bold' : 'text-zinc-400 hover:text-white'
               }`}
             >
               Topo
@@ -772,8 +968,8 @@ export default function DCSSimulationMapView({
             onClick={() => setShowRmax(!showRmax)}
             className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold transition-all cursor-pointer ${
               showRmax
-                ? 'bg-sky-500/20 text-sky-400 border border-sky-500/40 shadow-sm'
-                : 'text-slate-500 hover:text-slate-300 border border-transparent'
+                ? 'bg-amber-500/20 text-amber-400 border border-amber-500/40 shadow-sm'
+                : 'text-zinc-500 hover:text-zinc-300 border border-transparent'
             }`}
             title="Toggle Maximum Aerodynamic Range (Rmax)"
           >
@@ -860,13 +1056,13 @@ export default function DCSSimulationMapView({
       </div>
 
       {/* BOTTOM RIGHT: Real-Life DCS WEZ Legend Card */}
-      <div className="absolute bottom-3 right-12 z-[1000] pointer-events-auto bg-slate-950/85 backdrop-blur-md px-3 py-2 rounded-xl border border-white/10 text-[10px] font-mono shadow-xl hidden sm:flex flex-col gap-1">
-        <div className="text-slate-400 font-bold tracking-wider uppercase border-b border-white/10 pb-1 flex items-center justify-between gap-4">
+      <div className="absolute bottom-3 right-12 z-[1000] pointer-events-auto bg-zinc-950/90 backdrop-blur-md px-3 py-2 rounded-xl border border-white/10 text-[10px] font-mono shadow-xl hidden sm:flex flex-col gap-1">
+        <div className="text-zinc-400 font-bold tracking-wider uppercase border-b border-white/10 pb-1 flex items-center justify-between gap-4">
           <span>DCS WEAPON ENVELOPES</span>
-          <span className="text-sky-400">GEODESIC KM</span>
+          <span className="text-amber-400">GEODESIC KM</span>
         </div>
-        <div className="flex items-center gap-2 text-sky-300">
-          <span className="w-3 h-0.5 border-b border-dashed border-sky-400" />
+        <div className="flex items-center gap-2 text-amber-300">
+          <span className="w-3 h-0.5 border-b border-dashed border-amber-400" />
           <span>Rmax: Max Aerodynamic Range</span>
         </div>
         <div className="flex items-center gap-2 text-emerald-300">

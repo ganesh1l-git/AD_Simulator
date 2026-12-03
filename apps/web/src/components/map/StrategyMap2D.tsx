@@ -6,40 +6,21 @@ import {
   ANDAMAN_ISLANDS,
   NICOBAR_ISLANDS,
   LAKSHADWEEP_ISLANDS,
-  IAF_COMMANDS,
   STRATEGIC_AIRBASES,
-  STRATEGIC_ARMY_BASES,
-  STRATEGIC_DEFENCE_SYSTEMS,
-  STRATEGIC_METROS,
-  StrategicAirbase,
-  StrategicArmyBase,
-  StrategicDefenceSystem,
-  StrategicMetro,
   latLngTo2D,
   haversineDistanceKm
 } from './IndiaGeoData';
+import { FOREIGN_FORWARD_AIRBASES } from './OpenSourceTacticalFeed';
 
 interface StrategyMap2DProps {
-  showDomes: boolean;
-  showAirbases: boolean;
-  showArmyBases?: boolean;
-  showSystems: boolean;
-  showMetros: boolean;
-  showCommands: boolean;
-  filterCategory: string;
+  countryFilter?: 'ALL' | 'IN' | 'PK' | 'CN';
   selectedEntity: any;
   onSelectEntity: (entity: any) => void;
   rulerActive: boolean;
 }
 
 export default function StrategyMap2D({
-  showDomes,
-  showAirbases,
-  showArmyBases = true,
-  showSystems,
-  showMetros,
-  showCommands,
-  filterCategory,
+  countryFilter = 'ALL',
   selectedEntity,
   onSelectEntity,
   rulerActive
@@ -53,10 +34,11 @@ export default function StrategyMap2D({
   // Distance Measurement Ruler
   const [rulerPoints, setRulerPoints] = useState<{ lat: number; lng: number; x: number; y: number }[]>([]);
   const [hoverCoord, setHoverCoord] = useState<{ lat: number; lng: number; x: number; y: number } | null>(null);
+  const [hoveredBaseId, setHoveredBaseId] = useState<string | null>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // SVG Polygon Points String for India
+  // SVG Polygon Points String for India (Map geometry untouched)
   const indiaPolygonPoints = useMemo(() => {
     return INDIA_COAST_AND_BORDER.map(([lng, lat]) => {
       const { x, y } = latLngTo2D(lat, lng);
@@ -85,10 +67,11 @@ export default function StrategyMap2D({
     }).join(' ');
   }, []);
 
-  const filteredSystems = useMemo(() => {
-    if (filterCategory === 'ALL') return STRATEGIC_DEFENCE_SYSTEMS;
-    return STRATEGIC_DEFENCE_SYSTEMS.filter(s => s.category === filterCategory);
-  }, [filterCategory]);
+  const visibleForeignAirbases = useMemo(() => {
+    return FOREIGN_FORWARD_AIRBASES.filter(
+      b => countryFilter === 'ALL' || countryFilter === b.country
+    );
+  }, [countryFilter]);
 
   // Convert SVG coordinate percentage to approximate Lat/Lng
   const svgCoordToLatLng = (pctX: number, pctY: number) => {
@@ -159,9 +142,8 @@ export default function StrategyMap2D({
   return (
     <div
       ref={containerRef}
-      className={`w-full h-full relative bg-[#060c18] overflow-hidden select-none ${
-        rulerActive ? 'cursor-crosshair' : isDragging ? 'cursor-grabbing' : 'cursor-grab'
-      }`}
+      className={`w-full h-full relative bg-[#060c18] overflow-hidden select-none ${rulerActive ? 'cursor-crosshair' : isDragging ? 'cursor-grabbing' : 'cursor-grab'
+        }`}
       onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}
@@ -173,7 +155,7 @@ export default function StrategyMap2D({
         className="absolute inset-0 pointer-events-none opacity-20"
         style={{
           backgroundImage:
-            'radial-gradient(circle at 1px 1px, #38bdf8 1px, transparent 0)',
+            'radial-gradient(circle at 1px 1px, #f59e0b 1px, transparent 0)',
           backgroundSize: '24px 24px'
         }}
       />
@@ -187,15 +169,14 @@ export default function StrategyMap2D({
       >
         <svg
           viewBox="0 0 100 100"
-          className="w-full h-full"
+          className="w-full h-full overflow-visible"
           preserveAspectRatio="xMidYMid meet"
         >
           <defs>
-            {/* Gradients */}
             <linearGradient id="indiaLandGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#0a1628" />
-              <stop offset="50%" stopColor="#0c1d36" />
-              <stop offset="100%" stopColor="#081424" />
+              <stop offset="0%" stopColor="#141814" />
+              <stop offset="50%" stopColor="#1c2219" />
+              <stop offset="100%" stopColor="#101310" />
             </linearGradient>
 
             <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
@@ -208,7 +189,7 @@ export default function StrategyMap2D({
           <polygon
             points={indiaPolygonPoints}
             fill="url(#indiaLandGradient)"
-            stroke="#00f0ff"
+            stroke="#f59e0b"
             strokeWidth="0.45"
             strokeLinejoin="round"
             filter="url(#glow)"
@@ -216,235 +197,109 @@ export default function StrategyMap2D({
           />
 
           {/* Islands */}
-          <polygon points={andamanPoints} fill="#0c1d36" stroke="#00f0ff" strokeWidth="0.35" />
-          <polygon points={nicobarPoints} fill="#0c1d36" stroke="#00f0ff" strokeWidth="0.35" />
-          <polygon points={lakshadweepPoints} fill="#0c1d36" stroke="#00f0ff" strokeWidth="0.35" />
+          <polygon points={andamanPoints} fill="#181c16" stroke="#f59e0b" strokeWidth="0.35" />
+          <polygon points={nicobarPoints} fill="#181c16" stroke="#f59e0b" strokeWidth="0.35" />
+          <polygon points={lakshadweepPoints} fill="#181c16" stroke="#f59e0b" strokeWidth="0.35" />
 
-          {/* Operational Air Command HQ Sectors */}
-          {showCommands &&
-            IAF_COMMANDS.map(cmd => {
-              const { x, y } = latLngTo2D(cmd.centerLat, cmd.centerLng);
-              return (
-                <g key={cmd.id} className="cursor-pointer">
-                  <circle
-                    cx={x}
-                    cy={y}
-                    r="4.5"
-                    fill={cmd.color}
-                    fillOpacity="0.08"
-                    stroke={cmd.color}
-                    strokeWidth="0.25"
-                    strokeDasharray="0.8,0.5"
-                  />
-                  <text
-                    x={x}
-                    y={y}
-                    fill={cmd.color}
-                    fontSize="1.4"
-                    fontWeight="bold"
-                    textAnchor="middle"
-                    dominantBaseline="middle"
-                    className="font-mono opacity-80"
-                  >
-                    {cmd.shortName}
-                  </text>
-                </g>
-              );
-            })}
-
-          {/* Defense System Coverage Domes (2D Planimetric Rings) */}
-          {showDomes &&
-            filteredSystems.map(sys => {
-              const { x, y } = latLngTo2D(sys.lat, sys.lng);
-              // Scaled radius: 400km roughly 7.5% of map width
-              const radiusPct = (sys.rangeKm / 400) * 8.2;
-              const isSel = selectedEntity?.id === sys.id;
-
-              return (
-                <g key={`dome-${sys.id}`}>
-                  {/* Outer Coverage Perimeter */}
-                  <circle
-                    cx={x}
-                    cy={y}
-                    r={radiusPct}
-                    fill={sys.color}
-                    fillOpacity={isSel ? 0.16 : 0.05}
-                    stroke={sys.color}
-                    strokeWidth={isSel ? 0.4 : 0.2}
-                    strokeDasharray={sys.category === 'RADAR' ? '1,1' : 'none'}
-                  />
-                  {/* Subtle Concentric Distance Ring */}
-                  <circle
-                    cx={x}
-                    cy={y}
-                    r={radiusPct * 0.5}
-                    fill="none"
-                    stroke={sys.color}
-                    strokeWidth="0.12"
-                    strokeOpacity="0.3"
-                  />
-                </g>
-              );
-            })}
-
-          {/* Defense System Stations */}
-          {showSystems &&
-            filteredSystems.map(sys => {
-              const { x, y } = latLngTo2D(sys.lat, sys.lng);
-              const isSel = selectedEntity?.id === sys.id;
-
-              return (
-                <g
-                  key={`marker-${sys.id}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onSelectEntity(sys);
-                  }}
-                  className="cursor-pointer group"
-                >
-                  <circle
-                    cx={x}
-                    cy={y}
-                    r={isSel ? 1.0 : 0.65}
-                    fill={sys.color}
-                    stroke="#ffffff"
-                    strokeWidth="0.2"
-                    className="transition-all duration-200 group-hover:scale-125"
-                  />
-                  <text
-                    x={x + 1.2}
-                    y={y + 0.3}
-                    fill="#e2e8f0"
-                    fontSize="1.1"
-                    fontWeight="500"
-                    className="font-mono pointer-events-none opacity-85 group-hover:opacity-100"
-                  >
-                    {sys.name.split(' ')[0]}
-                  </text>
-                </g>
-              );
-            })}
-
-          {/* Strategic Airbases */}
-          {showAirbases &&
+          {/* Indian Airbases (Emerald Green) */}
+          {(countryFilter === 'ALL' || countryFilter === 'IN') &&
             STRATEGIC_AIRBASES.map(ab => {
               const { x, y } = latLngTo2D(ab.lat, ab.lng);
               const isSel = selectedEntity?.id === ab.id;
+              const isHovered = hoveredBaseId === ab.id;
 
               return (
                 <g
                   key={`ab-${ab.id}`}
+                  data-airbase-id={ab.id}
+                  data-country="IN"
                   onClick={(e) => {
                     e.stopPropagation();
                     onSelectEntity(ab);
                   }}
+                  onMouseEnter={() => setHoveredBaseId(ab.id)}
+                  onMouseLeave={() => setHoveredBaseId(curr => (curr === ab.id ? null : curr))}
                   className="cursor-pointer group"
                 >
-                  {/* Runway Symbol (Angled Pill) */}
-                  <rect
-                    x={x - 0.7}
-                    y={y - 0.25}
-                    width="1.4"
-                    height="0.5"
-                    transform={`rotate(-25 ${x} ${y})`}
-                    fill={isSel ? '#38bdf8' : '#0284c7'}
+                  <circle
+                    cx={x}
+                    cy={y}
+                    r={isSel ? 0.85 : isHovered ? 0.72 : 0.56}
+                    fill={isSel || isHovered ? '#4ade80' : '#16a34a'}
                     stroke="#ffffff"
-                    strokeWidth="0.15"
-                    rx="0.15"
+                    strokeWidth={isSel ? '0.2' : '0.13'}
                   />
-                  <text
-                    x={x}
-                    y={y - 1.0}
-                    fill="#38bdf8"
-                    fontSize="1.0"
-                    fontWeight="bold"
-                    textAnchor="middle"
-                    className="pointer-events-none opacity-80 group-hover:opacity-100"
-                  >
-                    {ab.name.split(' ')[0]}
-                  </text>
+                  {(isSel || isHovered) && (
+                    <text
+                      x={x}
+                      y={y - 1.1}
+                      fill="#86efac"
+                      stroke="#09090b"
+                      strokeWidth="0.35"
+                      paintOrder="stroke"
+                      fontSize="1.05"
+                      fontWeight="bold"
+                      textAnchor="middle"
+                      className="pointer-events-none"
+                    >
+                      {ab.name}
+                    </text>
+                  )}
                 </g>
               );
             })}
 
-          {/* Strategic Army Bases (Corps Formations) */}
-          {showArmyBases &&
-            STRATEGIC_ARMY_BASES.map(army => {
-              const { x, y } = latLngTo2D(army.lat, army.lng);
-              const isSel = selectedEntity?.id === army.id;
+          {/* Pakistan (Red) & China (Yellow) Airbases */}
+          {visibleForeignAirbases.map(base => {
+            const { x, y } = latLngTo2D(base.lat, base.lng);
+            const isSel = selectedEntity?.id === base.id;
+            const isHovered = hoveredBaseId === base.id;
+            const isChina = base.country === 'CN';
+            const fill = isSel || isHovered
+              ? (isChina ? '#fde047' : '#f87171')
+              : (isChina ? '#eab308' : '#dc2626');
+            const labelFill = isChina ? '#fde047' : '#f87171';
 
-              return (
-                <g
-                  key={`army-${army.id}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onSelectEntity(army);
-                  }}
-                  className="cursor-pointer group"
-                >
-                  {/* Tactical Diamond Command Badge */}
-                  <polygon
-                    points={`${x},${y - 0.7} ${x + 0.6},${y} ${x},${y + 0.7} ${x - 0.6},${y}`}
-                    fill={isSel ? '#f59e0b' : '#b45309'}
-                    stroke="#fde68a"
-                    strokeWidth="0.16"
-                    className="transition-all group-hover:scale-125"
-                  />
+            return (
+              <g
+                key={`foreign-${base.id}`}
+                data-airbase-id={base.id}
+                data-country={base.country}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSelectEntity(base);
+                }}
+                onMouseEnter={() => setHoveredBaseId(base.id)}
+                onMouseLeave={() => setHoveredBaseId(curr => (curr === base.id ? null : curr))}
+                className="cursor-pointer group"
+              >
+                <circle
+                  cx={x}
+                  cy={y}
+                  r={isSel ? 0.85 : isHovered ? 0.72 : 0.56}
+                  fill={fill}
+                  stroke="#ffffff"
+                  strokeWidth={isSel ? '0.2' : '0.13'}
+                />
+                {(isSel || isHovered) && (
                   <text
                     x={x}
-                    y={y + 1.5}
-                    fill="#f59e0b"
-                    fontSize="0.95"
-                    fontWeight="bold"
-                    textAnchor="middle"
-                    className="pointer-events-none opacity-85 group-hover:opacity-100 font-mono"
-                  >
-                    {army.corps}
-                  </text>
-                </g>
-              );
-            })}
-
-          {/* Strategic Metros */}
-          {showMetros &&
-            STRATEGIC_METROS.map(m => {
-              const { x, y } = latLngTo2D(m.lat, m.lng);
-              const isSel = selectedEntity?.id === m.id;
-
-              return (
-                <g
-                  key={`metro-${m.id}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onSelectEntity(m);
-                  }}
-                  className="cursor-pointer group"
-                >
-                  <rect
-                    x={x - 0.5}
-                    y={y - 0.5}
-                    width="1.0"
-                    height="1.0"
-                    fill={m.color}
-                    stroke="#ffffff"
-                    strokeWidth="0.18"
-                    transform={`rotate(45 ${x} ${y})`}
-                    className="transition-all group-hover:scale-125"
-                  />
-                  <text
-                    x={x}
-                    y={y + 1.6}
-                    fill="#f472b6"
-                    fontSize="1.1"
+                    y={y - 1.1}
+                    fill={labelFill}
+                    stroke="#020617"
+                    strokeWidth="0.35"
+                    paintOrder="stroke"
+                    fontSize="1.05"
                     fontWeight="bold"
                     textAnchor="middle"
                     className="pointer-events-none"
                   >
-                    {m.name.split(' ')[0]}
+                    {base.name} ({base.country})
                   </text>
-                </g>
-              );
-            })}
+                )}
+              </g>
+            );
+          })}
 
           {/* Distance Ruler Line & Points */}
           {rulerPoints.map((pt, i) => (
@@ -470,7 +325,6 @@ export default function StrategyMap2D({
                 strokeWidth="0.35"
                 strokeDasharray="0.8,0.4"
               />
-              {/* Midpoint Label with Distance */}
               <text
                 x={(rulerPoints[0].x + rulerPoints[1].x) / 2}
                 y={(rulerPoints[0].y + rulerPoints[1].y) / 2 - 1.2}

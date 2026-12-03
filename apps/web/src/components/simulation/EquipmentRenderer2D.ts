@@ -30,7 +30,7 @@ export function drawFighterJet(
   y: number,
   headingAngle: number,
   scale: number = 1,
-  color: string = '#38bdf8',
+  color: string = '#f59e0b',
   isA2A: boolean = false,
   isReturning: boolean = false
 ) {
@@ -55,7 +55,7 @@ export function drawFighterJet(
     const plumeLen = (12 + Math.random() * 4) * s;
     const plumeGrad = ctx.createLinearGradient(0, 8 * s, 0, (8 + plumeLen) * s);
     plumeGrad.addColorStop(0, '#ffffff');
-    plumeGrad.addColorStop(0.2, '#38bdf8');
+    plumeGrad.addColorStop(0.2, '#f59e0b');
     plumeGrad.addColorStop(0.6, `${color}90`);
     plumeGrad.addColorStop(1, 'transparent');
 
@@ -127,11 +127,11 @@ export function drawFighterJet(
   ctx.lineTo(-4 * s, 5 * s);
   ctx.stroke();
 
-  // Glass Cockpit Canopy (VisionOS Cyan Specular Glint)
+  // Glass Cockpit Canopy
   const canopyGrad = ctx.createLinearGradient(0, -11 * s, 0, -3 * s);
-  canopyGrad.addColorStop(0, '#bae6fd');
-  canopyGrad.addColorStop(0.5, '#0284c7');
-  canopyGrad.addColorStop(1, '#075985');
+  canopyGrad.addColorStop(0, '#fde68a');
+  canopyGrad.addColorStop(0.5, '#b45309');
+  canopyGrad.addColorStop(1, '#451a03');
 
   ctx.fillStyle = isReturning ? '#334155' : canopyGrad;
   ctx.beginPath();
@@ -364,7 +364,7 @@ export function drawDroneUAV(
   ctx.stroke();
 
   // Optical sensor gimbal turret
-  ctx.fillStyle = '#38bdf8';
+  ctx.fillStyle = '#f59e0b';
   ctx.beginPath();
   ctx.arc(0, -5.5 * s, 1.8 * s, 0, Math.PI * 2);
   ctx.fill();
@@ -486,7 +486,7 @@ export function drawRadarStation(
   x: number,
   y: number,
   scale: number = 1,
-  color: string = '#0a84ff',
+  color: string = '#f59e0b',
   sweepAngle: number = 0,
   isDestroyed: boolean = false
 ) {
@@ -515,8 +515,8 @@ export function drawRadarStation(
   // Active Sweeping Conical Radar Wave
   const sweepLen = 48 * s;
   const sweepGrad = ctx.createRadialGradient(0, 0, 2 * s, 0, 0, sweepLen);
-  sweepGrad.addColorStop(0, 'rgba(56, 189, 248, 0.45)');
-  sweepGrad.addColorStop(0.7, 'rgba(56, 189, 248, 0.08)');
+  sweepGrad.addColorStop(0, 'rgba(245, 158, 11, 0.45)');
+  sweepGrad.addColorStop(0.7, 'rgba(245, 158, 11, 0.08)');
   sweepGrad.addColorStop(1, 'transparent');
 
   ctx.fillStyle = sweepGrad;
@@ -541,7 +541,7 @@ export function drawRadarStation(
 
   // Rectangular Phased Array Panel
   ctx.fillStyle = `${color}40`;
-  ctx.strokeStyle = '#38bdf8';
+  ctx.strokeStyle = '#f59e0b';
   ctx.lineWidth = 1.5;
   ctx.fillRect(-2.5 * s, -11 * s, 5 * s, 22 * s);
   ctx.strokeRect(-2.5 * s, -11 * s, 5 * s, 22 * s);
@@ -555,7 +555,7 @@ export function drawRadarStation(
   ctx.restore();
 
   // Center Pivot Hub
-  ctx.fillStyle = '#38bdf8';
+  ctx.fillStyle = '#f59e0b';
   ctx.beginPath();
   ctx.arc(0, 0, 4 * s, 0, Math.PI * 2);
   ctx.fill();
@@ -574,7 +574,7 @@ export function drawInterceptorMissile(
   startX: number,
   startY: number,
   scale: number = 1,
-  color: string = '#38bdf8',
+  color: string = '#22c55e',
   isA2A: boolean = false
 ) {
   // Rocket Contrail Smoke Line
@@ -734,8 +734,8 @@ export function drawCommandHQ2D(
   ctx.fill();
 
   // Geodesic command bunker dome
-  ctx.fillStyle = '#0f172a';
-  ctx.strokeStyle = '#38bdf8';
+  ctx.fillStyle = '#09090b';
+  ctx.strokeStyle = '#22c55e';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.arc(0, 0, 8, 0, Math.PI * 2);
@@ -743,12 +743,12 @@ export function drawCommandHQ2D(
   ctx.stroke();
 
   // Central pulsating command core
-  ctx.fillStyle = '#38bdf8';
+  ctx.fillStyle = '#f59e0b';
   ctx.beginPath();
   ctx.arc(0, 0, 3.5, 0, Math.PI * 2);
   ctx.fill();
 
-  // Apple visionOS Title Capsule below bunker
+  // Tactical Title Capsule below bunker
   const labelText = 'Command HQ';
   ctx.font = '600 10px -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif';
   const textW = ctx.measureText(labelText).width;
@@ -756,22 +756,22 @@ export function drawCommandHQ2D(
   const badgeH = 18;
   const badgeY = 22;
 
-  ctx.fillStyle = 'rgba(8, 14, 28, 0.88)';
-  ctx.strokeStyle = isSelected ? '#38bdf8' : 'rgba(56, 189, 248, 0.28)';
+  ctx.fillStyle = 'rgba(9, 9, 11, 0.9)';
+  ctx.strokeStyle = isSelected ? '#f59e0b' : 'rgba(245, 158, 11, 0.35)';
   ctx.lineWidth = isSelected ? 1.5 : 1;
   ctx.beginPath();
   ctx.roundRect(-badgeW / 2, badgeY, badgeW, badgeH, 9);
   ctx.fill();
   ctx.stroke();
 
-  // Blue active status dot
-  ctx.fillStyle = '#38bdf8';
+  // Active status dot
+  ctx.fillStyle = '#22c55e';
   ctx.beginPath();
   ctx.arc(-badgeW / 2 + 7, badgeY + badgeH / 2, 2.5, 0, Math.PI * 2);
   ctx.fill();
 
   // Text
-  ctx.fillStyle = '#f0f9ff';
+  ctx.fillStyle = '#fafafa';
   ctx.textBaseline = 'middle';
   ctx.fillText(labelText, -badgeW / 2 + 13, badgeY + badgeH / 2);
 
@@ -779,15 +779,14 @@ export function drawCommandHQ2D(
 }
 
 /**
- * Draw an Apple Tactical Target Reticle
- * Displayed around selected or hovered units
+ * Draw a Tactical Target Reticle
  */
 export function drawTargetReticle(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   radius: number = 22,
-  color: string = '#38bdf8',
+  color: string = '#f59e0b',
   pulseTime: number = 0
 ) {
   ctx.save();

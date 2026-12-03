@@ -63,18 +63,18 @@ export function FighterJet3D({
     }
     if (sensorMode === 'crt') {
       return {
-        bodyColor: '#083344',
-        canopyColor: '#06b6d4',
-        flameColor: '#38bdf8',
-        accentColor: '#22d3ee'
+        bodyColor: '#1c1917',
+        canopyColor: '#f59e0b',
+        flameColor: '#fbbf24',
+        accentColor: '#f59e0b'
       };
     }
     const isHostile = aircraft.country === 'PK' || aircraft.country === 'CN' || aircraft.type === 'BOGEY';
     return {
-      bodyColor: isHostile ? '#475569' : '#64748b',
-      canopyColor: '#38bdf8',
-      flameColor: isHostile ? '#f97316' : '#00f0ff',
-      accentColor: isHostile ? '#ef4444' : '#00f0ff'
+      bodyColor: isHostile ? '#3f3f46' : '#71717a',
+      canopyColor: '#f59e0b',
+      flameColor: isHostile ? '#ea580c' : '#f59e0b',
+      accentColor: isHostile ? '#ef4444' : '#22c55e'
     };
   }, [sensorMode, aircraft.country, aircraft.type]);
 
@@ -109,13 +109,13 @@ export function FighterJet3D({
           <group position={[0, 1.2, 0]}>
             <mesh rotation={[Math.PI / 2, 0, 0]}>
               <ringGeometry args={[1.5, 1.65, 32]} />
-              <meshBasicMaterial color="#00f0ff" side={THREE.DoubleSide} />
+              <meshBasicMaterial color="#f59e0b" side={THREE.DoubleSide} />
             </mesh>
             <Html center distanceFactor={14} zIndexRange={[50, 0]}>
-              <div className="px-2 py-0.5 rounded-lg bg-cyan-950/90 border border-cyan-400 text-cyan-300 text-[10px] font-mono whitespace-nowrap shadow-[0_0_15px_#00f0ff] backdrop-blur-md flex items-center gap-1.5 pointer-events-none">
-                <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping" />
+              <div className="px-2 py-0.5 rounded-lg bg-zinc-950/90 border border-amber-400 text-amber-300 text-[10px] font-mono whitespace-nowrap shadow-[0_0_15px_#f59e0b] backdrop-blur-md flex items-center gap-1.5 pointer-events-none">
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping" />
                 <span className="font-bold">{aircraft.callsign}</span>
-                <span className="text-slate-400">| M{aircraft.mach}</span>
+                <span className="text-zinc-400">| M{aircraft.mach}</span>
                 <span className="text-emerald-400">{Math.round(aircraft.altitudeM)}m</span>
               </div>
             </Html>
@@ -129,8 +129,8 @@ export function FighterJet3D({
               }}
               className={`px-1.5 py-0.5 rounded cursor-pointer border text-[9px] font-mono whitespace-nowrap transition-all duration-150 ${
                 aircraft.country === 'IN'
-                  ? 'bg-sky-950/80 border-sky-500/40 text-sky-300 hover:border-sky-400'
-                  : 'bg-red-950/80 border-red-500/40 text-red-300 hover:border-red-400'
+                  ? 'bg-emerald-950/85 border-emerald-500/45 text-emerald-300 hover:border-emerald-400'
+                  : 'bg-red-950/85 border-red-500/45 text-red-300 hover:border-red-400'
               }`}
             >
               {aircraft.callsign}
@@ -197,7 +197,7 @@ export function DroneUAV3D({
         <mesh ref={sweepRef}>
           <coneGeometry args={[2.5, 3.2, 16, 1, true]} />
           <meshBasicMaterial
-            color="#00f0ff"
+            color="#f59e0b"
             wireframe
             transparent
             opacity={0.18}
@@ -444,11 +444,11 @@ export function TacticalMissile3D({
     <group position={position} rotation={rotation} scale={[scale, scale, scale]}>
       {/* Authentic Military Missile Model */}
       {type === 'BALLISTIC' ? (
-        <BallisticMissileModel color={isHostile ? '#94a3b8' : '#cbd5e1'} />
+        <BallisticMissileModel color={isHostile ? '#71717a' : '#d4d4d8'} />
       ) : type === 'SAM_INTERCEPTOR' ? (
-        <SAMInterceptorModel color="#38bdf8" />
+        <SAMInterceptorModel color="#22c55e" />
       ) : (
-        <BrahMosMissileModel color={isHostile ? '#ef4444' : '#0284c7'} />
+        <BrahMosMissileModel color={isHostile ? '#ef4444' : '#f59e0b'} />
       )}
 
 
@@ -497,7 +497,7 @@ export function KineticExplosion3D({ position }: KineticExplosion3DProps) {
     <group position={position}>
       <mesh ref={shockwaveRef} rotation={[Math.PI / 2, 0, 0]}>
         <ringGeometry args={[0.2, 0.35, 32]} />
-        <meshBasicMaterial color="#00f0ff" side={THREE.DoubleSide} transparent opacity={0.9} />
+        <meshBasicMaterial color="#f59e0b" side={THREE.DoubleSide} transparent opacity={0.9} />
       </mesh>
 
       <mesh ref={coreRef}>

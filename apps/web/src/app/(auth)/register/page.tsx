@@ -51,7 +51,7 @@ export default function RegisterPage() {
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Cadet / Instructor Name"
-            className="w-full px-3 py-2 rounded bg-[#070b12] border border-white/10 text-sm text-white placeholder-[#4b5563] focus:border-[#00ff88]/30 outline-none transition-colors"
+            className="w-full px-3 py-2 rounded bg-[#0b0c0e] border border-white/10 text-sm text-white placeholder-[#52525b] focus:border-[#c8a96a]/50 outline-none transition-colors"
           />
         </div>
 
@@ -65,7 +65,7 @@ export default function RegisterPage() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="name@domain.edu.in"
-            className="w-full px-3 py-2 rounded bg-[#070b12] border border-white/10 text-sm text-white placeholder-[#4b5563] focus:border-[#00ff88]/30 outline-none transition-colors"
+            className="w-full px-3 py-2 rounded bg-[#0b0c0e] border border-white/10 text-sm text-white placeholder-[#52525b] focus:border-[#c8a96a]/50 outline-none transition-colors"
           />
         </div>
 
@@ -76,7 +76,7 @@ export default function RegisterPage() {
           <select
             value={role}
             onChange={(e) => setRole(e.target.value as any)}
-            className="w-full px-3 py-2 rounded bg-[#070b12] border border-white/10 text-sm text-white focus:border-[#00ff88]/30 outline-none transition-colors"
+            className="w-full px-3 py-2 rounded bg-[#0b0c0e] border border-white/10 text-sm text-white focus:border-[#5c8a58]/50 outline-none transition-colors"
           >
             <option value="STUDENT">Student Cadet</option>
             <option value="INSTRUCTOR">Instructor Officer</option>
@@ -93,14 +93,14 @@ export default function RegisterPage() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="••••••••"
-            className="w-full px-3 py-2 rounded bg-[#070b12] border border-white/10 text-sm text-white placeholder-[#4b5563] focus:border-[#00ff88]/30 outline-none transition-colors"
+            className="w-full px-3 py-2 rounded bg-[#0b0c0e] border border-white/10 text-sm text-white placeholder-[#52525b] focus:border-[#c8a96a]/50 outline-none transition-colors"
           />
         </div>
 
         <button
           type="submit"
           disabled={loading}
-          className="w-full py-2.5 rounded bg-[#00b4d8] text-[#0a0e17] font-bold text-xs tracking-wider uppercase hover:bg-[#0093b2] transition-colors flex items-center justify-center gap-2"
+          className="w-full py-2.5 rounded bg-[#c8a96a] text-[#0b0c0e] font-bold text-xs tracking-wider uppercase hover:bg-[#d4bc89] transition-colors flex items-center justify-center gap-2"
         >
           {loading ? (
             <span className="w-4 h-4 rounded-full border-2 border-[#0a0e17] border-t-transparent animate-spin" />

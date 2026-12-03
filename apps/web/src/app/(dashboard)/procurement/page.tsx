@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 const CATALOG = [
   {
@@ -986,19 +986,19 @@ const CATALOG = [
 ];
 
 const TECH_TREE = [
-  { level: 1, name: 'Basic Systems', unlocked: true, systems: ['Igla-S', 'VSHORAD MANPAD', 'OSA-AKM'], color: '#4b5563' },
-  { level: 2, name: 'Modern SHORAD', unlocked: true, systems: ['QRSAM Regiment', 'SPYDER SAM Battery', 'Mistral'], color: '#00b4d8' },
+  { level: 1, name: 'Basic Systems', unlocked: true, systems: ['Igla-S', 'VSHORAD MANPAD', 'OSA-AKM'], color: '#71717a' },
+  { level: 2, name: 'Modern SHORAD', unlocked: true, systems: ['QRSAM Regiment', 'SPYDER SAM Battery', 'Mistral'], color: '#22c55e' },
   { level: 3, name: 'Medium Range', unlocked: true, systems: ['Akash SAM', 'Pechora-2M', 'Akash-NG', 'MRSAM', 'Barak 8 ER'], color: '#f59e0b' },
   { level: 4, name: 'Long Range', unlocked: true, systems: ['S-400 Triumf Regiment'], color: '#ef4444' },
-  { level: 5, name: 'Future Tech', unlocked: false, systems: ['Directed Energy', 'Hypersonic Interceptor', 'AI Command'], color: '#a855f7' },
+  { level: 5, name: 'Future Tech', unlocked: false, systems: ['Directed Energy', 'Hypersonic Interceptor', 'AI Command'], color: '#ea580c' },
 ];
 
 const COUNTRY_META = {
   "india": {
     "label": "India",
     "flag": "🇮🇳",
-    "color": "#00b4d8",
-    "defColor": "#00b4d8"
+    "color": "#22c55e",
+    "defColor": "#22c55e"
   },
   "pakistan": {
     "label": "Pakistan",
@@ -1009,14 +1009,14 @@ const COUNTRY_META = {
   "usa": {
     "label": "USA",
     "flag": "🇺🇸",
-    "color": "#3b82f6",
-    "defColor": "#3b82f6"
+    "color": "#f59e0b",
+    "defColor": "#f59e0b"
   },
   "china": {
     "label": "China",
     "flag": "🇨🇳",
-    "color": "#ef4444",
-    "defColor": "#ef4444"
+    "color": "#eab308",
+    "defColor": "#eab308"
   },
   "russia": {
     "label": "Russia",
@@ -1033,20 +1033,20 @@ const COUNTRY_META = {
   "south_korea": {
     "label": "South Korea",
     "flag": "🇰🇷",
-    "color": "#22d3ee",
-    "defColor": "#22d3ee"
+    "color": "#84cc16",
+    "defColor": "#84cc16"
   },
   "uk": {
     "label": "UK",
     "flag": "🇬🇧",
-    "color": "#6366f1",
-    "defColor": "#6366f1"
+    "color": "#a78bfa",
+    "defColor": "#a78bfa"
   },
   "france": {
     "label": "France",
     "flag": "🇫🇷",
-    "color": "#a78bfa",
-    "defColor": "#a78bfa"
+    "color": "#fbbf24",
+    "defColor": "#fbbf24"
   },
   "germany": {
     "label": "Germany",
@@ -1056,64 +1056,164 @@ const COUNTRY_META = {
   }
 };
 
+const STORAGE_KEY_PROCUREMENT = 'iades_procurement_v2';
+
 export default function ProcurementPage() {
   const [tab, setTab] = useState<'catalog' | 'owned' | 'tech'>('catalog');
   const [countryTab, setCountryTab] = useState<string>('india');
-  const totalSpent = CATALOG.reduce((s, c) => s + c.cost * c.owned, 0);
-  const yearlyMaintenance = CATALOG.reduce((s, c) => s + c.maintenance * c.owned, 0);
+  const [catalogState, setCatalogState] = useState(() =>
+    CATALOG.map((item) => ({
+      ...item,
+      color: item.color === '#00b4d8' ? '#22c55e' : item.color,
+      level: 1,
+    }))
+  );
+  const [techState, setTechState] = useState(TECH_TREE);
+  const [budgetM, setBudgetM] = useState<number>(2500);
+  const [notice, setNotice] = useState<string>('');
 
-  const displayCatalog = CATALOG.filter(c => c.country === countryTab);
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY_PROCUREMENT);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed.catalog)) setCatalogState(parsed.catalog);
+        if (Array.isArray(parsed.tech)) setTechState(parsed.tech);
+        if (typeof parsed.budgetM === 'number') setBudgetM(parsed.budgetM);
+      }
+    } catch {
+      // ignore storage error
+    }
+  }, []);
+
+  const persist = (nextCat: typeof catalogState, nextTech: typeof techState, nextBudget: number) => {
+    setCatalogState(nextCat);
+    setTechState(nextTech);
+    setBudgetM(nextBudget);
+    try {
+      localStorage.setItem(
+        STORAGE_KEY_PROCUREMENT,
+        JSON.stringify({ catalog: nextCat, tech: nextTech, budgetM: nextBudget })
+      );
+    } catch {
+      // ignore
+    }
+  };
+
+  const handlePurchase = (sysId: string) => {
+    const target = catalogState.find((c) => c.id === sysId);
+    if (!target) return;
+    if (budgetM < target.cost) {
+      setNotice(`Insufficient treasury ($${budgetM}M left) for ${target.name} ($${target.cost}M).`);
+      return;
+    }
+    const nextCat = catalogState.map((c) => (c.id === sysId ? { ...c, owned: c.owned + 1 } : c));
+    const nextBudget = Math.round((budgetM - target.cost) * 10) / 10;
+    persist(nextCat, techState, nextBudget);
+    setNotice(`Procured 1x ${target.name} for $${target.cost}M.`);
+  };
+
+  const handleUpgrade = (sysId: string) => {
+    const target = catalogState.find((c) => c.id === sysId);
+    if (!target) return;
+    if (target.owned <= 0) {
+      setNotice(`Purchase at least 1x ${target.name} before upgrading.`);
+      return;
+    }
+    if (target.level >= target.maxLevel) {
+      setNotice(`${target.name} is already at maximum Tier L${target.maxLevel}.`);
+      return;
+    }
+    const upgradeCost = Math.max(5, Math.round(target.cost * 0.25));
+    if (budgetM < upgradeCost) {
+      setNotice(`Need $${upgradeCost}M to upgrade ${target.name}.`);
+      return;
+    }
+    const nextCat = catalogState.map((c) =>
+      c.id === sysId
+        ? { ...c, level: c.level + 1, accuracy: Math.min(99, c.accuracy + 2), range: Math.round(c.range * 1.06) }
+        : c
+    );
+    const nextBudget = Math.round((budgetM - upgradeCost) * 10) / 10;
+    persist(nextCat, techState, nextBudget);
+    setNotice(`Upgraded ${target.name} to L${target.level + 1} (+2% Pk, +6% range).`);
+  };
+
+  const handleResearchTech = (level: number) => {
+    const target = techState.find((t) => t.level === level);
+    if (!target || target.unlocked) return;
+    if (budgetM < 100) {
+      setNotice('Need $100M Treasury budget for Future Tech R&D.');
+      return;
+    }
+    const nextTech = techState.map((t) => (t.level === level ? { ...t, unlocked: true } : t));
+    const nextBudget = Math.round((budgetM - 100) * 10) / 10;
+    persist(catalogState, nextTech, nextBudget);
+    setNotice(`Researched & Unlocked ${target.name}!`);
+  };
+
+  const totalSpent = catalogState.reduce((s, c) => s + c.cost * c.owned, 0);
+  const yearlyMaintenance = catalogState.reduce((s, c) => s + c.maintenance * c.owned, 0);
+  const totalOwned = catalogState.reduce((s, c) => s + c.owned, 0);
+
+  const displayCatalog = catalogState.filter((c) => c.country === countryTab);
 
   return (
     <div className="space-y-6">
       <div className="card p-6">
-        <h1 className="text-2xl font-bold text-white mb-1">🛒 Procurement Center</h1>
-        <p className="text-sm text-[#6b7280]">Purchase, upgrade, and manage air defence systems</p>
+        <h1 className="text-2xl font-bold text-white mb-1">Procurement Center</h1>
+        <p className="text-sm text-zinc-400">Purchase, upgrade, and manage air defence systems</p>
       </div>
+
+      {notice && (
+        <div className="px-4 py-2 rounded-xl bg-[#c8a96a]/15 border border-[#c8a96a]/40 text-xs font-mono text-[#e4cf9f]">
+          {notice}
+        </div>
+      )}
 
       {/* Budget Overview */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="card p-4 text-center stat-card" style={{ '--accent-color': '#00ff88' } as React.CSSProperties}>
-          <div className="text-[10px] text-[#4b5563] uppercase">Total Invested</div>
-          <div className="text-xl font-bold text-[#00ff88] font-mono">${totalSpent.toFixed(0)}M</div>
+        <div className="card p-4 text-center stat-card" style={{ '--accent-color': '#5c8a58' } as React.CSSProperties}>
+          <div className="text-[10px] text-zinc-400 uppercase">Total Invested</div>
+          <div className="text-xl font-bold text-emerald-400 font-mono">${totalSpent.toFixed(0)}M</div>
         </div>
-        <div className="card p-4 text-center stat-card" style={{ '--accent-color': '#f59e0b' } as React.CSSProperties}>
-          <div className="text-[10px] text-[#4b5563] uppercase">Yearly Maintenance</div>
-          <div className="text-xl font-bold text-[#f59e0b] font-mono">${yearlyMaintenance.toFixed(1)}M</div>
+        <div className="card p-4 text-center stat-card" style={{ '--accent-color': '#c8a96a' } as React.CSSProperties}>
+          <div className="text-[10px] text-zinc-400 uppercase">Yearly Maintenance</div>
+          <div className="text-xl font-bold text-[#d4bc89] font-mono">${yearlyMaintenance.toFixed(1)}M</div>
         </div>
-        <div className="card p-4 text-center stat-card" style={{ '--accent-color': '#00b4d8' } as React.CSSProperties}>
-          <div className="text-[10px] text-[#4b5563] uppercase">Systems Owned</div>
-          <div className="text-xl font-bold text-[#00b4d8] font-mono">{CATALOG.reduce((s, c) => s + c.owned, 0)}</div>
+        <div className="card p-4 text-center stat-card" style={{ '--accent-color': '#a3a89a' } as React.CSSProperties}>
+          <div className="text-[10px] text-zinc-400 uppercase">Systems Owned</div>
+          <div className="text-xl font-bold text-zinc-200 font-mono">{totalOwned}</div>
         </div>
-        <div className="card p-4 text-center stat-card" style={{ '--accent-color': '#a855f7' } as React.CSSProperties}>
-          <div className="text-[10px] text-[#4b5563] uppercase">Available Budget</div>
-          <div className="text-xl font-bold text-[#a855f7] font-mono">$2,500M</div>
+        <div className="card p-4 text-center stat-card" style={{ '--accent-color': '#b91c1c' } as React.CSSProperties}>
+          <div className="text-[10px] text-zinc-400 uppercase">Available Budget</div>
+          <div className="text-xl font-bold text-[#d4bc89] font-mono">${budgetM.toLocaleString()}M</div>
         </div>
       </div>
 
       {/* Tabs */}
       <div className="flex flex-wrap gap-4 items-center justify-between">
         <div className="flex gap-2">
-          {([['catalog', '📦 Catalog'], ['owned', '🗂️ My Systems'], ['tech', '🔬 Tech Tree']] as const).map(([t, label]) => (
-            <button key={t} onClick={() => setTab(t)} className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-              tab === t ? 'bg-[#00ff88]/15 text-[#00ff88] border border-[#00ff88]/30' : 'text-[#6b7280] hover:text-white'
+          {([['catalog', 'Catalog'], ['owned', `My Systems (${totalOwned})`], ['tech', 'Tech Tree']] as const).map(([t, label]) => (
+            <button key={t} onClick={() => setTab(t)} className={`px-4 py-2 rounded-lg text-sm font-medium transition-all cursor-pointer ${
+              tab === t ? 'bg-[#c8a96a]/15 text-[#d4bc89] border border-[#c8a96a]/35' : 'text-zinc-400 hover:text-white'
             }`}>{label}</button>
           ))}
         </div>
 
         {/* Section Tabs */}
         {(tab === 'catalog' || tab === 'owned') && (
-          <div className="flex gap-1 bg-white/[0.02] border border-white/5 p-0.5 rounded-lg">
+          <div className="flex flex-wrap gap-1 bg-white/[0.02] border border-white/5 p-0.5 rounded-lg">
             {Object.keys(COUNTRY_META).map(cid => {
               const meta = COUNTRY_META[cid as keyof typeof COUNTRY_META];
               return (
                 <button
                   key={cid}
                   onClick={() => setCountryTab(cid)}
-                  className={`px-3 py-1 rounded text-[11px] font-bold transition-all ${
+                  className={`px-3 py-1 rounded text-[11px] font-bold transition-all cursor-pointer ${
                     countryTab === cid
-                      ? 'bg-white/10 text-white shadow-sm'
-                      : 'text-[#6b7280] hover:text-white'
+                      ? 'bg-[#c8a96a]/20 text-[#e4cf9f] border border-[#c8a96a]/35 shadow-sm'
+                      : 'text-zinc-400 hover:text-white'
                   }`}
                 >
                   {meta.flag} {meta.label}
@@ -1127,30 +1227,47 @@ export default function ProcurementPage() {
       {/* Catalog */}
       {tab === 'catalog' && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 animate-fade-in-up">
-          {displayCatalog.map(sys => (
-            <div key={sys.id} className="card p-5">
-              <div className="flex justify-between items-start mb-3">
-                <div>
-                  <h3 className="text-sm font-bold text-white">{sys.name}</h3>
-                  <span className="badge text-[9px] mt-1" style={{ backgroundColor: `${sys.color}22`, color: sys.color, border: `1px solid ${sys.color}44` }}>{sys.category.replace('_', ' ')}</span>
+          {displayCatalog.map(sys => {
+            const upgradeCost = Math.max(5, Math.round(sys.cost * 0.25));
+            return (
+              <div key={sys.id} className="card p-5">
+                <div className="flex justify-between items-start mb-3">
+                  <div>
+                    <h3 className="text-sm font-bold text-white">{sys.name}</h3>
+                    <span className="badge text-[9px] mt-1" style={{ backgroundColor: `${sys.color}22`, color: sys.color, border: `1px solid ${sys.color}44` }}>{sys.category.replace('_', ' ')}</span>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-lg font-bold text-emerald-400 font-mono">${sys.cost}M</div>
+                    <div className="text-[10px] text-zinc-400">+${sys.maintenance}M/yr</div>
+                  </div>
                 </div>
-                <div className="text-right">
-                  <div className="text-lg font-bold text-[#00ff88] font-mono">${sys.cost}M</div>
-                  <div className="text-[10px] text-[#4b5563]">+${sys.maintenance}M/yr</div>
+                <div className="grid grid-cols-2 gap-2 text-xs mb-3">
+                  <div><span className="text-zinc-400">Range:</span> <span className="font-mono text-zinc-100">{sys.range}km</span></div>
+                  <div><span className="text-zinc-400">Accuracy:</span> <span className="font-mono text-zinc-100">{sys.accuracy}%</span></div>
+                  <div><span className="text-zinc-400">Owned:</span> <span className="font-mono text-emerald-400">{sys.owned}</span></div>
+                  <div><span className="text-zinc-400">Tier:</span> <span className="font-mono text-[#d4bc89]">L{sys.level}/{sys.maxLevel}</span></div>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={budgetM < sys.cost}
+                    onClick={() => handlePurchase(sys.id)}
+                    className="btn-primary text-xs py-1.5 flex-1 disabled:opacity-40"
+                  >
+                    Purchase (${sys.cost}M)
+                  </button>
+                  <button
+                    type="button"
+                    disabled={sys.owned <= 0 || sys.level >= sys.maxLevel || budgetM < upgradeCost}
+                    onClick={() => handleUpgrade(sys.id)}
+                    className="btn-secondary text-xs py-1.5 flex-1 disabled:opacity-40"
+                  >
+                    {sys.level >= sys.maxLevel ? 'Max Tier' : `Upgrade ($${upgradeCost}M)`}
+                  </button>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-2 text-xs mb-3">
-                <div><span className="text-[#4b5563]">Range:</span> <span className="font-mono text-[#e5e7eb]">{sys.range}km</span></div>
-                <div><span className="text-[#4b5563]">Accuracy:</span> <span className="font-mono text-[#e5e7eb]">{sys.accuracy}%</span></div>
-                <div><span className="text-[#4b5563]">Owned:</span> <span className="font-mono text-[#e5e7eb]">{sys.owned}</span></div>
-                <div><span className="text-[#4b5563]">Max Level:</span> <span className="font-mono text-[#e5e7eb]">{sys.maxLevel}</span></div>
-              </div>
-              <div className="flex gap-2">
-                <button className="btn-primary text-xs py-1.5 flex-1">Purchase</button>
-                <button className="btn-secondary text-xs py-1.5 flex-1">Upgrade</button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -1158,15 +1275,16 @@ export default function ProcurementPage() {
       {tab === 'owned' && (
         <div className="card overflow-hidden animate-fade-in-up">
           <table className="data-table">
-            <thead><tr><th>System</th><th>Category</th><th>Owned</th><th>Total Cost</th><th>Yearly Maintenance</th><th>Status</th></tr></thead>
+            <thead><tr><th>System</th><th>Category</th><th>Owned</th><th>Tier</th><th>Total Cost</th><th>Yearly Maint</th><th>Status</th></tr></thead>
             <tbody>
-              {displayCatalog.filter(c => c.owned > 0).map(sys => (
+              {catalogState.filter(c => c.owned > 0).map(sys => (
                 <tr key={sys.id}>
                   <td className="font-medium text-white">{sys.name}</td>
                   <td><span className="badge text-[10px]" style={{ backgroundColor: `${sys.color}22`, color: sys.color, border: `1px solid ${sys.color}44` }}>{sys.category.replace('_', ' ')}</span></td>
                   <td className="font-mono">{sys.owned}</td>
-                  <td className="font-mono text-[#00ff88]">${(sys.cost * sys.owned).toFixed(1)}M</td>
-                  <td className="font-mono text-[#f59e0b]">${(sys.maintenance * sys.owned).toFixed(1)}M</td>
+                  <td className="font-mono text-[#d4bc89]">L{sys.level}</td>
+                  <td className="font-mono text-emerald-400">${(sys.cost * sys.owned).toFixed(1)}M</td>
+                  <td className="font-mono text-[#c8a96a]">${(sys.maintenance * sys.owned).toFixed(1)}M</td>
                   <td><span className="badge badge-green text-[10px]">OPERATIONAL</span></td>
                 </tr>
               ))}
@@ -1178,25 +1296,36 @@ export default function ProcurementPage() {
       {/* Tech Tree */}
       {tab === 'tech' && (
         <div className="space-y-4 animate-fade-in-up">
-          {TECH_TREE.map((level, i) => (
-            <div key={level.level} className={`card p-5 ${!level.unlocked ? 'opacity-50' : ''}`}>
+          {techState.map((level, i) => (
+            <div key={level.level} className={`card p-5 ${!level.unlocked ? 'opacity-70' : ''}`}>
               <div className="flex items-center gap-4">
                 <div className={`w-12 h-12 rounded-xl flex items-center justify-center text-lg font-bold ${
-                  level.unlocked ? 'bg-gradient-to-br from-[#00ff88]/20 to-[#00b4d8]/20 text-[#00ff88]' : 'bg-[#1f2937] text-[#4b5563]'
+                  level.unlocked ? 'bg-gradient-to-br from-emerald-500/20 to-[#c8a96a]/20 text-emerald-400 border border-emerald-500/30' : 'bg-zinc-900 text-zinc-500 border border-white/10'
                 }`}>
-                  {level.unlocked ? `L${level.level}` : '🔒'}
+                  L{level.level}
                 </div>
                 <div className="flex-1">
                   <h3 className="text-sm font-bold" style={{ color: level.color }}>{level.name}</h3>
                   <div className="flex flex-wrap gap-1 mt-1">
                     {level.systems.map(sys => (
-                      <span key={sys} className="text-[10px] px-2 py-0.5 rounded bg-white/[0.04] text-[#9ca3af]">{sys}</span>
+                      <span key={sys} className="text-[10px] px-2 py-0.5 rounded bg-white/[0.04] text-zinc-300">{sys}</span>
                     ))}
                   </div>
                 </div>
-                {!level.unlocked && <button className="btn-secondary text-xs">Research — $100M</button>}
+                {!level.unlocked ? (
+                  <button
+                    type="button"
+                    disabled={budgetM < 100}
+                    onClick={() => handleResearchTech(level.level)}
+                    className="btn-primary text-xs disabled:opacity-40"
+                  >
+                    Research — $100M
+                  </button>
+                ) : (
+                  <span className="text-[10px] font-mono text-emerald-400 font-bold">UNLOCKED</span>
+                )}
               </div>
-              {i < TECH_TREE.length - 1 && <div className="ml-6 mt-3 w-px h-4 bg-white/10" />}
+              {i < techState.length - 1 && <div className="ml-6 mt-3 w-px h-4 bg-white/10" />}
             </div>
           ))}
         </div>

@@ -46,9 +46,9 @@ export default function CockpitHUD({
     }
     if (sensorMode === 'crt') {
       return {
-        hudColor: 'text-cyan-300',
-        hudGlow: 'drop-shadow-[0_0_8px_#22d3ee]',
-        hudBorder: 'border-cyan-500/50',
+        hudColor: 'text-amber-300',
+        hudGlow: 'drop-shadow-[0_0_8px_#f59e0b]',
+        hudBorder: 'border-amber-500/50',
         isNightVision: false,
         isFlir: false,
         isCrt: true
@@ -74,7 +74,7 @@ export default function CockpitHUD({
         <div className="absolute inset-0 bg-emerald-950/20 mix-blend-color pointer-events-none border-[12px] border-black/40 rounded-3xl" />
       )}
       {isFlir && (
-        <div className="absolute inset-0 bg-indigo-950/25 mix-blend-color pointer-events-none border-[12px] border-black/50 rounded-3xl" />
+        <div className="absolute inset-0 bg-amber-950/25 mix-blend-color pointer-events-none border-[12px] border-black/50 rounded-3xl" />
       )}
       {isCrt && (
         <div
@@ -153,7 +153,7 @@ export default function CockpitHUD({
       <div className="absolute left-8 top-1/2 -translate-y-1/2 flex flex-col items-start gap-1 p-3 border-l-2 border-current bg-slate-950/40 backdrop-blur-sm rounded-r-xl">
         <div className="text-[10px] text-slate-400 tracking-wider">AIRSPEED</div>
         <div className="text-2xl font-black">{Math.round(aircraft.speedKts)} <span className="text-xs">KTS</span></div>
-        <div className="text-sm font-bold text-sky-400">MACH {aircraft.mach.toFixed(2)}</div>
+        <div className="text-sm font-bold text-amber-400">MACH {aircraft.mach.toFixed(2)}</div>
         <div className="w-20 h-1.5 bg-slate-800 rounded-full mt-1 overflow-hidden">
           <div
             className="h-full bg-current rounded-full"
@@ -166,7 +166,7 @@ export default function CockpitHUD({
       <div className="absolute right-8 top-1/2 -translate-y-1/2 flex flex-col items-end gap-1 p-3 border-r-2 border-current bg-slate-950/40 backdrop-blur-sm rounded-l-xl">
         <div className="text-[10px] text-slate-400 tracking-wider">BARO ALT</div>
         <div className="text-2xl font-black">{altitudeFeet.toLocaleString()} <span className="text-xs">FT</span></div>
-        <div className="text-sm font-bold text-sky-400">{Math.round(aircraft.altitudeM).toLocaleString()} M</div>
+        <div className="text-sm font-bold text-amber-400">{Math.round(aircraft.altitudeM).toLocaleString()} M</div>
         <div className="text-[10px] text-emerald-400 mt-1">RATE: +120 FPM</div>
       </div>
 
@@ -229,14 +229,14 @@ export default function CockpitHUD({
             <span className="text-sm font-bold text-amber-400">HOT • ASTRA-MK1 (4)</span>
           </div>
           <div>
-            <span className="text-slate-500 text-[10px] block">RADAR</span>
-            <span className="text-sm font-bold text-cyan-400">UTTAM AESA (TWS)</span>
+            <span className="text-zinc-500 text-[10px] block">RADAR</span>
+            <span className="text-sm font-bold text-emerald-400">UTTAM AESA (TWS)</span>
           </div>
         </div>
 
         <div className="flex items-center gap-4 text-[11px]">
-          <span className="text-slate-400">IFF: <span className="text-emerald-400">FRIENDLY MODE 5</span></span>
-          <span className="text-slate-400">DATA-LINK: <span className="text-cyan-400">IACCS SECURE</span></span>
+          <span className="text-zinc-400">IFF: <span className="text-emerald-400">FRIENDLY MODE 5</span></span>
+          <span className="text-zinc-400">DATA-LINK: <span className="text-amber-400">IACCS SECURE</span></span>
         </div>
       </div>
     </div>

@@ -6,10 +6,11 @@ import { OrbitControls, Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { InspectorTarget } from './EquipmentInspector';
 import {
-  S400LauncherModel,
+  AirDefenceLauncherModel,
   PhasedArrayRadarModel,
   FighterJetModel,
   BrahMosMissileModel,
+  SubsonicCruiseMissileModel,
   CombatDroneModel,
   SAMInterceptorModel,
   BallisticMissileModel,
@@ -120,7 +121,10 @@ export interface VisualThreat3D {
   };
   x: number;
   y: number;
-  currentAlt?: number; // Real-world computed physical altitude (meters)
+  currentAlt?: number; // Computed vertical flight profile (meters)
+  flownKm?: number;
+  maxRangeKm?: number;
+  fellShort?: boolean;
   targetX?: number;
   targetY?: number;
   progress?: number;
@@ -212,14 +216,17 @@ export function toWorldCoords(
 function Jet3DModel({
   color,
   isReturning = false,
+  variant,
 }: {
   color: string;
   isReturning?: boolean;
+  variant?: 'rafale' | 'su30' | 'tejas' | 'j20' | 'f16';
 }) {
   return (
     <FighterJetModel
-      color={isReturning ? '#475569' : color}
+      color={isReturning ? '#3f3f46' : color}
       isReturning={isReturning}
+      variant={variant}
     />
   );
 }
@@ -240,63 +247,7 @@ function BrahMos3DModel({ color }: { color: string }) {
 // flush ventral turbofan air intake scoop, and cruciform tail fins.
 // -------------------------------------------------------------
 function SubsonicCruise3DModel({ color }: { color: string }) {
-  const flameRef = useRef<THREE.Mesh>(null);
-
-  useFrame((state) => {
-    if (flameRef.current) {
-      flameRef.current.scale.z = 0.82 + Math.sin(state.clock.elapsedTime * 24) * 0.2;
-    }
-  });
-
-  return (
-    <group scale={0.58}>
-      {/* Ogive Aerodynamic Nose Radome (+Z) */}
-      <mesh position={[0, 0, 1.65]} rotation={[Math.PI / 2, 0, 0]}>
-        <coneGeometry args={[0.17, 0.7, 16]} />
-        <meshStandardMaterial color="#f8fafc" metalness={0.8} roughness={0.2} />
-      </mesh>
-
-      {/* Cylindrical Main Fuselage */}
-      <mesh position={[0, 0, 0.3]} rotation={[Math.PI / 2, 0, 0]}>
-        <cylinderGeometry args={[0.17, 0.17, 2.2, 16]} />
-        <meshStandardMaterial color={color || '#ef4444'} metalness={0.7} roughness={0.3} />
-      </mesh>
-
-      {/* High-Aspect Ratio Deployable Glider Wings */}
-      <mesh position={[0, 0.04, 0.4]}>
-        <boxGeometry args={[2.3, 0.025, 0.28]} />
-        <meshStandardMaterial color="#334155" metalness={0.75} roughness={0.3} />
-      </mesh>
-
-      {/* Ventral Turbofan Scoop Air Intake (Underneath Fuselage) */}
-      <mesh position={[0, -0.18, -0.3]} rotation={[-0.2, 0, 0]}>
-        <boxGeometry args={[0.14, 0.12, 0.45]} />
-        <meshStandardMaterial color="#0f172a" metalness={0.8} />
-      </mesh>
-
-      {/* Aft Inverted-V / Cruciform Tail Fins */}
-      <mesh position={[0, 0, -1.1]}>
-        <boxGeometry args={[0.85, 0.03, 0.28]} />
-        <meshStandardMaterial color="#334155" metalness={0.7} />
-      </mesh>
-      <mesh position={[0, 0.22, -1.1]}>
-        <boxGeometry args={[0.03, 0.45, 0.28]} />
-        <meshStandardMaterial color="#334155" metalness={0.7} />
-      </mesh>
-
-      {/* Turbofan Exhaust Nozzle (-Z) */}
-      <mesh position={[0, 0, -1.35]} rotation={[Math.PI / 2, 0, 0]}>
-        <cylinderGeometry args={[0.13, 0.17, 0.16, 14]} />
-        <meshStandardMaterial color="#0f172a" metalness={0.9} />
-      </mesh>
-
-      {/* Thermal Jet Plume (-Z) */}
-      <mesh ref={flameRef} position={[0, 0, -1.9]} rotation={[-Math.PI / 2, 0, 0]}>
-        <coneGeometry args={[0.12, 1.1, 8]} />
-        <meshBasicMaterial color="#f59e0b" transparent opacity={0.85} />
-      </mesh>
-    </group>
-  );
+  return <SubsonicCruiseMissileModel color={color} />;
 }
 
 // -------------------------------------------------------------
@@ -322,8 +273,8 @@ function Hypersonic3DModel({ color }: { color: string; speed?: number }) {
 // -------------------------------------------------------------
 // 3D MODEL: Combat UAV / Loitering Munition
 // -------------------------------------------------------------
-function Drone3DModel({ color }: { color: string }) {
-  return <CombatDroneModel color={color} />;
+function Drone3DModel({ color, isKamikaze = false }: { color: string; isKamikaze?: boolean }) {
+  return <CombatDroneModel color={color} variant={isKamikaze ? 'kamikaze' : 'ucav'} />;
 }
 
 
@@ -367,21 +318,22 @@ function SAMBattery3D({
         document.body.style.cursor = 'default';
       }}
     >
-      {/* Authentic Military TEL Heavy Launcher Model */}
-      <S400LauncherModel color={sysColor} isDestroyed={isDestroyed} />
+      {/* Authentic Military Air Defence Launcher Model (Akash/Barak/SHORAD/S-400) */}
+      <AirDefenceLauncherModel
+        name={battery.system.name}
+        category={battery.system.category}
+        color={sysColor}
+        isDestroyed={isDestroyed}
+      />
 
-
-      {/* Volumetric 3D Intercept Dome (Semi-transparent hemispherical coverage) */}
+      {/* Volumetric 3D Intercept Dome (Single-pass lightweight translucent overlay) */}
       {!isDestroyed && showRadarDomes && (
         <mesh position={[0, 0, 0]}>
-          <sphereGeometry args={[rangeRadius, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2]} />
-          <meshPhysicalMaterial
+          <sphereGeometry args={[rangeRadius, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2]} />
+          <meshBasicMaterial
             color={sysColor}
-            transmission={0.92}
-            roughness={0.2}
-            metalness={0.1}
             transparent
-            opacity={0.09}
+            opacity={0.035}
             side={THREE.DoubleSide}
             depthWrite={false}
           />
@@ -449,7 +401,7 @@ function RadarTower3D({
   const [worldX, , worldZ] = toWorldCoords(radar.x, radar.y, 0);
   const dishRef = useRef<THREE.Group>(null);
   const sweepFanRef = useRef<THREE.Group>(null);
-  const sysColor = radar.system.color || '#0a84ff';
+  const sysColor = radar.system.color || '#f59e0b';
   const isDestroyed = radar.isDestroyed;
 
   // Real physical radar dome radius scaled to instrumented range (1 km = 0.184 Three.js units)
@@ -487,7 +439,7 @@ function RadarTower3D({
         <group ref={sweepFanRef} position={[0, 1.2, 0]}>
           <mesh position={[0, 0, -radarRadius * 0.5]} rotation={[-Math.PI / 2, 0, 0]}>
             <coneGeometry args={[radarRadius * 0.4, radarRadius, 16, 1, true, 0, 0.8]} />
-            <meshBasicMaterial color="#38bdf8" transparent opacity={0.15} side={THREE.DoubleSide} />
+            <meshBasicMaterial color="#f59e0b" transparent opacity={0.15} side={THREE.DoubleSide} />
           </mesh>
         </group>
       )}
@@ -495,14 +447,11 @@ function RadarTower3D({
       {/* Volumetric 3D Surveillance Radar Dome */}
       {!isDestroyed && showRadarDomes && (
         <mesh position={[0, 0, 0]}>
-          <sphereGeometry args={[radarRadius, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2]} />
-          <meshPhysicalMaterial
-            color="#38bdf8"
-            transmission={0.94}
-            roughness={0.15}
-            metalness={0.1}
+          <sphereGeometry args={[radarRadius, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2]} />
+          <meshBasicMaterial
+            color="#f59e0b"
             transparent
-            opacity={0.10}
+            opacity={0.08}
             side={THREE.DoubleSide}
             depthWrite={false}
           />
@@ -519,18 +468,18 @@ function RadarTower3D({
             }}
             onPointerEnter={() => setHovered(true)}
             onPointerLeave={() => setHovered(false)}
-            className={`pointer-events-auto cursor-pointer select-none inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-slate-950/80 backdrop-blur-md border border-white/12 shadow-[0_2px_8px_rgba(0,0,0,0.6)] whitespace-nowrap transition-all duration-150 active:scale-95 ${
+            className={`pointer-events-auto cursor-pointer select-none inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-zinc-950/95 border border-white/15 shadow-[0_2px_8px_rgba(0,0,0,0.6)] whitespace-nowrap transition-transform duration-150 active:scale-95 ${
               hovered
-                ? 'border-sky-400/80 bg-slate-900/95 scale-105 shadow-sky-500/25'
-                : 'hover:border-sky-400/50 hover:bg-slate-900/90'
+                ? 'border-amber-400/80 bg-zinc-900/95 scale-105 shadow-amber-500/25'
+                : 'hover:border-amber-400/50 hover:bg-zinc-900/90'
             }`}
           >
-            <span className="w-1 h-1 rounded-full bg-sky-400 flex-shrink-0" />
-            <span className="text-[9px] font-sans font-medium text-slate-200 tracking-tight leading-none">
+            <span className="w-1 h-1 rounded-full bg-amber-400 flex-shrink-0" />
+            <span className="text-[9px] font-sans font-medium text-zinc-200 tracking-tight leading-none">
               {hovered ? radar.system.name : formatCallsign(radar.system.name)}
             </span>
             {tagDensity === 'compact' && (
-              <span className="text-[8px] font-mono text-sky-300/90 leading-none">{radar.system.range}km</span>
+              <span className="text-[8px] font-mono text-amber-300/90 leading-none">{radar.system.range}km</span>
             )}
           </div>
         </Html>
@@ -544,11 +493,15 @@ function RadarTower3D({
 // -------------------------------------------------------------
 function Threat3D({
   threat,
+  defaultTargetX = 50,
+  defaultTargetY = 80,
   showTelemetry = true,
   tagDensity = 'compact',
   onSelect,
 }: {
   threat: VisualThreat3D;
+  defaultTargetX?: number;
+  defaultTargetY?: number;
   showTelemetry?: boolean;
   tagDensity?: 'compact' | 'minimal' | 'off';
   onSelect: () => void;
@@ -572,8 +525,8 @@ function Threat3D({
     meshRef.current.position.lerp(new THREE.Vector3(worldX, worldY, worldZ), 0.25);
 
     // Compute heading yaw angle towards target
-    const targetX = threat.targetX ?? 50;
-    const targetY = threat.targetY ?? 80;
+    const targetX = threat.targetX ?? defaultTargetX;
+    const targetY = threat.targetY ?? defaultTargetY;
     const dx = (targetX - 50) * WORLD_SCALE - worldX;
     const dz = (targetY - 50) * WORLD_SCALE - worldZ;
     const heading = Math.atan2(dx, dz);
@@ -628,12 +581,23 @@ function Threat3D({
       }}
     >
       {isBrahMos && (
-        <BrahMos3DModel color={threat.threat.color || '#00b4d8'} />
+        <BrahMos3DModel color={threat.threat.color || '#ea580c'} />
       )}
       {isFighter && (
         <Jet3DModel
           color={threat.threat.color || '#ef4444'}
           isReturning={threat.isReturning}
+          variant={
+            name.includes('j-20')
+              ? 'j20'
+              : name.includes('su-')
+              ? 'su30'
+              : name.includes('tejas')
+              ? 'tejas'
+              : name.includes('jf-17') || name.includes('f-16')
+              ? 'f16'
+              : 'rafale'
+          }
         />
       )}
       {isBallistic && (
@@ -644,18 +608,27 @@ function Threat3D({
       )}
       {isHypersonic && (
         <Hypersonic3DModel
-          color={threat.threat.color || '#0284c7'}
+          color={threat.threat.color || '#ea580c'}
           speed={threat.threat.speed}
         />
       )}
       {isDrone && (
-        <Drone3DModel color={threat.threat.color || '#f59e0b'} />
+        <Drone3DModel
+          color={threat.threat.color || '#f59e0b'}
+          isKamikaze={
+            tType === 'LOITERING_MUNITION' ||
+            name.includes('shahed') ||
+            name.includes('harop') ||
+            name.includes('ch-901') ||
+            name.includes('als-50')
+          }
+        />
       )}
       {!isBrahMos && !isFighter && !isBallistic && !isHypersonic && !isDrone && (
         <SubsonicCruise3DModel color={threat.threat.color || '#ef4444'} />
       )}
 
-      {/* 3D VisionOS Floating Telemetry Micro-Badge */}
+      {/* 3D Tactical Telemetry Micro-Badge */}
       {showTelemetry && tagDensity !== 'off' && !threat.isDead && !threat.isLeaked && (() => {
         const idNum = parseInt(threat.id.replace(/\D/g, '').slice(-2) || '0', 10);
         const staggerY = (idNum % 3) * 0.12;
@@ -670,25 +643,27 @@ function Threat3D({
               }}
               onPointerEnter={() => setHovered(true)}
               onPointerLeave={() => setHovered(false)}
-              className={`pointer-events-auto cursor-pointer select-none inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-slate-950/80 backdrop-blur-md border border-white/12 shadow-[0_2px_8px_rgba(0,0,0,0.6)] whitespace-nowrap transition-all duration-150 active:scale-95 ${
+              className={`pointer-events-auto cursor-pointer select-none inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-zinc-950/95 border border-white/15 shadow-[0_2px_8px_rgba(0,0,0,0.6)] whitespace-nowrap transition-transform duration-150 active:scale-95 ${
                 hovered
-                  ? 'border-red-400/80 bg-slate-900/95 scale-105 shadow-red-500/25'
-                  : 'hover:border-red-400/50 hover:bg-slate-900/90'
+                  ? 'border-red-400/80 bg-zinc-900 scale-105 shadow-red-500/25'
+                  : 'hover:border-red-400/50 hover:bg-zinc-900'
               }`}
             >
               <span
                 className="w-1 h-1 rounded-full flex-shrink-0"
                 style={{ backgroundColor: threat.threat.color || '#ef4444' }}
               />
-              <span className="text-[9px] font-sans font-medium text-slate-200 tracking-tight leading-none">
+              <span className="text-[9px] font-sans font-medium text-zinc-200 tracking-tight leading-none">
                 {hovered ? threat.threat.name : formatCallsign(threat.threat.name)}
               </span>
               {tagDensity === 'compact' && (
-                <span className="text-[8px] font-mono text-sky-300/90 leading-none">M{threat.threat.speed}</span>
+                <span className="text-[8px] font-mono text-amber-300/90 leading-none">M{threat.threat.speed}</span>
               )}
               {hovered && (
-                <span className="text-[7.5px] font-mono text-slate-400 leading-none">
-                  {Math.round(threat.currentAlt ?? threat.threat.altitude)}m
+                <span className="text-[7.5px] font-mono text-zinc-400 leading-none">
+                  {threat.maxRangeKm
+                    ? `${Math.round(threat.flownKm ?? 0)}/${threat.maxRangeKm}km`
+                    : `${Math.round(threat.flownKm ?? 0)}km`}
                 </span>
               )}
             </div>
@@ -746,59 +721,73 @@ function Interceptor3D({
 
   return (
     <group ref={groupRef} scale={0.78}>
-      <SAMInterceptorModel color={interceptor.color || '#38bdf8'} />
+      <SAMInterceptorModel color={interceptor.color || '#22c55e'} />
     </group>
   );
 }
 
 // -------------------------------------------------------------
-// 3D MODEL: Kinetic Intercept Detonation (Double-Shell Shockwave)
+// 3D MODEL: Kinetic Intercept Detonation (Imperative 60fps animation)
 // -------------------------------------------------------------
 function Explosion3D({
   x,
   y,
   alt = 2000,
-  progress,
+  startTime,
 }: {
   x: number;
   y: number;
   alt?: number;
-  progress: number;
+  startTime: number;
 }) {
   const [worldX, worldY, worldZ] = toWorldCoords(x, y, alt);
-  const scale = 0.6 + progress * 6.5;
-  const opacity = Math.max(0, 1 - progress);
+  const ringRef = useRef<THREE.Mesh>(null);
+  const flashRef = useRef<THREE.Mesh>(null);
+  const coreRef = useRef<THREE.Mesh>(null);
+  const groupRef = useRef<THREE.Group>(null);
+
+  useFrame(() => {
+    const progress = Math.min(1, (performance.now() - startTime) / 1200);
+    if (progress >= 1) {
+      if (groupRef.current) groupRef.current.visible = false;
+      return;
+    }
+    const scale = 0.6 + progress * 6.5;
+    const opacity = Math.max(0, 1 - progress);
+    if (ringRef.current) {
+      ringRef.current.scale.setScalar(scale);
+      (ringRef.current.material as THREE.MeshBasicMaterial).opacity = opacity * 0.95;
+    }
+    if (flashRef.current) {
+      flashRef.current.scale.setScalar(scale * 0.75);
+      (flashRef.current.material as THREE.MeshBasicMaterial).opacity = opacity * 0.9;
+    }
+    if (coreRef.current) {
+      coreRef.current.scale.setScalar(scale * 0.4);
+      (coreRef.current.material as THREE.MeshBasicMaterial).opacity = opacity;
+    }
+  });
 
   return (
-    <group position={[worldX, worldY, worldZ]}>
-      {/* Expanding Kinetic Shockwave Ring */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} scale={scale}>
-        <ringGeometry args={[0.8, 1.1, 32]} />
-        <meshBasicMaterial
-          color="#38bdf8"
-          transparent
-          opacity={opacity * 0.95}
-          side={THREE.DoubleSide}
-        />
+    <group ref={groupRef} position={[worldX, worldY, worldZ]}>
+      <mesh ref={ringRef} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0.8, 1.1, 24]} />
+        <meshBasicMaterial color="#f59e0b" transparent opacity={0.95} side={THREE.DoubleSide} />
       </mesh>
-
-      {/* Expanding Detonation Flash Sphere */}
-      <mesh scale={scale * 0.75}>
-        <sphereGeometry args={[0.9, 16, 16]} />
-        <meshBasicMaterial color="#ffffff" transparent opacity={opacity * 0.9} />
+      <mesh ref={flashRef}>
+        <sphereGeometry args={[0.9, 12, 12]} />
+        <meshBasicMaterial color="#ffffff" transparent opacity={0.9} />
       </mesh>
-
-      {/* Secondary Plasma Core */}
-      <mesh scale={scale * 0.4}>
-        <sphereGeometry args={[0.8, 16, 16]} />
-        <meshBasicMaterial color="#f97316" transparent opacity={opacity} />
+      <mesh ref={coreRef}>
+        <sphereGeometry args={[0.8, 12, 12]} />
+        <meshBasicMaterial color="#f97316" transparent opacity={1} />
       </mesh>
     </group>
   );
 }
 
 // -------------------------------------------------------------
-// 3D MODEL: Explosions Manager (Self-animates 3D detonations)
+// 3D MODEL: Explosions Manager (Zero per-frame React re-renders)
 // -------------------------------------------------------------
 function ExplosionsManager({ explosions }: { explosions: Explosion3DData[] }) {
   const [activeList, setActiveList] = useState<
@@ -808,7 +797,8 @@ function ExplosionsManager({ explosions }: { explosions: Explosion3DData[] }) {
   useEffect(() => {
     const now = performance.now();
     setActiveList((prev) => {
-      const existingIds = new Set(prev.map((e) => e.id));
+      const stillAlive = prev.filter((e) => now - e.startTime < 1400);
+      const existingIds = new Set(stillAlive.map((e) => e.id));
       const newlyAdded: { id: string; x: number; y: number; alt?: number; startTime: number }[] = [];
 
       explosions.forEach((exp, idx) => {
@@ -824,39 +814,20 @@ function ExplosionsManager({ explosions }: { explosions: Explosion3DData[] }) {
         }
       });
 
-      return newlyAdded.length > 0 ? [...prev, ...newlyAdded] : prev;
+      if (newlyAdded.length === 0 && stillAlive.length === prev.length) return prev;
+      return [...stillAlive, ...newlyAdded];
     });
   }, [explosions]);
 
-  const [renderedList, setRenderedList] = useState<
-    { id: string; x: number; y: number; alt?: number; progress: number }[]
-  >([]);
-
-  useFrame(() => {
-    const now = performance.now();
-    const duration = 1200; // 1.2s explosion lifecycle
-    const current: { id: string; x: number; y: number; alt?: number; progress: number }[] = [];
-
-    activeList.forEach((exp) => {
-      const elapsed = now - exp.startTime;
-      const progress = elapsed / duration;
-      if (progress < 1) {
-        current.push({ id: exp.id, x: exp.x, y: exp.y, alt: exp.alt, progress });
-      }
-    });
-
-    setRenderedList(current);
-  });
-
   return (
     <>
-      {renderedList.map((exp) => (
+      {activeList.map((exp) => (
         <Explosion3D
           key={exp.id}
           x={exp.x}
           y={exp.y}
           alt={exp.alt}
-          progress={exp.progress}
+          startTime={exp.startTime}
         />
       ))}
     </>
@@ -867,15 +838,21 @@ function ExplosionsManager({ explosions }: { explosions: Explosion3DData[] }) {
 // 3D Command HQ Center (Geodesic Sanctuary Dome)
 // -------------------------------------------------------------
 function CommandHQ3D({
+  targetX = 50,
+  targetY = 80,
+  targetName = 'Command HQ',
   showTelemetry = true,
   tagDensity = 'compact',
   onSelect,
 }: {
+  targetX?: number;
+  targetY?: number;
+  targetName?: string;
   showTelemetry?: boolean;
   tagDensity?: 'compact' | 'minimal' | 'off';
   onSelect: () => void;
 }) {
-  const [hqX, , hqZ] = toWorldCoords(50, 80, 0);
+  const [hqX, , hqZ] = toWorldCoords(targetX, targetY, 0);
 
   return (
     <group
@@ -895,19 +872,16 @@ function CommandHQ3D({
       {/* Outer Security Perimeter Ring */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
         <ringGeometry args={[2.2, 2.35, 48]} />
-        <meshBasicMaterial color="#38bdf8" transparent opacity={0.6} side={THREE.DoubleSide} />
+        <meshBasicMaterial color="#22c55e" transparent opacity={0.6} side={THREE.DoubleSide} />
       </mesh>
 
       {/* Kinetic Protection Shield Dome */}
       <mesh position={[0, 0, 0]}>
-        <sphereGeometry args={[4.2, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2]} />
-        <meshPhysicalMaterial
-          color="#38bdf8"
-          transmission={0.88}
-          roughness={0.1}
-          metalness={0.1}
+        <sphereGeometry args={[4.2, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2]} />
+        <meshBasicMaterial
+          color="#22c55e"
           transparent
-          opacity={0.18}
+          opacity={0.11}
           side={THREE.DoubleSide}
           depthWrite={false}
         />
@@ -916,15 +890,15 @@ function CommandHQ3D({
       {/* Geodesic HQ Bunker Core */}
       <mesh position={[0, 0.45, 0]}>
         <sphereGeometry args={[1.3, 20, 16, 0, Math.PI * 2, 0, Math.PI / 2]} />
-        <meshStandardMaterial color="#0284c7" metalness={0.7} roughness={0.3} wireframe />
+        <meshStandardMaterial color="#f59e0b" metalness={0.7} roughness={0.3} wireframe />
       </mesh>
       <mesh position={[0, 0.22, 0]}>
         <cylinderGeometry args={[1.0, 1.25, 0.44, 20]} />
-        <meshStandardMaterial color="#0f172a" metalness={0.8} roughness={0.3} />
+        <meshStandardMaterial color="#18181b" metalness={0.8} roughness={0.3} />
       </mesh>
       <mesh position={[0, 0.8, 0]}>
         <sphereGeometry args={[0.26, 16, 16]} />
-        <meshBasicMaterial color="#38bdf8" />
+        <meshBasicMaterial color="#22c55e" />
       </mesh>
 
       {/* 3D Telemetry Micro-Badge for Command HQ */}
@@ -935,10 +909,10 @@ function CommandHQ3D({
               e.stopPropagation();
               onSelect();
             }}
-            className="pointer-events-auto cursor-pointer select-none inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-slate-950/80 backdrop-blur-md border border-white/12 shadow-[0_2px_8px_rgba(0,0,0,0.6)] whitespace-nowrap active:scale-95 hover:border-emerald-400/60 hover:bg-slate-900/90 transition-all duration-150"
+            className="pointer-events-auto cursor-pointer select-none inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-zinc-950/95 border border-white/15 shadow-[0_2px_8px_rgba(0,0,0,0.6)] whitespace-nowrap active:scale-95 hover:border-emerald-400/60 hover:bg-zinc-900 transition-transform duration-150"
           >
             <span className="w-1 h-1 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.8)] animate-pulse flex-shrink-0" />
-            <span className="text-[9px] font-sans font-medium text-slate-200 tracking-tight leading-none">Command HQ</span>
+            <span className="text-[9px] font-sans font-medium text-slate-200 tracking-tight leading-none">{targetName}</span>
             {tagDensity === 'compact' && (
               <span className="text-[8px] font-mono text-emerald-300/90 leading-none">Defended</span>
             )}
@@ -962,18 +936,18 @@ function GroundGrid({ showRangeRings = true }: { showRangeRings?: boolean }) {
         rangeRings.map((radius, idx) => (
           <mesh key={idx} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, 0]}>
             <ringGeometry args={[radius - 0.04, radius + 0.04, 64]} />
-            <meshBasicMaterial color="#38bdf8" transparent opacity={0.25} side={THREE.DoubleSide} />
+            <meshBasicMaterial color="#f59e0b" transparent opacity={0.22} side={THREE.DoubleSide} />
           </mesh>
         ))}
 
       {/* Holographic Tactical Disc Base Plate */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]}>
         <circleGeometry args={[28, 64]} />
-        <meshStandardMaterial color="#060a14" roughness={0.75} metalness={0.35} />
+        <meshStandardMaterial color="#09090b" roughness={0.75} metalness={0.35} />
       </mesh>
 
-      {/* Aerospace Subtle Dark Grid */}
-      <gridHelper args={[54, 28, 0x0284c7, 0x0f1d36]} position={[0, 0.002, 0]} />
+      {/* Aerospace Subtle Gunmetal Grid */}
+      <gridHelper args={[54, 28, 0x5c5342, 0x22252b]} position={[0, 0.002, 0]} />
     </group>
   );
 }
@@ -988,11 +962,13 @@ function CameraDirector({
   threats,
   controlsRef,
   navMode,
+  targetAirbase,
 }: {
   cameraMode: CameraMode;
   threats: VisualThreat3D[];
   controlsRef: any;
   navMode: 'orbit' | 'pan';
+  targetAirbase?: { name: string; x?: number; y?: number } | null;
 }) {
   const { camera } = useThree();
   const prevMode = useRef(cameraMode);
@@ -1018,7 +994,9 @@ function CameraDirector({
       }
     } else if (cameraMode === 'hq') {
       if (!isTransitioning.current) return;
-      const [hqX, , hqZ] = toWorldCoords(50, 80, 0);
+      const targetX = targetAirbase?.x ?? 50;
+      const targetY = targetAirbase?.y ?? 80;
+      const [hqX, , hqZ] = toWorldCoords(targetX, targetY, 0);
       const targetPos = new THREE.Vector3(hqX, 3.2, hqZ + 11);
       const lookAtPos = new THREE.Vector3(hqX, 5.5, hqZ - 18);
       camera.position.lerp(targetPos, 0.06);
@@ -1148,6 +1126,7 @@ export interface Simulation3DViewProps {
   defenders: PlacedDefender3D[];
   interceptors: Interceptor3DData[];
   explosions?: Explosion3DData[];
+  targetAirbase?: { name: string; x?: number; y?: number } | null;
   onSelectTarget: (target: InspectorTarget) => void;
   onSceneReady?: () => void;
 }
@@ -1157,13 +1136,14 @@ export default function Simulation3DView({
   defenders,
   interceptors,
   explosions = [],
+  targetAirbase,
   onSelectTarget,
   onSceneReady,
 }: Simulation3DViewProps) {
   // VisionOS UI Director State
   const [cameraMode, setCameraMode] = useState<CameraMode>('orbit');
   const [navMode, setNavMode] = useState<'orbit' | 'pan'>('orbit');
-  const [showRadarDomes, setShowRadarDomes] = useState(true);
+  const [showRadarDomes, setShowRadarDomes] = useState(false);
   const [showTelemetry, setShowTelemetry] = useState(true);
   const [tagDensity, setTagDensity] = useState<'compact' | 'minimal' | 'off'>('compact');
   const [showRangeRings, setShowRangeRings] = useState(true);
@@ -1207,16 +1187,16 @@ export default function Simulation3DView({
   }, []);
 
   return (
-    <div className="w-full h-[560px] rounded-3xl overflow-hidden relative bg-[#050811] border border-white/10 shadow-[0_24px_54px_rgba(0,0,0,0.7)] select-none">
-      {/* Top Left: VisionOS Tactical Status */}
+    <div className="w-full h-[560px] rounded-3xl overflow-hidden relative bg-[#09090b] border border-white/10 shadow-[0_24px_54px_rgba(0,0,0,0.7)] select-none">
+      {/* Top Left: Tactical Status */}
       <div className="absolute top-3.5 left-3.5 z-10 flex items-center gap-2 pointer-events-none">
-        <span className="text-[11px] font-sans font-medium px-3.5 py-1.5 rounded-full bg-white/[0.08] backdrop-blur-2xl border border-white/15 text-sky-300 flex items-center gap-2 shadow-sm">
-          <span className="w-1.5 h-1.5 rounded-full bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.8)] animate-pulse" />
-          Holographic Aerospace Battlespace
+        <span className="text-[11px] font-sans font-medium px-3.5 py-1.5 rounded-full bg-white/[0.08] backdrop-blur-2xl border border-white/15 text-amber-300 flex items-center gap-2 shadow-sm">
+          <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(245,158,11,0.8)] animate-pulse" />
+          Tactical Aerospace Battlespace
         </span>
       </div>
 
-      {/* Top Right: Apple VisionOS Camera Director & Layer Toggles */}
+      {/* Top Right: Camera Director & Layer Toggles */}
       <div className="absolute top-3.5 right-3.5 z-10 flex items-center gap-2">
         {/* Camera Preset Segmented Control */}
         <div className="flex items-center gap-1 p-1 rounded-full bg-black/60 backdrop-blur-2xl border border-white/15 shadow-lg">
@@ -1234,8 +1214,8 @@ export default function Simulation3DView({
               onClick={() => setCameraMode(mode.key)}
               className={`px-2.5 py-1 rounded-full text-[10px] font-sans font-medium transition-all duration-150 cursor-pointer active:scale-95 ${
                 cameraMode === mode.key
-                  ? 'bg-sky-500 text-white shadow-sm font-semibold'
-                  : 'text-slate-300 hover:text-white hover:bg-white/10'
+                  ? 'bg-amber-500 text-zinc-950 shadow-sm font-semibold'
+                  : 'text-zinc-300 hover:text-white hover:bg-white/10'
               }`}
             >
               {mode.label}
@@ -1255,13 +1235,12 @@ export default function Simulation3DView({
             }}
             className={`px-2.5 py-1 rounded-full text-[10px] font-sans font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
               tagDensity === 'compact'
-                ? 'bg-sky-500/20 text-sky-300 border border-sky-400/40'
+                ? 'bg-amber-500/20 text-amber-300 border border-amber-400/40'
                 : tagDensity === 'minimal'
-                ? 'bg-purple-500/20 text-purple-300 border border-purple-400/40'
-                : 'text-slate-500'
+                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
+                : 'text-zinc-500'
             }`}
           >
-            <span>🏷️</span>
             <span>{tagDensity === 'compact' ? 'Tags: Compact' : tagDensity === 'minimal' ? 'Tags: Mini' : 'Tags: Off'}</span>
           </button>
         </div>
@@ -1272,28 +1251,28 @@ export default function Simulation3DView({
             type="button"
             title="Toggle 3D Radar Domes"
             onClick={() => setShowRadarDomes((v) => !v)}
-            className={`w-7 h-7 rounded-full flex items-center justify-center text-xs transition-all cursor-pointer ${
-              showRadarDomes ? 'bg-sky-500/20 text-sky-300 border border-sky-400/40' : 'text-slate-500'
+            className={`px-2 h-7 rounded-full flex items-center justify-center text-[10px] font-mono transition-all cursor-pointer ${
+              showRadarDomes ? 'bg-amber-500/20 text-amber-300 border border-amber-400/40' : 'text-zinc-500'
             }`}
           >
-            📡
+            Domes
           </button>
           <button
             type="button"
             title="Toggle Defense Rings"
             onClick={() => setShowRangeRings((v) => !v)}
-            className={`w-7 h-7 rounded-full flex items-center justify-center text-xs transition-all cursor-pointer ${
-              showRangeRings ? 'bg-sky-500/20 text-sky-300 border border-sky-400/40' : 'text-slate-500'
+            className={`px-2 h-7 rounded-full flex items-center justify-center text-[10px] font-mono transition-all cursor-pointer ${
+              showRangeRings ? 'bg-amber-500/20 text-amber-300 border border-amber-400/40' : 'text-zinc-500'
             }`}
           >
-            🎯
+            Rings
           </button>
         </div>
       </div>
 
-      {/* Floating Apple VisionOS Glass Navigation Capsule (Bottom Right) */}
+      {/* Floating Glass Navigation Capsule (Bottom Right) */}
       <div className="absolute bottom-3.5 right-3.5 z-10 flex flex-col items-end gap-2">
-        <div className="p-1.5 rounded-2xl bg-slate-950/80 backdrop-blur-2xl border border-white/15 shadow-2xl flex items-center gap-2">
+        <div className="p-1.5 rounded-2xl bg-zinc-950/85 backdrop-blur-2xl border border-white/15 shadow-2xl flex items-center gap-2">
           {/* Mode Switcher */}
           <div className="flex items-center gap-1 bg-white/5 p-1 rounded-xl">
             <button
@@ -1302,11 +1281,11 @@ export default function Simulation3DView({
               title="Rotate / Orbit Camera"
               className={`px-2 py-1 rounded-lg text-xs font-medium transition-all ${
                 navMode === 'orbit'
-                  ? 'bg-sky-500 text-white shadow-sm font-semibold'
-                  : 'text-slate-400 hover:text-white hover:bg-white/10'
+                  ? 'bg-amber-500 text-zinc-950 shadow-sm font-semibold'
+                  : 'text-zinc-400 hover:text-white hover:bg-white/10'
               }`}
             >
-              🔄 Rotate
+              Rotate
             </button>
             <button
               type="button"
@@ -1314,11 +1293,11 @@ export default function Simulation3DView({
               title="Pan / Move Freely"
               className={`px-2 py-1 rounded-lg text-xs font-medium transition-all ${
                 navMode === 'pan'
-                  ? 'bg-sky-500 text-white shadow-sm font-semibold'
-                  : 'text-slate-400 hover:text-white hover:bg-white/10'
+                  ? 'bg-amber-500 text-zinc-950 shadow-sm font-semibold'
+                  : 'text-zinc-400 hover:text-white hover:bg-white/10'
               }`}
             >
-              ✋ Pan
+              Pan
             </button>
           </div>
 
@@ -1400,6 +1379,7 @@ export default function Simulation3DView({
       </div>
 
       <Canvas
+        dpr={[1, 1.5]}
         camera={{ position: [0, 24, 28], fov: 44 }}
         gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
         onCreated={() => {
@@ -1408,14 +1388,14 @@ export default function Simulation3DView({
       >
         <Suspense fallback={null}>
           <SceneReadyNotifier onReady={onSceneReady} />
-          <color attach="background" args={['#050811']} />
-          <fog attach="fog" args={['#050811', 55, 130]} />
+          <color attach="background" args={['#09090b']} />
+          <fog attach="fog" args={['#09090b', 55, 130]} />
 
-          {/* Cinematic VisionOS Lighting */}
+          {/* Tactical Lighting */}
           <ambientLight intensity={0.9} />
-          <directionalLight position={[18, 32, 22]} intensity={2.2} />
-          <directionalLight position={[-20, 16, -20]} intensity={1.2} color="#38bdf8" />
-          <pointLight position={[0, 8, 0]} intensity={1.4} color="#38bdf8" distance={36} />
+          <directionalLight position={[18, 32, 22]} intensity={2.2} color="#fffbeb" />
+          <directionalLight position={[-20, 16, -20]} intensity={1.2} color="#f59e0b" />
+          <pointLight position={[0, 8, 0]} intensity={1.4} color="#f59e0b" distance={36} />
 
           {/* Camera Director Controller */}
           <CameraDirector
@@ -1423,6 +1403,7 @@ export default function Simulation3DView({
             threats={threats}
             controlsRef={controlsRef}
             navMode={navMode}
+            targetAirbase={targetAirbase}
           />
 
           {/* 60fps Free-Flight Gliding Controller */}
@@ -1431,18 +1412,21 @@ export default function Simulation3DView({
           {/* Ground Grid & Defense Base */}
           <GroundGrid showRangeRings={showRangeRings} />
 
-          {/* Command Sector HQ */}
+          {/* Command Sector HQ / Defended Airbase */}
           <CommandHQ3D
+            targetX={targetAirbase?.x ?? 50}
+            targetY={targetAirbase?.y ?? 80}
+            targetName={targetAirbase?.name || 'Command HQ'}
             showTelemetry={showTelemetry}
             tagDensity={tagDensity}
             onSelect={() =>
               onSelectTarget({
                 id: 'command-hq',
-                name: 'Command HQ Sector',
+                name: targetAirbase?.name ? `${targetAirbase.name} (Command Sector)` : 'Command HQ Sector',
                 type: 'DEFENDER',
                 category: 'STRATEGIC_ASSET',
                 status: 'DEFENDED PERIMETER',
-                description: 'Integrated Air Defense Command Center and Strategic Defense Sector.',
+                description: `Primary Strategic Defended Asset: ${targetAirbase?.name || 'Command HQ Sector'}. Integrated air defense umbrella guarding national airspace assets.`,
               })
             }
           />
@@ -1503,6 +1487,8 @@ export default function Simulation3DView({
             <Threat3D
               key={threat.id}
               threat={threat}
+              defaultTargetX={targetAirbase?.x ?? 50}
+              defaultTargetY={targetAirbase?.y ?? 80}
               showTelemetry={showTelemetry}
               tagDensity={tagDensity}
               onSelect={() =>
@@ -1513,10 +1499,11 @@ export default function Simulation3DView({
                   category: threat.threat.type,
                   country: threat.threat.country,
                   speed: threat.threat.speed,
-                  altitude: threat.threat.altitude,
+                  flownKm: threat.flownKm,
+                  maxRangeKm: threat.maxRangeKm,
                   rcs: threat.threat.rcs,
                   cost: threat.threat.cost,
-                  status: threat.isReturning ? 'RETREATING (RTB)' : 'INBOUND PENETRATION',
+                  status: threat.fellShort ? 'RANGE EXHAUSTED (FELL SHORT)' : threat.isReturning ? 'RETREATING (RTB)' : 'INBOUND PENETRATION',
                   description: 'High-threat airborne delivery vehicle locked onto Command Sector.',
                 })
               }

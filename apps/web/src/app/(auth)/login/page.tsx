@@ -43,7 +43,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="card p-7 border-white/[0.1] bg-[#0c1220]/75 backdrop-blur-2xl shadow-[0_20px_50px_rgba(0,0,0,0.7),inset_0_1px_0_0_rgba(255,255,255,0.1)] rounded-3xl">
+    <div className="card p-7 border-white/[0.1] bg-[#121417]/90 backdrop-blur-2xl shadow-[0_20px_50px_rgba(0,0,0,0.7),inset_0_1px_0_0_rgba(255,255,255,0.08)] rounded-3xl">
       <h2 className="text-xs font-semibold text-slate-300 uppercase tracking-widest text-center mb-6 font-sans">
         Personnel Sign In
       </h2>
@@ -87,7 +87,7 @@ export default function LoginPage() {
         <button
           type="submit"
           disabled={loading}
-          className="btn-primary w-full py-2.5 rounded-xl text-xs tracking-wider uppercase font-bold mt-2 shadow-[0_4px_16px_rgba(56,189,248,0.35)]"
+          className="btn-primary w-full py-2.5 rounded-xl text-xs tracking-wider uppercase font-bold mt-2 shadow-[0_4px_16px_rgba(200,169,106,0.25)]"
         >
           {loading ? (
             <span className="w-4 h-4 rounded-full border-2 border-slate-900 border-t-transparent animate-spin" />
@@ -97,15 +97,15 @@ export default function LoginPage() {
         </button>
       </form>
 
-      <div className="mt-5 flex items-center justify-between text-xs text-slate-400">
+      <div className="mt-5 flex items-center justify-between text-xs text-zinc-400">
         <button
           type="button"
           onClick={handleDemoAccess}
-          className="hover:text-sky-400 transition-colors underline"
+          className="hover:text-[#d4bc89] transition-colors underline"
         >
           Request Guest Pass
         </button>
-        <Link href="/register" className="text-sky-400 hover:text-sky-300 font-medium hover:underline">
+        <Link href="/register" className="text-[#c8a96a] hover:text-[#d4bc89] font-medium hover:underline">
           Register Cadet
         </Link>
       </div>

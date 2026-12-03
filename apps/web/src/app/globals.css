@@ -4,27 +4,27 @@
 @import "tailwindcss";
 
 @theme {
-  /* ---- Apple Dark Mode Canvas & Materials ---- */
-  --color-bg-primary: #07090e;
-  --color-bg-secondary: #0e1320;
-  --color-bg-tertiary: #141c2e;
-  --color-bg-elevated: #1b253d;
+  /* ---- Military Gunmetal Obsidian & Pale Brass Accents ---- */
+  --color-bg-primary: #0b0c0e;
+  --color-bg-secondary: #121417;
+  --color-bg-tertiary: #191b1f;
+  --color-bg-elevated: #22252b;
+
+  /* ---- Restrained Tactical Palette ---- */
+  --color-ops-green: #5c8a58;
+  --color-ops-green-dim: #466e43;
+  --color-ops-green-muted: rgba(92, 138, 88, 0.14);
+
+  --color-tactical-blue: #c8a96a;
+  --color-tactical-blue-dim: #a6894e;
+  --color-tactical-blue-muted: rgba(200, 169, 106, 0.14);
+  --color-tactical-cyan: #a3a89a;
+  --color-tactical-cyan-muted: rgba(163, 168, 154, 0.14);
   
-  /* ---- Apple Vibrant Accent System ---- */
-  --color-ops-green: #30d158;
-  --color-ops-green-dim: #28cd41;
-  --color-ops-green-muted: rgba(48, 209, 88, 0.12);
-  
-  --color-tactical-blue: #0a84ff;
-  --color-tactical-blue-dim: #0071e3;
-  --color-tactical-blue-muted: rgba(10, 132, 255, 0.12);
-  --color-tactical-cyan: #38bdf8;
-  --color-tactical-cyan-muted: rgba(56, 189, 248, 0.12);
-  
-  --color-alert-amber: #ff9f0a;
-  --color-alert-amber-muted: rgba(255, 159, 10, 0.12);
-  --color-alert-red: #ff453a;
-  --color-alert-red-muted: rgba(255, 69, 58, 0.12);
+  --color-alert-amber: #c8a96a;
+  --color-alert-amber-muted: rgba(200, 169, 106, 0.14);
+  --color-alert-red: #dc2626;
+  --color-alert-red-muted: rgba(220, 38, 38, 0.14);
   
   --color-text-primary: #f8fafc;
   --color-text-secondary: #94a3b8;
@@ -32,15 +32,15 @@
   --color-text-dim: #475569;
   
   --color-border-default: rgba(255, 255, 255, 0.08);
-  --color-border-active: rgba(56, 189, 248, 0.35);
+  --color-border-active: rgba(200, 169, 106, 0.38);
   
   /* ---- Category Indicators ---- */
-  --color-cat-long-range: #ff453a;
-  --color-cat-medium-range: #ff9f0a;
-  --color-cat-short-range: #30d158;
-  --color-cat-vshorad: #0a84ff;
-  --color-cat-anti-drone: #bf5af2;
-  --color-cat-radar: #5e5ce6;
+  --color-cat-long-range: #dc2626;
+  --color-cat-medium-range: #c8a96a;
+  --color-cat-short-range: #5c8a58;
+  --color-cat-vshorad: #d4bc89;
+  --color-cat-anti-drone: #a3a89a;
+  --color-cat-radar: #c8a96a;
   
   /* ---- Typography Stacks ---- */
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", system-ui, sans-serif;
@@ -79,10 +79,10 @@ html {
 
 body {
   font-family: var(--font-sans);
-  background-color: #080a0f;
+  background-color: #0b0c0e;
   background-image: 
-    radial-gradient(ellipse 70% 40% at 50% -10%, rgba(56, 189, 248, 0.09), transparent 70%),
-    radial-gradient(circle at 90% 10%, rgba(99, 102, 241, 0.05), transparent 60%);
+    radial-gradient(ellipse 70% 40% at 50% -10%, rgba(200, 169, 106, 0.05), transparent 70%),
+    radial-gradient(circle at 90% 10%, rgba(92, 138, 88, 0.04), transparent 60%);
   color: var(--color-text-primary);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -91,34 +91,37 @@ body {
   letter-spacing: -0.01em;
 }
 
-/* ---- Apple Translucent Materials (WWDC Glassmorphism) ---- */
+/* ---- Tactical Obsidian Glass Materials (GPU-optimized) ---- */
 .glass {
-  background: rgba(16, 20, 32, 0.68);
-  backdrop-filter: blur(28px) saturate(190%);
-  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  background: rgba(16, 18, 21, 0.90);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border: 1px solid rgba(255, 255, 255, 0.09);
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.12), 0 16px 40px -10px rgba(0, 0, 0, 0.55);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.08), 0 16px 40px -10px rgba(0, 0, 0, 0.65);
   border-radius: 20px;
 }
 
 .glass-light {
-  background: rgba(24, 30, 48, 0.62);
-  backdrop-filter: blur(28px) saturate(190%);
-  -webkit-backdrop-filter: blur(28px) saturate(190%);
-  border: 1px solid rgba(255, 255, 255, 0.13);
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.15), 0 16px 44px -10px rgba(0, 0, 0, 0.65);
+  background: rgba(24, 26, 31, 0.88);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.1), 0 16px 44px -10px rgba(0, 0, 0, 0.7);
   border-radius: 20px;
 }
 
-/* ---- Apple Squircle Card ---- */
+/* ---- Obsidian Armored Card ---- */
 .card {
-  background: rgba(16, 20, 32, 0.68);
-  backdrop-filter: blur(28px) saturate(190%);
-  -webkit-backdrop-filter: blur(28px) saturate(190%);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(17, 19, 23, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 20px;
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.1), 0 12px 36px -8px rgba(0, 0, 0, 0.55);
-  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.07), 0 10px 28px -8px rgba(0, 0, 0, 0.55);
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.18s ease, box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.perf-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 300px;
 }
 
 .card:hover {
@@ -130,8 +133,8 @@ body {
 }
 
 .card-interactive:hover {
-  border-color: rgba(56, 189, 248, 0.35);
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.14), 0 12px 32px -4px rgba(0, 0, 0, 0.6), 0 0 24px -4px rgba(56, 189, 248, 0.15);
+  border-color: rgba(200, 169, 106, 0.42);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.12), 0 12px 32px -4px rgba(0, 0, 0, 0.65), 0 0 22px -4px rgba(200, 169, 106, 0.16);
   transform: translateY(-2px);
 }
 
@@ -140,16 +143,16 @@ body {
   transition: transform 100ms ease-out;
 }
 
-/* ---- Apple Buttons (Instant pointer-down feedback & springs) ---- */
+/* ---- Tactical Primary Buttons (Muted Brushed Champagne Brass) ---- */
 .btn-primary {
-  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
-  color: #041019;
-  font-weight: 600;
+  background: linear-gradient(180deg, #cbb077 0%, #a58952 100%);
+  color: #0b0c0e;
+  font-weight: 700;
   padding: 7px 16px;
   border-radius: 10px;
   transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), filter 0.15s ease, box-shadow 0.15s ease;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.4), 0 2px 8px rgba(2, 132, 199, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.35), 0 2px 10px rgba(0, 0, 0, 0.45);
   cursor: pointer;
   font-size: 12px;
   letter-spacing: -0.01em;
@@ -162,7 +165,7 @@ body {
 
 .btn-primary:hover {
   filter: brightness(1.08);
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.5), 0 4px 14px rgba(2, 132, 199, 0.45);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.45), 0 4px 16px rgba(200, 169, 106, 0.32);
 }
 
 .btn-primary:active {
@@ -250,46 +253,44 @@ body {
 }
 
 .badge-cyan {
-  background: rgba(56, 189, 248, 0.14);
-  color: #38bdf8;
-  border: 1px solid rgba(56, 189, 248, 0.28);
+  background: rgba(200, 169, 106, 0.14);
+  color: #c8a96a;
+  border: 1px solid rgba(200, 169, 106, 0.32);
 }
 
 .badge-amber {
-  background: rgba(255, 159, 10, 0.14);
-  color: #ff9f0a;
-  border: 1px solid rgba(255, 159, 10, 0.28);
+  background: rgba(200, 169, 106, 0.14);
+  color: #d4bc89;
+  border: 1px solid rgba(200, 169, 106, 0.3);
 }
 
 .badge-red {
-  background: rgba(255, 69, 58, 0.14);
-  color: #ff453a;
-  border: 1px solid rgba(255, 69, 58, 0.28);
+  background: rgba(220, 38, 38, 0.14);
+  color: #f87171;
+  border: 1px solid rgba(220, 38, 38, 0.3);
 }
 
 .badge-purple {
-  background: rgba(191, 90, 242, 0.14);
-  color: #bf5af2;
-  border: 1px solid rgba(191, 90, 242, 0.28);
+  background: rgba(163, 168, 154, 0.14);
+  color: #d4d4d8;
+  border: 1px solid rgba(163, 168, 154, 0.28);
 }
 
 .badge-indigo {
-  background: rgba(94, 92, 230, 0.14);
-  color: #818cf8;
-  border: 1px solid rgba(94, 92, 230, 0.28);
+  background: rgba(200, 169, 106, 0.12);
+  color: #c8a96a;
+  border: 1px solid rgba(200, 169, 106, 0.28);
 }
 
-/* ---- Apple Stat Card (macOS Activity / System Monitor) ---- */
+/* ---- Tactical Stat Card ---- */
 .stat-card {
   position: relative;
   overflow: hidden;
   border-radius: 16px;
-  background: rgba(14, 19, 32, 0.72);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  background: rgba(17, 19, 23, 0.94);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.08), 0 6px 20px -4px rgba(0, 0, 0, 0.4);
-  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, box-shadow 0.25s ease;
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.06), 0 6px 20px -4px rgba(0, 0, 0, 0.45);
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.18s ease, box-shadow 0.22s ease;
 }
 
 .stat-card::before {
@@ -299,21 +300,20 @@ body {
   left: 0;
   right: 0;
   height: 2.5px;
-  background: var(--accent-color, #38bdf8);
+  background: var(--accent-color, #c8a96a);
   opacity: 0.85;
-  box-shadow: 0 0 10px var(--accent-color, #38bdf8);
+  box-shadow: 0 0 10px var(--accent-color, #c8a96a);
 }
 
-/* ---- Apple Segmented Control ---- */
+/* ---- Segmented Control ---- */
 .segmented-control {
   display: inline-flex;
   align-items: center;
-  background: rgba(8, 12, 20, 0.75);
+  background: rgba(14, 16, 20, 0.94);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 12px;
   padding: 3px;
   gap: 2px;
-  backdrop-filter: blur(12px);
 }
 
 .segmented-btn {
@@ -345,7 +345,7 @@ body {
 
 /* ---- Form Fields ---- */
 .input-field {
-  background: rgba(8, 12, 22, 0.75);
+  background: rgba(14, 16, 20, 0.94);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 10px;
   padding: 8px 14px;
@@ -354,13 +354,12 @@ body {
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   width: 100%;
   font-family: var(--font-sans);
-  backdrop-filter: blur(10px);
 }
 
 .input-field:focus {
   outline: none;
-  border-color: rgba(56, 189, 248, 0.5);
-  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
+  border-color: rgba(200, 169, 106, 0.55);
+  box-shadow: 0 0 0 3px rgba(200, 169, 106, 0.18);
 }
 
 .input-field::placeholder {
@@ -376,7 +375,7 @@ select.input-field {
 }
 
 select.input-field option {
-  background: #0f1523;
+  background: #14161a;
   color: #f8fafc;
 }
 
@@ -451,8 +450,7 @@ input[type="range"]::-webkit-slider-thumb:active {
 }
 
 .data-table th {
-  background: rgba(20, 28, 46, 0.55);
-  backdrop-filter: blur(12px);
+  background: rgba(24, 26, 31, 0.94);
   padding: 10px 14px;
   text-align: left;
   font-size: 11px;
@@ -474,7 +472,7 @@ input[type="range"]::-webkit-slider-thumb:active {
 }
 
 .data-table tbody tr:hover {
-  background: rgba(56, 189, 248, 0.04);
+  background: rgba(200, 169, 106, 0.05);
 }
 
 /* ---- Status Beacon Dots ---- */
@@ -517,7 +515,7 @@ input[type="range"]::-webkit-slider-thumb:active {
   left: 50%;
   transform: translateX(-50%);
   padding: 5px 10px;
-  background: rgba(20, 27, 44, 0.95);
+  background: rgba(18, 20, 23, 0.96);
   backdrop-filter: blur(16px);
   color: #f8fafc;
   font-size: 10.5px;
@@ -548,8 +546,8 @@ input[type="range"]::-webkit-slider-thumb:active {
 }
 
 @keyframes glow-pulse {
-  0%, 100% { box-shadow: 0 0 6px rgba(56, 189, 248, 0.15); }
-  50% { box-shadow: 0 0 16px rgba(56, 189, 248, 0.35); }
+  0%, 100% { box-shadow: 0 0 6px rgba(200, 169, 106, 0.15); }
+  50% { box-shadow: 0 0 16px rgba(200, 169, 106, 0.35); }
 }
 
 @keyframes threat-blink {
@@ -612,13 +610,13 @@ input[type="range"]::-webkit-slider-thumb:active {
 @media (prefers-reduced-transparency: reduce) {
   .glass, .glass-light, .card, .stat-card, header, aside {
     backdrop-filter: none !important;
-    background-color: #0d1220 !important;
+    background-color: #0b0c0e !important;
   }
 }
 
 /* ---- Leaflet God's Eye View Custom Styles ---- */
 .leaflet-container {
-  background-color: #02060f !important;
+  background-color: #0b0c0e !important;
   font-family: inherit;
 }
 
@@ -635,17 +633,17 @@ input[type="range"]::-webkit-slider-thumb:active {
 
 /* Custom dark tactical popup styling */
 .tactical-popup .leaflet-popup-content-wrapper {
-  background: rgba(8, 14, 28, 0.94) !important;
+  background: rgba(14, 16, 19, 0.96) !important;
   backdrop-filter: blur(12px) !important;
-  border: 1px solid rgba(0, 240, 255, 0.3) !important;
+  border: 1px solid rgba(200, 169, 106, 0.35) !important;
   border-radius: 14px !important;
   color: #f8fafc !important;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8), 0 0 15px rgba(0, 240, 255, 0.2) !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8), 0 0 15px rgba(200, 169, 106, 0.15) !important;
   padding: 4px !important;
 }
 .tactical-popup .leaflet-popup-tip {
-  background: rgba(8, 14, 28, 0.94) !important;
-  border: 1px solid rgba(0, 240, 255, 0.3) !important;
+  background: rgba(14, 16, 19, 0.96) !important;
+  border: 1px solid rgba(200, 169, 106, 0.35) !important;
 }
 .tactical-popup .leaflet-popup-close-button {
   color: #94a3b8 !important;

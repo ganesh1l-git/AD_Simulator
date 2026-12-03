@@ -18,7 +18,7 @@ export default function ToastContainer() {
         );
       case 'WARNING':
         return (
-          <div className="w-5 h-5 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center flex-shrink-0 border border-amber-500/30">
+          <div className="w-5 h-5 rounded-full bg-[#c8a96a]/20 text-[#d4bc89] flex items-center justify-center flex-shrink-0 border border-[#c8a96a]/35">
             <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
             </svg>
@@ -34,7 +34,7 @@ export default function ToastContainer() {
         );
       default:
         return (
-          <div className="w-5 h-5 rounded-full bg-sky-500/20 text-sky-400 flex items-center justify-center flex-shrink-0 border border-sky-500/30">
+          <div className="w-5 h-5 rounded-full bg-[#c8a96a]/20 text-[#d4bc89] flex items-center justify-center flex-shrink-0 border border-[#c8a96a]/35">
             <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
@@ -60,8 +60,8 @@ export default function ToastContainer() {
             }}
             onClick={() => removeToast(toast.id)}
             className="pointer-events-auto cursor-pointer group flex items-center gap-3 px-4 py-2.5 rounded-full 
-              bg-[#0a0f1d]/90 backdrop-blur-2xl border border-white/15 
-              shadow-[0_12px_32px_-4px_rgba(0,0,0,0.6),inset_0_1px_0_0_rgba(255,255,255,0.15)]
+              bg-[#0e1013]/95 backdrop-blur-2xl border border-[#c8a96a]/25 
+              shadow-[0_12px_32px_-4px_rgba(0,0,0,0.7),inset_0_1px_0_0_rgba(255,255,255,0.12)]
               hover:border-white/25 active:scale-[0.98] transition-transform"
           >
             {getStatusIcon(toast.type)}

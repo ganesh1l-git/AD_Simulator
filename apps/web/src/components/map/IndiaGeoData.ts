@@ -93,7 +93,7 @@ export const IAF_COMMANDS: IAFCommand[] = [
     name: 'Western Air Command',
     shortName: 'WAC',
     hq: 'Subroto Park, New Delhi',
-    color: '#00f0ff',
+    color: '#22c55e',
     centerLng: 75.8,
     centerLat: 31.5,
     description: 'Premier operational command guarding northern & northwestern airspace from Siachen to Rajasthan.',
@@ -145,51 +145,9 @@ export const IAF_COMMANDS: IAFCommand[] = [
   }
 ];
 
-// Strategic Military Airbases of India
-export interface StrategicAirbase {
-  id: string;
-  name: string;
-  command: string;
-  lat: number;
-  lng: number;
-  elevation: number; // meters
-  squadrons: string;
-  aircraft: string[];
-  runways: string;
-  status: 'OPTIMAL' | 'ELEVATED_ALERT' | 'STANDBY';
-}
-
-export const STRATEGIC_AIRBASES: StrategicAirbase[] = [
-  // Western Command (WAC)
-  { id: 'ambala', name: 'Ambala AFS', command: 'WAC', lat: 30.38, lng: 76.82, elevation: 272, squadrons: 'No. 17 (Golden Arrows), No. 5 (Tuskers)', aircraft: ['Rafale DH/EH', 'SEPECAT Jaguar'], runways: '12R/30L (3,000m)', status: 'OPTIMAL' },
-  { id: 'halwara', name: 'Halwara AFS', command: 'WAC', lat: 30.75, lng: 75.63, elevation: 240, squadrons: 'No. 220 (Desert Tigers), No. 221 (Valiants)', aircraft: ['Su-30MKI'], runways: '13/31 (2,740m)', status: 'OPTIMAL' },
-  { id: 'adampur', name: 'Adampur AFS', command: 'WAC', lat: 31.43, lng: 75.76, elevation: 236, squadrons: 'No. 47 (Black Archers), No. 223 (Tridents)', aircraft: ['MiG-29UPG'], runways: '13/31 (2,745m)', status: 'OPTIMAL' },
-  { id: 'pathankot', name: 'Pathankot AFS', command: 'WAC', lat: 32.23, lng: 75.64, elevation: 310, squadrons: 'No. 26 (Warriors), No. 108 (Hawkeyes)', aircraft: ['MiG-21 Bison', 'AH-64E Apache'], runways: '01/19 (2,745m)', status: 'ELEVATED_ALERT' },
-  { id: 'srinagar', name: 'Srinagar AFS', command: 'WAC', lat: 34.00, lng: 74.80, elevation: 1655, squadrons: 'No. 51 (Sword Arms)', aircraft: ['MiG-21 Bison', 'MiG-29UPG'], runways: '13/31 (3,685m)', status: 'ELEVATED_ALERT' },
-  { id: 'leh', name: 'Leh Kushok Bakula AFS', command: 'WAC', lat: 34.14, lng: 77.55, elevation: 3256, squadrons: 'High-Altitude Fighter Detachments', aircraft: ['Su-30MKI', 'MiG-29UPG'], runways: '07/25 (2,750m)', status: 'ELEVATED_ALERT' },
-  { id: 'bathinda', name: 'Bathinda AFS', command: 'WAC', lat: 30.26, lng: 74.75, elevation: 201, squadrons: 'No. 17 (Oorials)', aircraft: ['MiG-21 Bison', 'AWACS Detachment'], runways: '13/31 (2,800m)', status: 'OPTIMAL' },
-  { id: 'sirsa', name: 'Sirsa AFS', command: 'WAC', lat: 29.58, lng: 75.03, elevation: 208, squadrons: 'No. 21 (Ankush)', aircraft: ['Su-30MKI'], runways: '05/23 (2,740m)', status: 'OPTIMAL' },
-
-  // South Western Command (SWAC)
-  { id: 'jodhpur', name: 'Jodhpur AFS', command: 'SWAC', lat: 26.25, lng: 73.05, elevation: 219, squadrons: 'No. 32 (Thunderbirds), No. 27 (Flaming Arrows)', aircraft: ['Su-30MKI'], runways: '05/23 (2,743m)', status: 'OPTIMAL' },
-  { id: 'jaisalmer', name: 'Jaisalmer AFS', command: 'SWAC', lat: 26.89, lng: 70.86, elevation: 251, squadrons: 'Forward Tactical Operating Base', aircraft: ['Su-30MKI', 'Jaguar'], runways: '04/22 (2,743m)', status: 'OPTIMAL' },
-  { id: 'uttarlai', name: 'Uttarlai (Barmer) AFS', command: 'SWAC', lat: 25.75, lng: 71.48, elevation: 152, squadrons: 'No. 4 (Oorials)', aircraft: ['MiG-21 Bison', 'Su-30MKI'], runways: '02/20 (2,743m)', status: 'OPTIMAL' },
-  { id: 'nal', name: 'Nal (Bikaner) AFS', command: 'SWAC', lat: 28.07, lng: 73.21, elevation: 228, squadrons: 'Underground Hardened Bunkers', aircraft: ['MiG-21 Bison', 'Su-30MKI'], runways: '05/23 (2,745m)', status: 'OPTIMAL' },
-  { id: 'bhuj', name: 'Bhuj AFS', command: 'SWAC', lat: 23.29, lng: 69.67, elevation: 82, squadrons: 'No. 27 (Flaming Arrows)', aircraft: ['MiG-29UPG', 'Su-30MKI'], runways: '05/23 (2,500m)', status: 'OPTIMAL' },
-  { id: 'jamnagar', name: 'Jamnagar AFS', command: 'SWAC', lat: 22.48, lng: 70.01, elevation: 21, squadrons: 'No. 6 (Dragons), No. 28 (First Supersonics)', aircraft: ['Jaguar IM', 'MiG-29'], runways: '06/24 (2,514m)', status: 'OPTIMAL' },
-
-  // Eastern Command (EAC)
-  { id: 'hasimara', name: 'Hasimara AFS', command: 'EAC', lat: 26.70, lng: 89.37, elevation: 104, squadrons: 'No. 101 (Falcons)', aircraft: ['Rafale DH/EH'], runways: '11R/29L (2,740m)', status: 'OPTIMAL' },
-  { id: 'tezpur', name: 'Tezpur AFS', command: 'EAC', lat: 26.71, lng: 92.78, elevation: 73, squadrons: 'No. 2 (Winged Arrows), No. 106 (Lynx)', aircraft: ['Su-30MKI'], runways: '04/22 (2,745m)', status: 'OPTIMAL' },
-  { id: 'chabua', name: 'Chabua AFS', command: 'EAC', lat: 27.46, lng: 95.18, elevation: 107, squadrons: 'No. 102 (Trisonics)', aircraft: ['Su-30MKI'], runways: '05/23 (2,745m)', status: 'OPTIMAL' },
-  { id: 'kalaikunda', name: 'Kalaikunda AFS', command: 'EAC', lat: 22.34, lng: 87.21, elevation: 60, squadrons: 'No. 18 (Flying Bullets)', aircraft: ['Su-30MKI', 'LCA Tejas Mk1'], runways: '13/31 (2,745m)', status: 'OPTIMAL' },
-
-  // Central & Southern Command
-  { id: 'gwalior', name: 'Maharajpur (Gwalior) AFS', command: 'CAC', lat: 26.29, lng: 78.23, elevation: 188, squadrons: 'Tactical Air Combat Development Est. (TACDE)', aircraft: ['Mirage 2000I/TI'], runways: '06/24 (2,743m)', status: 'OPTIMAL' },
-  { id: 'bareilly', name: 'Bareilly AFS', command: 'CAC', lat: 28.42, lng: 79.45, elevation: 172, squadrons: 'No. 8 (Pursoots), No. 24 (Hawks)', aircraft: ['Su-30MKI'], runways: '11/29 (2,745m)', status: 'OPTIMAL' },
-  { id: 'sulur', name: 'Sulur (Coimbatore) AFS', command: 'SAC', lat: 11.01, lng: 77.16, elevation: 381, squadrons: 'No. 45 (Flying Daggers)', aircraft: ['LCA Tejas Mk1'], runways: '05/23 (2,438m)', status: 'OPTIMAL' },
-  { id: 'thanjavur', name: 'Thanjavur AFS', command: 'SAC', lat: 10.72, lng: 79.10, elevation: 77, squadrons: 'No. 222 (Tigersharks)', aircraft: ['Su-30MKI BrahMos-A'], runways: '14/32 (2,800m)', status: 'OPTIMAL' }
-];
+// Strategic Military Airbases of India (82 Verified Bases Dataset)
+export type { StrategicAirbase } from './IndiaAirbasesData';
+export { STRATEGIC_AIRBASES } from './IndiaAirbasesData';
 
 // Major Indian Army Corps HQs & Operational Cantts
 export interface StrategicArmyBase {
@@ -343,7 +301,7 @@ export const STRATEGIC_DEFENCE_SYSTEMS: StrategicDefenceSystem[] = [
     lng: 77.23,
     rangeKm: 800,
     maxAltM: 150000,
-    color: '#00f0ff',
+    color: '#f59e0b',
     radarBand: 'L-Band Active Phased Array (DRDO/Elta)',
     squadron: 'Ballistic Missile Early Warning Wing',
     coLocatedBase: 'NCR Strategic Air Surveillance Station',
@@ -361,7 +319,7 @@ export const STRATEGIC_DEFENCE_SYSTEMS: StrategicDefenceSystem[] = [
     lng: 75.00,
     rangeKm: 400,
     maxAltM: 50000,
-    color: '#00f0ff',
+    color: '#f59e0b',
     radarBand: 'S-Band 4D AESA Radar (BEL/DRDO)',
     squadron: 'IACCS Node Alpha',
     coLocatedBase: 'Barnala Air Surveillance Center',
@@ -379,7 +337,7 @@ export const STRATEGIC_DEFENCE_SYSTEMS: StrategicDefenceSystem[] = [
     lng: 69.80,
     rangeKm: 400,
     maxAltM: 50000,
-    color: '#00f0ff',
+    color: '#f59e0b',
     radarBand: 'S-Band 4D AESA Radar (BEL/DRDO)',
     squadron: 'IACCS Node Bravo',
     coLocatedBase: 'Naliya AFS / Sir Creek Station',

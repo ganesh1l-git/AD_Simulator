@@ -102,10 +102,8 @@ const icons = {
 };
 
 const navItems = [
-  { href: '/', label: 'Command Center', icon: icons.dashboard },
+  { href: '/', label: 'Combat Lobby', icon: icons.dashboard },
   { href: '/encyclopedia', label: 'Encyclopedia', icon: icons.encyclopedia },
-  { href: '/structure', label: 'Force Structure', icon: icons.structure },
-  { href: '/threats', label: 'Threat Catalog', icon: icons.threats },
   { href: '/map', label: 'Strategy Map', icon: icons.map },
   { href: '/simulation/new', label: 'Simulation', icon: icons.simulation },
   { href: '/campaign', label: 'Campaign Ops', icon: icons.campaign },
@@ -127,8 +125,6 @@ export default function Sidebar() {
     // Prioritize high-demand modules immediately
     router.prefetch('/simulation/new');
     router.prefetch('/map');
-    router.prefetch('/threats');
-    router.prefetch('/structure');
     router.prefetch('/encyclopedia');
     router.prefetch('/replay');
 
@@ -151,35 +147,35 @@ export default function Sidebar() {
     <aside
       className={`fixed left-0 top-0 h-full z-40 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]
         ${collapsed ? 'w-[68px]' : 'w-[236px]'}
-        bg-[#07090e]/85 backdrop-blur-2xl -webkit-backdrop-blur-2xl
-        border-r border-white/[0.07]
-        shadow-[4px_0_24px_-4px_rgba(0,0,0,0.5)]`}
+        bg-[#0b0c0e]/92 backdrop-blur-2xl -webkit-backdrop-blur-2xl
+        border-r border-white/[0.08]
+        shadow-[4px_0_24px_-4px_rgba(0,0,0,0.65)]`}
     >
-      {/* Brand Header - macOS Squircle Badge */}
+      {/* Brand Header */}
       <div className="flex items-center gap-3 px-4 h-16 border-b border-white/[0.07]">
-        <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-sky-500/20 via-sky-400/10 to-indigo-500/20 border border-sky-400/30 flex items-center justify-center text-sky-400 font-bold text-xs flex-shrink-0 tracking-wider shadow-[0_0_16px_rgba(56,189,248,0.2),inset_0_1px_0_0_rgba(255,255,255,0.2)]">
+        <div className="w-9 h-9 rounded-xl bg-white/[0.05] border border-[#c8a96a]/35 flex items-center justify-center text-[#c8a96a] font-bold text-xs flex-shrink-0 tracking-wider">
           AD
         </div>
         {!collapsed && (
           <div className="overflow-hidden">
-            <div className="text-xs font-bold text-slate-100 tracking-tight flex items-center gap-1.5">
+            <div className="text-xs font-bold text-zinc-100 tracking-tight flex items-center gap-1.5">
               IADES
-              <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-sky-500/15 text-sky-400 font-semibold border border-sky-500/25">
+              <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-[#c8a96a]/15 text-[#c8a96a] font-semibold border border-[#c8a96a]/30">
                 v2.0
               </span>
             </div>
-            <div className="text-[10px] text-slate-400 truncate tracking-tight">
+            <div className="text-[10px] text-zinc-400 truncate tracking-tight">
               Air Defence Simulator
             </div>
           </div>
         )}
       </div>
 
-      {/* Collapse Toggle - Apple Round Floating Pill */}
+      {/* Collapse Toggle */}
       <button
         onClick={toggleSidebar}
-        className="absolute -right-3 top-[22px] w-6 h-6 rounded-full bg-[#121829] border border-white/20
-          flex items-center justify-center text-slate-400 hover:text-white hover:border-sky-400/50
+        className="absolute -right-3 top-[22px] w-6 h-6 rounded-full bg-[#191b1f] border border-white/20
+          flex items-center justify-center text-zinc-400 hover:text-white hover:border-[#c8a96a]/50
           shadow-md active:scale-90 transition-all duration-150 z-50 cursor-pointer"
         aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
       >
@@ -224,12 +220,12 @@ export default function Sidebar() {
                 }`}
               title={collapsed ? item.label : undefined}
             >
-              {/* Active Indicator - Glowing Apple Blue Capsule */}
+              {/* Active Indicator - Brushed Champagne Brass */}
               {isActive && (
-                <div className="absolute left-1 top-2 bottom-2 w-1 rounded-full bg-[#0a84ff] shadow-[0_0_8px_rgba(10,132,255,0.8)]" />
+                <div className="absolute left-1 top-2 bottom-2 w-1 rounded-full bg-[#c8a96a]" />
               )}
 
-              <span className={`flex-shrink-0 transition-transform duration-150 ${isActive ? 'text-[#0a84ff] scale-105' : 'text-neutral-400 group-hover:text-neutral-200'}`}>
+              <span className={`flex-shrink-0 transition-transform duration-150 ${isActive ? 'text-[#c8a96a] scale-105' : 'text-neutral-400 group-hover:text-neutral-200'}`}>
                 {item.icon}
               </span>
 

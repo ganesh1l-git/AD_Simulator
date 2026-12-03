@@ -164,8 +164,8 @@ export default function DCSCockpitBVRView({
                 className="absolute flex flex-col items-center pointer-events-none"
                 style={{ left: `${d.x}%`, top: `${d.y}%`, transform: 'translate(-50%, -50%)' }}
               >
-                <div className="w-3 h-3 border border-sky-400 bg-sky-400/20 transform rotate-45" />
-                <span className="text-[8px] text-sky-400 mt-1">{d.system.name.split(' ')[0]}</span>
+                <div className="w-3 h-3 border border-amber-400 bg-amber-400/20 transform rotate-45" />
+                <span className="text-[8px] text-amber-400 mt-1">{d.system.name.split(' ')[0]}</span>
               </div>
             ))}
           </div>

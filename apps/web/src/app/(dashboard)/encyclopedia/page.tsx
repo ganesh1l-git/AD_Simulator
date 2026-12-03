@@ -1,9 +1,12 @@
 'use client';
 
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
 import mergedDefenders from '../simulation/new/merged_defence_catalog.json';
 import mergedAttackers from '../simulation/new/merged_threat_catalog.json';
 import { getEquipmentImageUrl } from './equipmentImages';
+import { getThreatRealRangeKm } from './threatCatalogData';
+import ForceStructurePanel from './ForceStructurePanel';
+import ThreatCatalogPanel from './ThreatCatalogPanel';
 
 // Rich historical and operational manuals lookup map to inject detailed educational data
 // for simulator assets when viewed in the encyclopedia.
@@ -138,11 +141,20 @@ const getCategoryLabel = (cat: string): string => {
 };
 
 export default function EncyclopediaPage() {
-  const [activeTab, setActiveTab] = useState<'defenders' | 'attackers' | 'munitions'>('defenders');
+  const [activeTab, setActiveTab] = useState<'defenders' | 'attackers' | 'structure' | 'threats' | 'munitions'>('defenders');
   const [search, setSearch] = useState('');
   const [selectedItem, setSelectedItem] = useState<any | null>(null);
   const [selectedMunition, setSelectedMunition] = useState<any | null>(null);
   const [imgErrors, setImgErrors] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const tab = params.get('tab');
+    if (tab === 'defenders' || tab === 'attackers' || tab === 'structure' || tab === 'threats' || tab === 'munitions') {
+      setActiveTab(tab);
+    }
+  }, []);
 
   const handleImgError = useCallback((name: string) => {
     setImgErrors(prev => {
@@ -215,6 +227,7 @@ export default function EncyclopediaPage() {
         `${w.name} (Max: ${w.maxQty} units, Range: ${w.range}km, Mach ${w.speed})`
       );
 
+      const realRangeKm = getThreatRealRangeKm(t.name, t.type);
       return {
         id: t.id,
         name: t.name,
@@ -227,8 +240,8 @@ export default function EncyclopediaPage() {
         achievements: details.achievements,
         breakthrough: details.breakthrough,
         speed: `Mach ${t.speed}`,
-        altitude: `${(t.altitude / 1000).toFixed(1)} km`,
-        range: t.type === 'BALLISTIC' ? '1,500+ km' : '800+ km',
+        rcsProfile: `${t.rcs} m²`,
+        range: `${realRangeKm} km`,
         payloadCapacity: t.maxSlots ? `${t.maxSlots} Payload Slots` : 'Internal Payload Only',
         payloadCarriage: payloadCarriage.length > 0 ? payloadCarriage : ['N/A (Built-in Warhead / Munition)'],
         guidance: t.type === 'BALLISTIC' ? 'INS + Satellite Guidance' : 'Laser / EO Tracker / Radar Terminal',
@@ -324,11 +337,13 @@ export default function EncyclopediaPage() {
       </div>
 
       {/* Tabs and Search */}
-      <div className="card p-3 flex flex-wrap gap-4 items-center justify-between">
-        <div className="flex gap-2">
+      <div className="card p-3 flex flex-wrap gap-3 items-center justify-between">
+        <div className="flex flex-wrap gap-2">
           {[
             { id: 'defenders', label: 'DEFENDER SYSTEMS' },
             { id: 'attackers', label: 'ATTACKER PLATFORMS' },
+            { id: 'structure', label: 'FORCE STRUCTURE' },
+            { id: 'threats', label: 'THREAT CATALOG' },
             { id: 'munitions', label: 'MUNITIONS & PAYLOADS' }
           ].map(tab => (
             <button
@@ -339,7 +354,7 @@ export default function EncyclopediaPage() {
               }}
               className={`px-3 py-1.5 text-[11px] font-mono font-bold transition-colors ${
                 activeTab === tab.id
-                  ? 'bg-[rgba(56,189,248,0.08)] text-[#38bdf8] border border-[rgba(56,189,248,0.2)]'
+                  ? 'bg-[#c8a96a]/15 text-[#d4bc89] border border-[#c8a96a]/40'
                   : 'text-[#64748b] hover:text-[#94a3b8]'
               }`}
             >
@@ -363,10 +378,10 @@ export default function EncyclopediaPage() {
             <div
               key={sys.id}
               onClick={() => setSelectedItem(sys)}
-              className="card card-interactive p-0 flex flex-col justify-between hover:border-[rgba(56,189,248,0.2)] overflow-hidden"
+              className="card perf-card card-interactive p-0 flex flex-col justify-between hover:border-[#c8a96a]/35 overflow-hidden"
             >
               {/* Equipment Image */}
-              <div className="relative w-full h-[160px] bg-[#0b0f19] overflow-hidden">
+              <div className="relative w-full h-[160px] bg-[#0b0c0e] overflow-hidden">
                 {!imgErrors.has(sys.name) ? (
                   <img
                     src={getEquipmentImageUrl(sys.name, sys.rawCategory)}
@@ -374,18 +389,21 @@ export default function EncyclopediaPage() {
                     className="w-full h-full object-contain p-1.5 transition-transform duration-500 hover:scale-105"
                     onError={() => handleImgError(sys.name)}
                     loading="lazy"
+                    decoding="async"
                   />
                 ) : (
                   <img
                     src={getEquipmentImageUrl('', sys.rawCategory)}
                     alt={sys.name}
                     className="w-full h-full object-contain p-1.5"
+                    loading="lazy"
+                    decoding="async"
                   />
                 )}
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0a0e1aee] via-transparent to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0b0c0eee] via-transparent to-transparent" />
                 <span className="absolute top-2 right-2 badge badge-green text-[9px]">{sys.category}</span>
                 {sys.isIndian && (
-                  <span className="absolute top-2 left-2 px-1.5 py-0.5 text-[8px] font-mono font-bold bg-[rgba(251,146,60,0.15)] text-[#fb923c] border border-[rgba(251,146,60,0.3)]">
+                  <span className="absolute top-2 left-2 px-1.5 py-0.5 text-[8px] font-mono font-bold bg-[#c8a96a]/15 text-[#d4bc89] border border-[#c8a96a]/35">
                     🇮🇳 INDIAN
                   </span>
                 )}
@@ -396,7 +414,7 @@ export default function EncyclopediaPage() {
                   <div className="text-[10px] text-[#64748b] font-mono mb-2">{sys.country} • Cost: {sys.cost}</div>
                   <p className="text-[11px] text-[#94a3b8] line-clamp-2 mb-3 leading-relaxed font-sans">{sys.description}</p>
                 </div>
-                <button className="w-full py-1.5 bg-[#1b2340] text-[#38bdf8] text-[9px] font-mono font-bold tracking-wider hover:bg-[rgba(56,189,248,0.06)] border border-[rgba(56,189,248,0.12)]">
+                <button className="w-full py-1.5 bg-[#181a1f] text-[#d4bc89] text-[9px] font-mono font-bold tracking-wider hover:bg-[#c8a96a]/15 border border-[#c8a96a]/25">
                   VIEW SPECIFICATIONS & COMPOSITION
                 </button>
               </div>
@@ -412,10 +430,10 @@ export default function EncyclopediaPage() {
             <div
               key={sys.id}
               onClick={() => setSelectedItem(sys)}
-              className="card card-interactive p-0 flex flex-col justify-between hover:border-[rgba(220,38,38,0.2)] overflow-hidden"
+              className="card perf-card card-interactive p-0 flex flex-col justify-between hover:border-[rgba(220,38,38,0.2)] overflow-hidden"
             >
               {/* Equipment Image */}
-              <div className="relative w-full h-[160px] bg-[#0b0f19] overflow-hidden">
+              <div className="relative w-full h-[160px] bg-[#0b0c0e] overflow-hidden">
                 {!imgErrors.has(sys.name) ? (
                   <img
                     src={getEquipmentImageUrl(sys.name, sys.rawCategory)}
@@ -423,18 +441,21 @@ export default function EncyclopediaPage() {
                     className="w-full h-full object-contain p-1.5 transition-transform duration-500 hover:scale-105"
                     onError={() => handleImgError(sys.name)}
                     loading="lazy"
+                    decoding="async"
                   />
                 ) : (
                   <img
                     src={getEquipmentImageUrl('', sys.rawCategory)}
                     alt={sys.name}
                     className="w-full h-full object-contain p-1.5"
+                    loading="lazy"
+                    decoding="async"
                   />
                 )}
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0a0e1aee] via-transparent to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0b0c0eee] via-transparent to-transparent" />
                 <span className="absolute top-2 right-2 badge badge-red text-[9px]">{sys.category}</span>
                 {sys.isIndian && (
-                  <span className="absolute top-2 left-2 px-1.5 py-0.5 text-[8px] font-mono font-bold bg-[rgba(251,146,60,0.15)] text-[#fb923c] border border-[rgba(251,146,60,0.3)]">
+                  <span className="absolute top-2 left-2 px-1.5 py-0.5 text-[8px] font-mono font-bold bg-[#c8a96a]/15 text-[#d4bc89] border border-[#c8a96a]/35">
                     🇮🇳 INDIAN
                   </span>
                 )}
@@ -445,7 +466,7 @@ export default function EncyclopediaPage() {
                   <div className="text-[10px] text-[#64748b] font-mono mb-2">{sys.country} • Max Velocity: {sys.speed}</div>
                   <p className="text-[11px] text-[#94a3b8] line-clamp-2 mb-3 leading-relaxed font-sans">{sys.description}</p>
                 </div>
-                <button className="w-full py-1.5 bg-[#1b2340] text-[#dc2626] text-[9px] font-mono font-bold tracking-wider hover:bg-[rgba(220,38,38,0.06)] border border-[rgba(220,38,38,0.12)]">
+                <button className="w-full py-1.5 bg-[#18181b] text-[#dc2626] text-[9px] font-mono font-bold tracking-wider hover:bg-[rgba(220,38,38,0.06)] border border-[rgba(220,38,38,0.12)]">
                   VIEW PLATFORM CARRIAGE DETAILS
                 </button>
               </div>
@@ -473,12 +494,12 @@ export default function EncyclopediaPage() {
               {filteredMunitions.map((m, i) => (
                 <tr key={i} className="hover:bg-[rgba(148,163,184,0.02)] cursor-pointer" onClick={() => setSelectedMunition(m)}>
                   <td className="font-bold text-white font-mono">{m.name}</td>
-                  <td><span className="badge badge-cyan text-[9px]">{m.type}</span></td>
+                  <td><span className="badge badge-amber text-[9px]">{m.type}</span></td>
                   <td className="font-mono text-[11px]">{m.speed}</td>
                   <td className="font-mono text-[11px]">{m.range}</td>
                   <td className="text-[11px] text-[#94a3b8] font-mono">{m.guidance}</td>
                   <td className="font-mono text-[#4ade80] text-[11px] font-bold">{m.accuracy}</td>
-                  <td className="font-mono text-[#f59e0b] text-[11px] font-bold">{m.cost}</td>
+                  <td className="font-mono text-[#d4bc89] text-[11px] font-bold">{m.cost}</td>
                 </tr>
               ))}
             </tbody>
@@ -486,27 +507,35 @@ export default function EncyclopediaPage() {
         </div>
       )}
 
+      {/* FORCE STRUCTURE TAB */}
+      {activeTab === 'structure' && <ForceStructurePanel search={search} />}
+
+      {/* THREAT CATALOG TAB */}
+      {activeTab === 'threats' && <ThreatCatalogPanel search={search} />}
+
       {/* DETAILED DIALOG MODAL */}
       {selectedItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setSelectedItem(null)}>
           <div className="card p-0 max-w-2xl w-full max-h-[85vh] overflow-y-auto animate-fade-in-up" onClick={e => e.stopPropagation()}>
             {/* Hero Image */}
-            <div className="relative w-full h-[220px] bg-[#0b0f19] overflow-hidden">
+            <div className="relative w-full h-[220px] bg-[#0b0c0e] overflow-hidden">
               {!imgErrors.has(selectedItem.name + '_modal') ? (
                 <img
                   src={getEquipmentImageUrl(selectedItem.name, selectedItem.rawCategory)}
                   alt={selectedItem.name}
                   className="w-full h-full object-contain p-2"
                   onError={() => handleImgError(selectedItem.name + '_modal')}
+                  decoding="async"
                 />
               ) : (
                 <img
                   src={getEquipmentImageUrl('', selectedItem.rawCategory)}
                   alt={selectedItem.name}
                   className="w-full h-full object-contain p-2"
+                  decoding="async"
                 />
               )}
-              <div className="absolute inset-0 bg-gradient-to-t from-[#0a0e1a] via-[#0a0e1a66] to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#0b0c0e] via-[#0b0c0e66] to-transparent" />
               <button
                 onClick={() => setSelectedItem(null)}
                 className="absolute top-3 right-3 w-8 h-8 flex items-center justify-center bg-black/50 backdrop-blur-sm text-[#94a3b8] hover:text-white hover:bg-black/70 transition-colors font-mono text-sm rounded-sm border border-[rgba(148,163,184,0.1)]"
@@ -528,10 +557,10 @@ export default function EncyclopediaPage() {
 
             {/* Flight parameters for attackers */}
             {selectedItem.speed && (
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 bg-[#0b0f19] border border-[rgba(148,163,184,0.06)] p-3 font-mono text-[10px]">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 bg-[#0b0c0e] border border-[rgba(148,163,184,0.06)] p-3 font-mono text-[10px]">
                 {[
                   ['Maximum Speed', selectedItem.speed],
-                  ['Flight Ceiling', selectedItem.altitude ?? 'N/A'],
+                  ['RCS Signature', selectedItem.rcsProfile ?? 'N/A'],
                   ['Operational Range', selectedItem.range ?? 'N/A'],
                   ['Payload Capacity', selectedItem.payloadCapacity ?? 'N/A']
                 ].map(([label, val]) => (
@@ -565,7 +594,7 @@ export default function EncyclopediaPage() {
                 <h4 className="text-[8px] text-[#475569] uppercase tracking-[0.05em] font-bold text-white">Regiment / Battery System Composition</h4>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                   {selectedItem.composition.map((comp: any, i: number) => (
-                    <div key={i} className="p-2 bg-[#0b0f19] border border-[rgba(148,163,184,0.06)]">
+                    <div key={i} className="p-2 bg-[#0b0c0e] border border-[rgba(148,163,184,0.06)]">
                       <div className="flex justify-between items-center font-bold text-[#cbd5e1]">
                         <span>{comp.name}</span>
                         <span className="text-[#4ade80]">{comp.qty}</span>
@@ -583,10 +612,10 @@ export default function EncyclopediaPage() {
                 <h4 className="text-[8px] text-[#475569] uppercase tracking-[0.05em] font-bold text-white">Canisterized Interceptor Ammo Configurations</h4>
                 <div className="space-y-2">
                   {selectedItem.missiles.map((mis: any, i: number) => (
-                    <div key={i} className="p-2 bg-[#0b0f19] border border-[rgba(148,163,184,0.06)]">
+                    <div key={i} className="p-2 bg-[#0b0c0e] border border-[rgba(148,163,184,0.06)]">
                       <div className="flex justify-between text-[#cbd5e1] font-bold mb-1">
                         <span>{mis.name} — {mis.type}</span>
-                        <span className="text-[#f59e0b]">{mis.cost}</span>
+                        <span className="text-[#d4bc89]">{mis.cost}</span>
                       </div>
                       <div className="grid grid-cols-4 gap-2 text-[9px] text-[#64748b] mb-1.5">
                         <div>Range: <span className="text-[#cbd5e1]">{mis.range}</span></div>
@@ -629,7 +658,7 @@ export default function EncyclopediaPage() {
               <button onClick={() => setSelectedMunition(null)} className="text-[#64748b] hover:text-white font-mono text-sm">✕</button>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 font-mono text-[10px] bg-[#0b0f19] border border-[rgba(148,163,184,0.06)] p-3">
+            <div className="grid grid-cols-2 gap-3 font-mono text-[10px] bg-[#0b0c0e] border border-[rgba(148,163,184,0.06)] p-3">
               <div>
                 <span className="text-[#475569] block text-[8px] uppercase tracking-[0.05em]">Velocity</span>
                 <span className="text-[#cbd5e1] font-bold mt-0.5">{selectedMunition.speed}</span>
@@ -652,7 +681,7 @@ export default function EncyclopediaPage() {
               </div>
               <div>
                 <span className="text-[#475569] block text-[8px] uppercase tracking-[0.05em]">Estimated Unit Cost</span>
-                <span className="text-[#f59e0b] font-bold mt-0.5">{selectedMunition.cost}</span>
+                <span className="text-[#d4bc89] font-bold mt-0.5">{selectedMunition.cost}</span>
               </div>
             </div>
 

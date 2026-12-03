@@ -9,9 +9,9 @@ Chart.register(...registerables);
 // ---- Tactical Color Scheme (BI Palette) ----
 const BI_COLORS = {
   Russia: '#ef4444',       // Crimson/Red
-  USA: '#3b82f6',          // Deep Blue
+  USA: '#f59e0b',          // Deep Blue
   India: '#f97316',        // Saffron/Orange
-  Israel: '#06b6d4',       // Cyan/Teal
+  Israel: '#10b981',       // Cyan/Teal
   Germany: '#eab308',      // Yellow
   UK: '#a855f7',           // Purple
   France: '#ec4899',       // Pink
@@ -23,7 +23,7 @@ const BI_COLORS = {
 const CHART_ACCENTS = {
   green: '#22c55e',
   greenDim: 'rgba(34, 197, 94, 0.1)',
-  cyan: '#06b6d4',
+  cyan: '#10b981',
   cyanDim: 'rgba(6, 182, 212, 0.1)',
   amber: '#eab308',
   amberDim: 'rgba(234, 179, 8, 0.1)',
@@ -872,7 +872,7 @@ export default function AnalyticsPage() {
       {/* ============================================
           TOP STATUS PANEL (Airspace summary ribbon)
           ============================================ */}
-      <div className="card p-3 bg-[#0d1220] border-[rgba(56,189,248,0.2)] flex flex-wrap items-center justify-between gap-4">
+      <div className="card p-3 bg-[#0d1220] border-[rgba(245, 158, 11,0.2)] flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="w-2.5 h-2.5 rounded-full bg-[#22c55e] animate-ping" />
           <span className="font-mono text-[10px] text-[#cbd5e1] tracking-wider uppercase font-bold">
@@ -917,7 +917,7 @@ export default function AnalyticsPage() {
           {/* Main Filters Widget */}
           <div className="card p-4 bg-[#131a2b] space-y-4">
             <div className="flex items-center justify-between border-b border-[rgba(148,163,184,0.08)] pb-2.5">
-              <span className="font-mono text-[11px] font-bold text-[#38bdf8] flex items-center gap-1.5 uppercase">
+              <span className="font-mono text-[11px] font-bold text-[#f59e0b] flex items-center gap-1.5 uppercase">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
                 </svg>
@@ -934,7 +934,7 @@ export default function AnalyticsPage() {
             <div className={`${isFilterPaneOpen ? 'block' : 'hidden lg:block'} space-y-3`}>
               
               {/* ACCORDION 1: CHRONOLOGICAL SCOPE */}
-              <div className="border border-[rgba(148,163,184,0.08)] bg-[#0b0f19] overflow-hidden">
+              <div className="border border-[rgba(148,163,184,0.08)] bg-[#09090b] overflow-hidden">
                 <button
                   onClick={() => toggleAccordion('scope')}
                   className="w-full flex items-center justify-between p-2.5 font-mono text-[10px] font-bold text-[#cbd5e1] hover:bg-[#131a2b] transition-colors"
@@ -950,7 +950,7 @@ export default function AnalyticsPage() {
                         onClick={() => setSimulationScope('last3')}
                         className={`px-2 py-1 text-[9px] font-mono border text-center transition-all duration-150 cursor-pointer
                           ${simulationScope === 'last3' 
-                            ? 'bg-[rgba(56,189,248,0.06)] border-[#38bdf8] text-[#38bdf8]' 
+                            ? 'bg-[rgba(245, 158, 11,0.06)] border-[#f59e0b] text-[#f59e0b]' 
                             : 'border-[rgba(148,163,184,0.08)] text-[#64748b] hover:text-[#cbd5e1] hover:border-[rgba(148,163,184,0.15)]'
                           }`}
                       >
@@ -960,7 +960,7 @@ export default function AnalyticsPage() {
                         onClick={() => setSimulationScope('all')}
                         className={`px-2 py-1 text-[9px] font-mono border text-center transition-all duration-150 cursor-pointer
                           ${simulationScope === 'all' 
-                            ? 'bg-[rgba(56,189,248,0.06)] border-[#38bdf8] text-[#38bdf8]' 
+                            ? 'bg-[rgba(245, 158, 11,0.06)] border-[#f59e0b] text-[#f59e0b]' 
                             : 'border-[rgba(148,163,184,0.08)] text-[#64748b] hover:text-[#cbd5e1] hover:border-[rgba(148,163,184,0.15)]'
                           }`}
                       >
@@ -972,7 +972,7 @@ export default function AnalyticsPage() {
               </div>
 
               {/* ACCORDION 2: GEOPOLITICAL ORIGIN */}
-              <div className="border border-[rgba(148,163,184,0.08)] bg-[#0b0f19] overflow-hidden">
+              <div className="border border-[rgba(148,163,184,0.08)] bg-[#09090b] overflow-hidden">
                 <button
                   onClick={() => toggleAccordion('countries')}
                   className="w-full flex items-center justify-between p-2.5 font-mono text-[10px] font-bold text-[#cbd5e1] hover:bg-[#131a2b] transition-colors"
@@ -980,7 +980,7 @@ export default function AnalyticsPage() {
                   <span className="flex items-center gap-1.5">
                     🗺️ Geopolitical Origin 
                     {selectedCountries.length > 0 && (
-                      <span className="ml-1 text-[8.5px] px-1 bg-[#38bdf8] bg-opacity-20 text-[#38bdf8]">
+                      <span className="ml-1 text-[8.5px] px-1 bg-[#f59e0b] bg-opacity-20 text-[#f59e0b]">
                         {selectedCountries.length}
                       </span>
                     )}
@@ -996,11 +996,11 @@ export default function AnalyticsPage() {
                       placeholder="Search countries..."
                       value={filterSearchCountry}
                       onChange={(e) => setFilterSearchCountry(e.target.value)}
-                      className="w-full bg-[#0b0f19] border border-[rgba(148,163,184,0.12)] px-2 py-1 text-[9px] font-mono text-white placeholder-[#475569] focus:outline-none focus:border-[#38bdf8]"
+                      className="w-full bg-[#09090b] border border-[rgba(148,163,184,0.12)] px-2 py-1 text-[9px] font-mono text-white placeholder-[#475569] focus:outline-none focus:border-[#f59e0b]"
                     />
 
                     {/* Quick controls */}
-                    <div className="flex justify-between text-[8px] font-mono text-[#38bdf8] border-b border-[rgba(148,163,184,0.04)] pb-1.5">
+                    <div className="flex justify-between text-[8px] font-mono text-[#f59e0b] border-b border-[rgba(148,163,184,0.04)] pb-1.5">
                       <button onClick={selectAllCountries} className="hover:underline cursor-pointer">SELECT ALL</button>
                       <button onClick={clearAllCountries} className="hover:underline cursor-pointer">CLEAR ALL</button>
                     </div>
@@ -1017,15 +1017,15 @@ export default function AnalyticsPage() {
                               onClick={() => handleCountryToggle(country)}
                               className={`w-full flex items-center justify-between px-2 py-1 text-[9.5px] font-mono border rounded-none transition-all duration-150 cursor-pointer
                                 ${isChecked 
-                                  ? 'bg-[rgba(56,189,248,0.04)] border-[#38bdf8] border-opacity-70' 
+                                  ? 'bg-[rgba(245, 158, 11,0.04)] border-[#f59e0b] border-opacity-70' 
                                   : 'border-[rgba(148,163,184,0.04)] hover:bg-[rgba(148,163,184,0.02)]'
                                 }`}
                             >
                               <div className="flex items-center gap-1.5">
                                 <div className="w-1.5 h-1.5 rounded-none" style={{ backgroundColor: color }} />
-                                <span className={isChecked ? 'text-[#38bdf8] font-bold' : 'text-[#cbd5e1]'}>{country}</span>
+                                <span className={isChecked ? 'text-[#f59e0b] font-bold' : 'text-[#cbd5e1]'}>{country}</span>
                               </div>
-                              {isChecked && <span className="text-[#38bdf8] text-[8px]">✓</span>}
+                              {isChecked && <span className="text-[#f59e0b] text-[8px]">✓</span>}
                             </button>
                           );
                         })}
@@ -1038,7 +1038,7 @@ export default function AnalyticsPage() {
               </div>
 
               {/* ACCORDION 3: DEFENSE LAYER TIER */}
-              <div className="border border-[rgba(148,163,184,0.08)] bg-[#0b0f19] overflow-hidden">
+              <div className="border border-[rgba(148,163,184,0.08)] bg-[#09090b] overflow-hidden">
                 <button
                   onClick={() => toggleAccordion('layers')}
                   className="w-full flex items-center justify-between p-2.5 font-mono text-[10px] font-bold text-[#cbd5e1] hover:bg-[#131a2b] transition-colors"
@@ -1046,7 +1046,7 @@ export default function AnalyticsPage() {
                   <span className="flex items-center gap-1.5">
                     🛡️ Defense Layer Tier
                     {selectedCategories.length > 0 && (
-                      <span className="ml-1 text-[8.5px] px-1 bg-[#38bdf8] bg-opacity-20 text-[#38bdf8]">
+                      <span className="ml-1 text-[8.5px] px-1 bg-[#f59e0b] bg-opacity-20 text-[#f59e0b]">
                         {selectedCategories.length}
                       </span>
                     )}
@@ -1057,7 +1057,7 @@ export default function AnalyticsPage() {
                   <div className="p-2.5 border-t border-[rgba(148,163,184,0.08)] bg-[#131a2b] space-y-2">
                     
                     {/* Quick controls */}
-                    <div className="flex justify-between text-[8px] font-mono text-[#38bdf8] border-b border-[rgba(148,163,184,0.04)] pb-1.5">
+                    <div className="flex justify-between text-[8px] font-mono text-[#f59e0b] border-b border-[rgba(148,163,184,0.04)] pb-1.5">
                       <button onClick={selectAllLayers} className="hover:underline cursor-pointer">SELECT ALL</button>
                       <button onClick={clearAllLayers} className="hover:underline cursor-pointer">CLEAR ALL</button>
                     </div>
@@ -1072,13 +1072,13 @@ export default function AnalyticsPage() {
                             onClick={() => handleCategoryToggle(cat)}
                             className={`w-full flex flex-col items-start px-2 py-1.5 text-[9.5px] font-mono border rounded-none transition-all duration-150 cursor-pointer text-left
                               ${isChecked 
-                                ? 'bg-[rgba(56,189,248,0.04)] border-[#38bdf8] border-opacity-70' 
+                                ? 'bg-[rgba(245, 158, 11,0.04)] border-[#f59e0b] border-opacity-70' 
                                 : 'border-[rgba(148,163,184,0.04)] hover:bg-[rgba(148,163,184,0.02)]'
                               }`}
                           >
                             <div className="flex items-center gap-1.5 w-full justify-between">
-                              <span className={isChecked ? 'text-[#38bdf8] font-bold' : 'text-[#cbd5e1]'}>{detail.label}</span>
-                              {isChecked && <span className="text-[#38bdf8] text-[8px]">✓</span>}
+                              <span className={isChecked ? 'text-[#f59e0b] font-bold' : 'text-[#cbd5e1]'}>{detail.label}</span>
+                              {isChecked && <span className="text-[#f59e0b] text-[8px]">✓</span>}
                             </div>
                             {detail.desc && <span className="text-[7.5px] text-[#64748b] mt-0.5 font-normal tracking-wide">{detail.desc}</span>}
                           </button>
@@ -1090,7 +1090,7 @@ export default function AnalyticsPage() {
               </div>
 
               {/* ACCORDION 4: TACTICAL BATTLES CATALOG */}
-              <div className="border border-[rgba(148,163,184,0.08)] bg-[#0b0f19] overflow-hidden">
+              <div className="border border-[rgba(148,163,184,0.08)] bg-[#09090b] overflow-hidden">
                 <button
                   onClick={() => toggleAccordion('battles')}
                   className="w-full flex items-center justify-between p-2.5 font-mono text-[10px] font-bold text-[#cbd5e1] hover:bg-[#131a2b] transition-colors"
@@ -1098,7 +1098,7 @@ export default function AnalyticsPage() {
                   <span className="flex items-center gap-1.5">
                     ⚔️ Battles Catalog
                     {simulationScope === 'custom' && customSelectedSimIds.length > 0 && (
-                      <span className="ml-1 text-[8.5px] px-1 bg-[#38bdf8] bg-opacity-20 text-[#38bdf8]">
+                      <span className="ml-1 text-[8.5px] px-1 bg-[#f59e0b] bg-opacity-20 text-[#f59e0b]">
                         {customSelectedSimIds.length}
                       </span>
                     )}
@@ -1114,7 +1114,7 @@ export default function AnalyticsPage() {
                       placeholder="Search battles..."
                       value={filterSearchWargame}
                       onChange={(e) => setFilterSearchWargame(e.target.value)}
-                      className="w-full bg-[#0b0f19] border border-[rgba(148,163,184,0.12)] px-2 py-1 text-[9px] font-mono text-white placeholder-[#475569] focus:outline-none focus:border-[#38bdf8]"
+                      className="w-full bg-[#09090b] border border-[rgba(148,163,184,0.12)] px-2 py-1 text-[9px] font-mono text-white placeholder-[#475569] focus:outline-none focus:border-[#f59e0b]"
                     />
 
                     <div className="space-y-1 max-h-[140px] overflow-y-auto pr-1">
@@ -1128,7 +1128,7 @@ export default function AnalyticsPage() {
                               onClick={() => handleSimToggle(sim.id)}
                               className={`w-full text-left px-2 py-1 text-[9px] font-mono border rounded-none block transition-all duration-150 cursor-pointer
                                 ${isSelected 
-                                  ? 'bg-[rgba(56,189,248,0.04)] border-[#38bdf8] border-opacity-70' 
+                                  ? 'bg-[rgba(245, 158, 11,0.04)] border-[#f59e0b] border-opacity-70' 
                                   : 'border-[rgba(148,163,184,0.02)] opacity-50 hover:opacity-100 hover:bg-[rgba(148,163,184,0.02)]'
                                 }`}
                             >
@@ -1152,7 +1152,7 @@ export default function AnalyticsPage() {
 
               <button 
                 onClick={exportCSV} 
-                className="w-full py-2 bg-[#1b2340] border border-[#38bdf8] text-[#38bdf8] hover:bg-[#38bdf8] hover:text-[#0b0f19] font-mono text-[9.5px] font-bold tracking-wider transition-all duration-150 cursor-pointer"
+                className="w-full py-2 bg-[#18181b] border border-[#f59e0b] text-[#f59e0b] hover:bg-[#f59e0b] hover:text-[#09090b] font-mono text-[9.5px] font-bold tracking-wider transition-all duration-150 cursor-pointer"
               >
                 📥 DOWNLOAD DATABASE (CSV)
               </button>
@@ -1165,11 +1165,11 @@ export default function AnalyticsPage() {
             <div className="font-bold uppercase text-[#94a3b8] mb-1">Scope Info</div>
             <div className="flex justify-between">
               <span>Wargames:</span>
-              <span className="text-[#38bdf8]">{filteredData.simulations.length}</span>
+              <span className="text-[#f59e0b]">{filteredData.simulations.length}</span>
             </div>
             <div className="flex justify-between">
               <span>Engagements:</span>
-              <span className="text-[#38bdf8]">{filteredData.kpis.totalEngaged}</span>
+              <span className="text-[#f59e0b]">{filteredData.kpis.totalEngaged}</span>
             </div>
             {selectedCountryFilter && (
               <div className="flex justify-between font-bold text-[#ef4444]">
@@ -1201,7 +1201,7 @@ export default function AnalyticsPage() {
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-1 bg-[#0b0f19] p-1 border border-[rgba(148,163,184,0.06)]">
+            <div className="flex flex-wrap gap-1 bg-[#09090b] p-1 border border-[rgba(148,163,184,0.06)]">
               {[
                 { id: 'overview', label: '📊 Overview Trend' },
                 { id: 'systems', label: '🛡️ Capability Matrix' },
@@ -1214,7 +1214,7 @@ export default function AnalyticsPage() {
                   onClick={() => setActiveTab(tab.id as any)}
                   className={`px-3 py-1.5 text-[10px] font-mono font-semibold uppercase tracking-wider transition-all duration-150 cursor-pointer
                     ${activeTab === tab.id 
-                      ? 'bg-[#1b2340] text-[#38bdf8] border border-[rgba(56,189,248,0.2)]' 
+                      ? 'bg-[#18181b] text-[#f59e0b] border border-[rgba(245, 158, 11,0.2)]' 
                       : 'text-[#64748b] hover:text-[#94a3b8]'
                     }`}
                 >
@@ -1354,7 +1354,7 @@ export default function AnalyticsPage() {
                       </div>
                       <div className="flex justify-between border-b border-[rgba(148,163,184,0.02)] pb-1">
                         <span className="text-[#64748b]">Fired Interceptor Speed:</span>
-                        <span className="font-bold text-[#38bdf8]">{COMPARE_SYSTEMS[compareSystemA].speed}</span>
+                        <span className="font-bold text-[#f59e0b]">{COMPARE_SYSTEMS[compareSystemA].speed}</span>
                       </div>
                     </div>
                   </div>
@@ -1393,7 +1393,7 @@ export default function AnalyticsPage() {
                       </div>
                       <div className="flex justify-between border-b border-[rgba(148,163,184,0.02)] pb-1">
                         <span className="text-[#64748b]">Fired Interceptor Speed:</span>
-                        <span className="font-bold text-[#38bdf8]">{COMPARE_SYSTEMS[compareSystemB].speed}</span>
+                        <span className="font-bold text-[#f59e0b]">{COMPARE_SYSTEMS[compareSystemB].speed}</span>
                       </div>
                     </div>
                   </div>
@@ -1401,16 +1401,16 @@ export default function AnalyticsPage() {
                 </div>
 
                 {/* Compare deltas */}
-                <div className="card p-3 bg-[#0b0f19] border-[#38bdf8] border-opacity-20 font-mono text-[10px] space-y-2">
-                  <div className="font-bold text-[#38bdf8] uppercase">Comparator Intelligence Output</div>
+                <div className="card p-3 bg-[#09090b] border-[#f59e0b] border-opacity-20 font-mono text-[10px] space-y-2">
+                  <div className="font-bold text-[#f59e0b] uppercase">Comparator Intelligence Output</div>
                   <div className="text-[#cbd5e1] leading-relaxed">
                     Comparing <span className="text-white font-bold">{compareSystemA}</span> (Origin: {COMPARE_SYSTEMS[compareSystemA].country}) vs <span className="text-white font-bold">{compareSystemB}</span> (Origin: {COMPARE_SYSTEMS[compareSystemB].country}):
                     <br />
-                    • <span className="text-[#38bdf8] font-bold">{compareSystemA}</span> deployment range is <span className="text-white font-bold">{COMPARE_SYSTEMS[compareSystemA].range}</span>, while <span className="text-[#38bdf8] font-bold">{compareSystemB}</span> covers <span className="text-white font-bold">{COMPARE_SYSTEMS[compareSystemB].range}</span>.
+                    • <span className="text-[#f59e0b] font-bold">{compareSystemA}</span> deployment range is <span className="text-white font-bold">{COMPARE_SYSTEMS[compareSystemA].range}</span>, while <span className="text-[#f59e0b] font-bold">{compareSystemB}</span> covers <span className="text-white font-bold">{COMPARE_SYSTEMS[compareSystemB].range}</span>.
                     <br />
-                    • <span className="text-[#38bdf8] font-bold">{compareSystemA}</span> has a stated accuracy rating of <span className="text-white font-bold">{COMPARE_SYSTEMS[compareSystemA].accuracy}</span>; <span className="text-[#38bdf8] font-bold">{compareSystemB}</span> accuracy rating is <span className="text-white font-bold">{COMPARE_SYSTEMS[compareSystemB].accuracy}</span>.
+                    • <span className="text-[#f59e0b] font-bold">{compareSystemA}</span> has a stated accuracy rating of <span className="text-white font-bold">{COMPARE_SYSTEMS[compareSystemA].accuracy}</span>; <span className="text-[#f59e0b] font-bold">{compareSystemB}</span> accuracy rating is <span className="text-white font-bold">{COMPARE_SYSTEMS[compareSystemB].accuracy}</span>.
                     <br />
-                    • <span className="text-[#38bdf8] font-bold">Tactical Guidance</span>: {COMPARE_SYSTEMS[compareSystemA].bestAgainst}
+                    • <span className="text-[#f59e0b] font-bold">Tactical Guidance</span>: {COMPARE_SYSTEMS[compareSystemA].bestAgainst}
                   </div>
                 </div>
 
@@ -1432,7 +1432,7 @@ export default function AnalyticsPage() {
                       onClick={() => setSelectedBattleId(sim.id)}
                       className={`card p-4 cursor-pointer transition-all duration-200 border-l-[3px] 
                         ${isActive 
-                          ? 'bg-[#1b2340] border-l-[#38bdf8] border-opacity-100 shadow-lg scale-[1.01]' 
+                          ? 'bg-[#18181b] border-l-[#f59e0b] border-opacity-100 shadow-lg scale-[1.01]' 
                           : 'bg-[#131a2b] border-l-transparent hover:border-l-[rgba(148,163,184,0.3)]'
                         }`}
                     >
@@ -1451,7 +1451,7 @@ export default function AnalyticsPage() {
                         </div>
                         <div>
                           <span className="text-[#64748b]">Spend:</span>{' '}
-                          <span className="text-[#38bdf8] font-bold">${sim.totalCost.toFixed(1)}M</span>
+                          <span className="text-[#f59e0b] font-bold">${sim.totalCost.toFixed(1)}M</span>
                         </div>
                       </div>
                     </div>
@@ -1477,7 +1477,7 @@ export default function AnalyticsPage() {
                       </div>
                       <div className="flex justify-between">
                         <span className="text-[#64748b]">Engagements Run:</span>
-                        <span className="text-[#38bdf8]">{activeBattleDetail.engagements.length} intercepts</span>
+                        <span className="text-[#f59e0b]">{activeBattleDetail.engagements.length} intercepts</span>
                       </div>
                       <div className="flex justify-between">
                         <span className="text-[#64748b]">Weather System:</span>
@@ -1503,7 +1503,7 @@ export default function AnalyticsPage() {
                           return (
                             <span 
                               key={sys} 
-                              className="text-[9px] font-mono px-2 py-0.5 bg-[#0b0f19] border border-[rgba(148,163,184,0.06)] text-[#cbd5e1] flex items-center gap-1.5"
+                              className="text-[9px] font-mono px-2 py-0.5 bg-[#09090b] border border-[rgba(148,163,184,0.06)] text-[#cbd5e1] flex items-center gap-1.5"
                             >
                               <div className="w-1.5 h-1.5" style={{ backgroundColor: color }} />
                               {sys}
@@ -1543,7 +1543,7 @@ export default function AnalyticsPage() {
                           placeholder="Search threat/system..."
                           value={battleSearchQuery}
                           onChange={(e) => setBattleSearchQuery(e.target.value)}
-                          className="bg-[#0b0f19] border border-[rgba(148,163,184,0.12)] px-2 py-1 text-[9px] font-mono text-white placeholder-[#475569] focus:outline-none focus:border-[#38bdf8] w-48"
+                          className="bg-[#09090b] border border-[rgba(148,163,184,0.12)] px-2 py-1 text-[9px] font-mono text-white placeholder-[#475569] focus:outline-none focus:border-[#f59e0b] w-48"
                         />
                       </div>
 
@@ -1558,7 +1558,7 @@ export default function AnalyticsPage() {
                             return (
                               <div 
                                 key={eng.id} 
-                                className="flex items-center justify-between py-1.5 px-2 bg-[#0b0f19] border border-[rgba(148,163,184,0.02)] text-[10px] font-mono text-[#cbd5e1]"
+                                className="flex items-center justify-between py-1.5 px-2 bg-[#09090b] border border-[rgba(148,163,184,0.02)] text-[10px] font-mono text-[#cbd5e1]"
                               >
                                 <div className="flex items-center gap-2">
                                   <span className="text-[#64748b] text-[9px]">[{eng.interceptTime}s]</span>
@@ -1604,7 +1604,7 @@ export default function AnalyticsPage() {
                   <div className="space-y-2">
                     <div className="flex justify-between items-center text-[10px] font-mono">
                       <span className="text-[#94a3b8] uppercase font-bold">Threat Wave Size</span>
-                      <span className="text-[#38bdf8] font-bold">{whatIfThreatVol} Projectiles</span>
+                      <span className="text-[#f59e0b] font-bold">{whatIfThreatVol} Projectiles</span>
                     </div>
                     <input
                       type="range"
@@ -1612,7 +1612,7 @@ export default function AnalyticsPage() {
                       max="100"
                       value={whatIfThreatVol}
                       onChange={(e) => setWhatIfThreatVol(parseInt(e.target.value))}
-                      className="w-full accent-[#38bdf8] bg-[#0b0f19] h-1"
+                      className="w-full accent-[#f59e0b] bg-[#09090b] h-1"
                     />
                     <div className="flex justify-between text-[8px] text-[#475569] font-mono">
                       <span>5 (Isolated)</span>
@@ -1632,7 +1632,7 @@ export default function AnalyticsPage() {
                       max="100"
                       value={whatIfHypersonicPct}
                       onChange={(e) => setWhatIfHypersonicPct(parseInt(e.target.value))}
-                      className="w-full accent-[#ef4444] bg-[#0b0f19] h-1"
+                      className="w-full accent-[#ef4444] bg-[#09090b] h-1"
                     />
                     <div className="flex justify-between text-[8px] text-[#475569] font-mono">
                       <span>0% (Subsonic)</span>
@@ -1652,7 +1652,7 @@ export default function AnalyticsPage() {
                       max="3"
                       value={whatIfEcm}
                       onChange={(e) => setWhatIfEcm(parseInt(e.target.value))}
-                      className="w-full accent-[#eab308] bg-[#0b0f19] h-1"
+                      className="w-full accent-[#eab308] bg-[#09090b] h-1"
                     />
                     <div className="flex justify-between text-[8px] text-[#475569] font-mono">
                       <span>Level 0 (None)</span>
@@ -1667,7 +1667,7 @@ export default function AnalyticsPage() {
                   
                   <div className="card p-3 bg-[#0d1220] border-[rgba(148,163,184,0.08)]">
                     <div className="text-[8px] font-mono text-[#64748b] uppercase">Predicted Accuracy</div>
-                    <div className="text-2xl font-bold font-mono text-[#38bdf8] mt-1">
+                    <div className="text-2xl font-bold font-mono text-[#f59e0b] mt-1">
                       {(whatIfPrediction.rate * 100).toFixed(1)}%
                     </div>
                     <div className="text-[8px] text-[#475569] font-mono mt-1">Expected Interception success rate</div>
@@ -1692,7 +1692,7 @@ export default function AnalyticsPage() {
                 </div>
 
                 {/* Simulation Output Delta Comparison Alert */}
-                <div className="card p-3 bg-[#0b0f19] border-[#eab308] border-opacity-20 flex gap-4 items-start font-mono text-[9px] text-[#cbd5e1] leading-relaxed">
+                <div className="card p-3 bg-[#09090b] border-[#eab308] border-opacity-20 flex gap-4 items-start font-mono text-[9px] text-[#cbd5e1] leading-relaxed">
                   <span className="text-lg">📈</span>
                   <div>
                     <span className="text-[#eab308] font-bold">PREDICTOR SUMMARY REPORT: </span>
@@ -1717,7 +1717,7 @@ export default function AnalyticsPage() {
                 </div>
                 <button
                   onClick={exportCSV}
-                  className="px-2.5 py-1.5 bg-[#1b2340] border border-[rgba(56,189,248,0.2)] text-[#38bdf8] hover:bg-[#38bdf8] hover:text-[#0b0f19] font-mono text-[9px] transition-all duration-150 uppercase font-bold cursor-pointer"
+                  className="px-2.5 py-1.5 bg-[#18181b] border border-[rgba(245, 158, 11,0.2)] text-[#f59e0b] hover:bg-[#f59e0b] hover:text-[#09090b] font-mono text-[9px] transition-all duration-150 uppercase font-bold cursor-pointer"
                 >
                   Download CSV Dataset
                 </button>
@@ -1747,7 +1747,7 @@ export default function AnalyticsPage() {
                             onClick={() => toggleRowExpansion(sim.id)}
                             className="border-b border-[rgba(148,163,184,0.04)] hover:bg-[rgba(148,163,184,0.02)] text-[#cbd5e1] cursor-pointer"
                           >
-                            <td className="py-3 px-3 text-[#38bdf8] font-bold text-center w-8">
+                            <td className="py-3 px-3 text-[#f59e0b] font-bold text-center w-8">
                               {isExpanded ? '▼' : '▶'}
                             </td>
                             <td className="py-3 font-bold text-white">{sim.name}</td>
@@ -1764,12 +1764,12 @@ export default function AnalyticsPage() {
                               </span>
                             </td>
                             <td className="py-3 text-[#eab308] font-bold">${sim.totalCost.toFixed(1)}M</td>
-                            <td className="py-3 text-[#38bdf8]">{sim.weather} (ECM {sim.ecmLevel})</td>
+                            <td className="py-3 text-[#f59e0b]">{sim.weather} (ECM {sim.ecmLevel})</td>
                           </tr>
                           
                           {/* Expanded Drill-Down Row */}
                           {isExpanded && (
-                            <tr className="bg-[#0b0f19] border-b border-[rgba(148,163,184,0.08)]">
+                            <tr className="bg-[#09090b] border-b border-[rgba(148,163,184,0.08)]">
                               <td colSpan={8} className="p-4">
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6 font-mono text-[10px]">
                                   
@@ -2010,10 +2010,10 @@ function UtilizationChart({ engagements, onSelect, selectedSystem }: { engagemen
 
     // Highlighting colors configuration
     const defaultColors = [
-      '#dc2626', '#3b82f6', '#f97316', '#06b6d4', 
+      '#dc2626', '#f59e0b', '#f97316', '#10b981', 
       '#a855f7', '#eab308', '#10b981', '#64748b'
     ];
-    const borderColors = utilizationData.labels.map(l => l === selectedSystem ? '#38bdf8' : '#131a2b');
+    const borderColors = utilizationData.labels.map(l => l === selectedSystem ? '#f59e0b' : '#131a2b');
     const borderThickness = utilizationData.labels.map(l => l === selectedSystem ? 3 : 1.5);
 
     chartInstanceRef.current = new Chart(ctx, {
@@ -2104,7 +2104,7 @@ function EnvironmentalChart({ simulations }: { simulations: any[] }) {
               'rgba(168, 85, 247, 0.45)', 'rgba(168, 85, 247, 0.45)', 'rgba(168, 85, 247, 0.45)'
             ],
             borderColor: [
-              '#06b6d4', '#06b6d4', '#06b6d4',
+              '#10b981', '#10b981', '#10b981',
               '#a855f7', '#a855f7', '#a855f7'
             ],
             borderWidth: 1.5,
@@ -2168,7 +2168,7 @@ function CountryAccuracyChart({ engagements, onSelect, selectedCountry }: { enga
     if (countryStats.labels.length === 0) return;
 
     // border highlighting based on selected country
-    const borderColors = countryStats.labels.map(c => c === selectedCountry ? '#38bdf8' : 'transparent');
+    const borderColors = countryStats.labels.map(c => c === selectedCountry ? '#f59e0b' : 'transparent');
     const borderThickness = countryStats.labels.map(c => c === selectedCountry ? 2 : 0);
 
     chartInstanceRef.current = new Chart(ctx, {
