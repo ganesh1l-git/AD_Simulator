@@ -1,6 +1,225 @@
-// Instant local high-resolution military hardware artwork resolver (0ms CDN wait, zero network errors)
+// Verified real-world equipment & threat photographs stored locally in /images/systems/
+// Zero external CDN throttling, zero shared/category-wide duplicates across systems.
 
-const LOCAL_CATEGORY_IMAGES: Record<string, string> = {
+const SYSTEM_IMAGES: Record<string, string> = {
+  "S-400 Triumf Regiment::india": "/images/systems/s-400-triumf-regiment-india.jpg",
+  "S-400 Triumf Regiment::russia": "/images/systems/s-400-triumf-regiment-russia.jpg",
+  "Barak 8 ER SAM Regiment": "/images/systems/barak-8-er-sam-regiment.jpg",
+  "MRSAM / Barak-8 Regiment": "/images/systems/mrsam-barak-8-regiment.jpg",
+  "Akash-NG Regiment": "/images/systems/akash-ng-regiment.jpg",
+  "Akash SAM Regiment": "/images/systems/akash-sam-regiment.jpg",
+  "Pechora-2M SAM Battery": "/images/systems/pechora-2m-sam-battery.jpg",
+  "SPYDER SAM Battery": "/images/systems/spyder-sam-battery.jpg",
+  "QRSAM Regiment": "/images/systems/qrsam-regiment.jpg",
+  "VSHORAD MANPADS Team": "/images/systems/vshorad-manpads-team.jpg",
+  "Igla-S MANPADS Team": "/images/systems/igla-s-manpads-team.jpg",
+  "Arudhra AESA Radar Station": "/images/systems/arudhra-aesa-radar-station.jpg",
+  "HQ-9P HIMADS Regiment": "/images/systems/hq-9p-himads-regiment.jpg",
+  "LY-80 LOMADS Regiment": "/images/systems/ly-80-lomads-regiment.jpg",
+  "HQ-17AE SAM Battery": "/images/systems/hq-17ae-sam-battery.jpg",
+  "Spada 2000 SAM Battery": "/images/systems/spada-2000-sam-battery.jpg",
+  "FM-90 SAM Battery": "/images/systems/fm-90-sam-battery.jpg",
+  "Anza Mk-III MANPADS Team": "/images/systems/anza-mk-iii-manpads-team.jpg",
+  "TPS-77 Radar Station": "/images/systems/tps-77-radar-station.jpg",
+  "Patriot PAC-3 MSE Battery": "/images/systems/patriot-pac-3-mse-battery.jpg",
+  "NASAMS III Battery": "/images/systems/nasams-iii-battery.jpg",
+  "THAAD Battery": "/images/systems/thaad-battery.jpg",
+  "Avenger SHORAD Battery": "/images/systems/avenger-shorad-battery.jpg",
+  "Iron Dome Battery (US-acquired)": "/images/systems/iron-dome-battery-us-acquired.jpg",
+  "AN/TPY-2 Radar Station": "/images/systems/an-tpy-2-radar-station.jpg",
+  "HQ-9B Regiment": "/images/systems/hq-9b-regiment.jpg",
+  "HQ-22 MRSAM Regiment": "/images/systems/hq-22-mrsam-regiment.jpg",
+  "HQ-17A SAM Battery": "/images/systems/hq-17a-sam-battery.jpg",
+  "PGZ-09 SPAAA Battery": "/images/systems/pgz-09-spaaa-battery.jpg",
+  "YLC-2V Radar Station": "/images/systems/ylc-2v-radar-station.jpg",
+  "HQ-9C LRAD Regiment": "/images/systems/hq-9c-lrad-regiment.jpg",
+  "HQ-11 SAM Battery (Red Flag-11)": "/images/systems/hq-11-sam-battery-red-flag-11.jpg",
+  "HQ-16B MRAD Regiment": "/images/systems/hq-16b-mrad-regiment.jpg",
+  "S-500 Prometey Regiment": "/images/systems/s-500-prometey-regiment.jpg",
+  "S-350E Vityaz Regiment": "/images/systems/s-350e-vityaz-regiment.jpg",
+  "Pantsir-S1 Battery": "/images/systems/pantsir-s1-battery.jpg",
+  "Tor-M2 SAM Battery": "/images/systems/tor-m2-sam-battery.jpg",
+  "55G6 Tall Rack Radar Station": "/images/systems/55g6-tall-rack-radar-station.jpg",
+  "S-300PMU2 Favorit Regiment": "/images/systems/s-300pmu2-favorit-regiment.jpg",
+  "Buk-M3 Viking Regiment": "/images/systems/buk-m3-viking-regiment.jpg",
+  "Pantsir-S2 (SA-22) Battery": "/images/systems/pantsir-s2-sa-22-battery.jpg",
+  "Patriot PAC-3 MSE Battery (JASDF)": "/images/systems/patriot-pac-3-mse-battery-jasdf.jpg",
+  "Type-03 Chū-SAM Battery": "/images/systems/type-03-ch-sam-battery.jpg",
+  "Type-11 SAM Battery": "/images/systems/type-11-sam-battery.jpg",
+  "FPS-3 Radar Station": "/images/systems/fps-3-radar-station.jpg",
+  "Patriot PAC-3 Battery (ROKAF)": "/images/systems/patriot-pac-3-battery-rokaf.jpg",
+  "Cheongung-II M-SAM Battery": "/images/systems/cheongung-ii-m-sam-battery.jpg",
+  "Chun Ma II Short-Range SAM": "/images/systems/chun-ma-ii-short-range-sam.jpg",
+  "Sky Sabre (CAMM-ER) Battery": "/images/systems/sky-sabre-camm-er-battery.jpg",
+  "Land Ceptor CAMM Battery": "/images/systems/land-ceptor-camm-battery.jpg",
+  "Rapier FSC Battery": "/images/systems/rapier-fsc-battery.jpg",
+  "Starstreak HVM Team": "/images/systems/starstreak-hvm-team.jpg",
+  "SAMP/T (Aster 30) Battery": "/images/systems/samp-t-aster-30-battery.jpg",
+  "VL MICA Battery": "/images/systems/vl-mica-battery.jpg",
+  "Crotale NG Battery": "/images/systems/crotale-ng-battery.jpg",
+  "Mistral VSHORAD Team": "/images/systems/mistral-vshorad-team.jpg",
+  "IRIS-T SLX Regiment": "/images/systems/iris-t-slx-regiment.jpg",
+  "IRIS-T SLM Battery": "/images/systems/iris-t-slm-battery.jpg",
+  "Ozelot VSHORAD Battery": "/images/systems/ozelot-vshorad-battery.jpg",
+  "IRIS-T SLS Short Battery": "/images/systems/iris-t-sls-short-battery.jpg",
+  "Aegis Ashore (SM-3 Battery)": "/images/systems/aegis-ashore-sm-3-battery.jpg",
+  "LPWS C-RAM (Centurion)": "/images/systems/lpws-c-ram-centurion.jpg",
+  "HQ-19 ABM System": "/images/systems/hq-19-abm-system.jpg",
+  "LD-2000 C-RAM SPAAG": "/images/systems/ld-2000-c-ram-spaag.jpg",
+  "Gibka-S Mobile VSHORAD": "/images/systems/gibka-s-mobile-vshorad.jpg",
+  "Sosna-R Short-Range SAM": "/images/systems/sosna-r-short-range-sam.jpg",
+  "Type-03 Chū-SAM Kai": "/images/systems/type-03-ch-sam-kai.png",
+  "Type-81 Short Range SAM": "/images/systems/type-81-short-range-sam.jpg",
+  "L-SAM ABM System": "/images/systems/l-sam-abm-system.jpg",
+  "LAMD (Low Altitude Missile Defense)": "/images/systems/lamd-low-altitude-missile-defense.jpg",
+  "Aegis Destroyer (SM-6 Type-45)": "/images/systems/aegis-destroyer-sm-6-type-45.jpg",
+  "Starstreak LML (VSHORAD)": "/images/systems/starstreak-lml-vshorad.jpg",
+  "VL MICA NG (Next-Generation)": "/images/systems/vl-mica-ng-next-generation.jpg",
+  "Mistral Atlas Mobile VSHORAD": "/images/systems/mistral-atlas-mobile-vshorad.jpg",
+  "Arrow 3 ABM System (German-acquired)": "/images/systems/arrow-3-abm-system-german-acquired.jpg",
+  "Mantis C-RAM Gun System": "/images/systems/mantis-c-ram-gun-system.jpg",
+  "Shaheen-III": "/images/systems/shaheen-iii.jpg",
+  "Ghauri-II": "/images/systems/ghauri-ii.jpg",
+  "DF-21D (Educational Reference)": "/images/systems/df-21d-educational-reference.jpg",
+  "Babur-3": "/images/systems/babur-3.jpg",
+  "Ra'ad-II ALCM": "/images/systems/ra-ad-ii-alcm.jpg",
+  "CJ-20 ALCM (Educational Reference)": "/images/systems/cj-20-alcm-educational-reference.jpg",
+  "Wing Loong II": "/images/systems/wing-loong-ii.jpg",
+  "Generic MALE UAV": "/images/systems/generic-male-uav.jpg",
+  "Generic Drone Swarm (50 units)": "/images/systems/generic-drone-swarm-50-units.jpg",
+  "JF-17 Thunder Block III": "/images/systems/jf-17-thunder-block-iii.jpg",
+  "J-10C (Educational Reference)": "/images/systems/j-10c-educational-reference.jpg",
+  "F-16 Block 52+ (Educational Reference)": "/images/systems/f-16-block-52-educational-reference.jpg",
+  "H-6K (Educational Reference)": "/images/systems/h-6k-educational-reference.jpg",
+  "Generic Loitering Munition": "/images/systems/generic-loitering-munition.jpg",
+  "Nasr (Hatf-IX)": "/images/systems/nasr-hatf-ix.webp",
+  "Generic Hypersonic Glide Vehicle": "/images/systems/generic-hypersonic-glide-vehicle.jpg",
+  "Generic Hypersonic Cruise Missile": "/images/systems/generic-hypersonic-cruise-missile.jpg",
+  "F-16 Block 52+": "/images/systems/f-16-block-52.jpg",
+  "Shahpar-2": "/images/systems/shahpar-2.jpg",
+  "Burraq UAV": "/images/systems/burraq-uav.png",
+  "Ababeel": "/images/systems/ababeel.jpg",
+  "Ghaznavi": "/images/systems/ghaznavi.jpg",
+  "CM-302": "/images/systems/cm-302.jpg",
+  "Harbah": "/images/systems/harbah.jpg",
+  "CH-901": "/images/systems/ch-901.jpg",
+  "Fateh-1": "/images/systems/fateh-1.jpg",
+  "Fateh-2": "/images/systems/fateh-2.jpg",
+  "Taimoor ALCM": "/images/systems/taimoor-alcm.jpg",
+  "C-802AK": "/images/systems/c-802ak.png",
+  "C-705KD": "/images/systems/c-705kd.jpg",
+  "Agni-P (Agni-Prime)": "/images/systems/agni-p-agni-prime.jpg",
+  "Pralay": "/images/systems/pralay.jpg",
+  "BrahMos Land-Attack": "/images/systems/brahmos-land-attack.jpg",
+  "Nirbhay": "/images/systems/nirbhay.jpg",
+  "Su-30MKI": "/images/systems/su-30mki.jpg",
+  "Rafale": "/images/systems/rafale.jpg",
+  "Mirage 2000I": "/images/systems/mirage-2000i.jpg",
+  "Tapas BH-201": "/images/systems/tapas-bh-201.jpg",
+  "Archer ALFA": "/images/systems/archer-alfa.webp",
+  "Pinaka Guided Rocket": "/images/systems/pinaka-guided-rocket.jpg",
+  "ALS-50 Loitering Munition": "/images/systems/als-50-loitering-munition.jpg",
+  "Agni-I": "/images/systems/agni-i.jpg",
+  "Agni-II": "/images/systems/agni-ii.jpg",
+  "Agni-III": "/images/systems/agni-iii.jpg",
+  "Agni-IV": "/images/systems/agni-iv.jpg",
+  "Agni-V": "/images/systems/agni-v.jpg",
+  "Prithvi-I": "/images/systems/prithvi-i.jpg",
+  "Prithvi-II": "/images/systems/prithvi-ii.jpg",
+  "Prithvi-III": "/images/systems/prithvi-iii.jpg",
+  "Prahaar": "/images/systems/prahaar.jpg",
+  "Pragati": "/images/systems/pragati.jpg",
+  "Suryastra Heavy MLRS": "/images/systems/suryastra-heavy-mlrs.png",
+  "MiG-29UPG": "/images/systems/mig-29upg.jpg",
+  "Jaguar IS": "/images/systems/jaguar-is.jpg",
+  "Minuteman III ICBM": "/images/systems/minuteman-iii-icbm.jpg",
+  "PrSM Tactical Missile": "/images/systems/prsm-tactical-missile.jpg",
+  "DF-41 Heavy ICBM": "/images/systems/df-41-heavy-icbm.png",
+  "DF-100 Supersonic LACM": "/images/systems/df-100-supersonic-lacm.jpg",
+  "3M22 Zircon Hypersonic LACM": "/images/systems/3m22-zircon-hypersonic-lacm.jpg",
+  "Tu-160M White Swan Bomber": "/images/systems/tu-160m-white-swan-bomber.jpg",
+  "Type-88 SSM Coastal Launcher": "/images/systems/type-88-ssm-coastal-launcher.jpg",
+  "Type-93 ASM Airborne ALCM": "/images/systems/type-93-asm-airborne-alcm.jpg",
+  "Hyunmoo-5 Heavy Ballistic": "/images/systems/hyunmoo-5-heavy-ballistic.jpg",
+  "Hyunmoo-3C LACM": "/images/systems/hyunmoo-3c-lacm.jpg",
+  "FC/ASW Supersonic LACM": "/images/systems/fc-asw-supersonic-lacm.jpg",
+  "SPEAR 3 Standoff ALCM": "/images/systems/spear-3-standoff-alcm.jpg",
+  "SCALP Naval (MdCN)": "/images/systems/scalp-naval-mdcn.jpg",
+  "AASM Hammer 1000 Glide Bomb": "/images/systems/aasm-hammer-1000-glide-bomb.jpg",
+  "Taurus KEPD 350 (Standalone)": "/images/systems/taurus-kepd-350-standalone.jpg",
+  "DeepStrike Missile (Standalone)": "/images/systems/deepstrike-missile-standalone.jpg",
+  "F-16C/D Fighting Falcon (USA)": "/images/systems/f-16c-d-fighting-falcon-usa.jpg",
+  "F-15C/D Eagle": "/images/systems/f-15c-d-eagle.jpg",
+  "F-15E Strike Eagle": "/images/systems/f-15e-strike-eagle.jpg",
+  "F-15EX Eagle II": "/images/systems/f-15ex-eagle-ii.jpg",
+  "F/A-18E/F Super Hornet": "/images/systems/f-a-18e-f-super-hornet.jpg",
+  "A-10C Warthog": "/images/systems/a-10c-warthog.jpg",
+  "B-1B Lancer": "/images/systems/b-1b-lancer.jpg",
+  "B-2A Spirit": "/images/systems/b-2a-spirit.jpg",
+  "B-52H Stratofortress": "/images/systems/b-52h-stratofortress.jpg",
+  "Su-34 Fullback": "/images/systems/su-34-fullback.jpg",
+  "MiG-31K Foxhound-D": "/images/systems/mig-31k-foxhound-d.jpg",
+  "Tu-22M3 Backfire": "/images/systems/tu-22m3-backfire.jpg",
+  "Tu-95MS Bear": "/images/systems/tu-95ms-bear.jpg",
+  "MiG-29SMT Fulcrum-E": "/images/systems/mig-29smt-fulcrum-e.jpg",
+  "MiG-35 Fulcrum-F": "/images/systems/mig-35-fulcrum-f.jpg",
+  "Su-27S Flanker-B": "/images/systems/su-27s-flanker-b.jpg",
+  "Su-30SM Flanker-H": "/images/systems/su-30sm-flanker-h.jpg",
+  "MiG-31 Foxhound": "/images/systems/mig-31-foxhound.jpg",
+  "Su-35S Flanker-E": "/images/systems/su-35s-flanker-e.jpg",
+  "Su-57 Felon": "/images/systems/su-57-felon.jpg",
+  "JH-7A": "/images/systems/jh-7a.jpg",
+  "H-6K Strategic Bomber": "/images/systems/h-6k-strategic-bomber.jpg",
+  "H-6N": "/images/systems/h-6n.jpg",
+  "J-8II": "/images/systems/j-8ii.jpg",
+  "J-11B": "/images/systems/j-11b.jpg",
+  "J-15 Flying Shark": "/images/systems/j-15-flying-shark.jpg",
+  "J-35": "/images/systems/j-35.jpg",
+  "Su-27SK Flanker (Chinese)": "/images/systems/su-27sk-flanker-chinese.jpg",
+  "Su-30MKK Flanker-G": "/images/systems/su-30mkk-flanker-g.jpg",
+  "Su-35S Flanker-E (Chinese)": "/images/systems/su-35s-flanker-e-chinese.jpg",
+  "F-15J Eagle (JASDF)": "/images/systems/f-15j-eagle-jasdf.jpg",
+  "F-15DJ Eagle (JASDF Trainer)": "/images/systems/f-15dj-eagle-jasdf-trainer.jpg",
+  "KF-5E/F Tiger II (ROKAF)": "/images/systems/kf-5e-f-tiger-ii-rokaf.jpg",
+  "F-16C/D Fighting Falcon (ROKAF)": "/images/systems/f-16c-d-fighting-falcon-rokaf.jpg",
+  "FA-50 Block 20 / FA-50PL": "/images/systems/fa-50-block-20-fa-50pl.jpg",
+  "F-35A Lightning II (ROKAF)": "/images/systems/f-35a-lightning-ii-rokaf.jpg",
+  "Protector RG Mk1 (GA-ASI MQ-9B)": "/images/systems/protector-rg-mk1-ga-asi-mq-9b.jpg",
+  "F-35A Lightning II (JASDF)": "/images/systems/f-35a-lightning-ii-jasdf.jpg",
+  "F-35B Lightning II (JASDF STOVL)": "/images/systems/f-35b-lightning-ii-jasdf-stovl.jpg",
+  "F-2A Viper Zero (JASDF)": "/images/systems/f-2a-viper-zero-jasdf.jpg",
+  "RQ-4B Global Hawk (JASDF)": "/images/systems/rq-4b-global-hawk-jasdf.jpg",
+  "KF-21 Boramae (ROKAF)": "/images/systems/kf-21-boramae-rokaf.jpg",
+  "F-15K Slam Eagle (ROKAF)": "/images/systems/f-15k-slam-eagle-rokaf.jpg",
+  "RQ-4 Block 30 Global Hawk (ROKAF)": "/images/systems/rq-4-block-30-global-hawk-rokaf.jpg",
+  "Eurofighter Typhoon FGR4 (RAF)": "/images/systems/eurofighter-typhoon-fgr4-raf.jpg",
+  "F-35B Lightning II (RAF)": "/images/systems/f-35b-lightning-ii-raf.jpg",
+  "MQ-9A Reaper (RAF)": "/images/systems/mq-9a-reaper-raf.jpg",
+  "Rafale C (French Air Force)": "/images/systems/rafale-c-french-air-force.jpg",
+  "Rafale M (French Navy)": "/images/systems/rafale-m-french-navy.jpg",
+  "Mirage 2000-5F (French Air Force)": "/images/systems/mirage-2000-5f-french-air-force.jpg",
+  "nEUROn UCAV (Stealth Drone)": "/images/systems/neuron-ucav-stealth-drone.jpg",
+  "Eurofighter Typhoon (Luftwaffe)": "/images/systems/eurofighter-typhoon-luftwaffe.jpg",
+  "Panavia Tornado IDS (Luftwaffe)": "/images/systems/panavia-tornado-ids-luftwaffe.jpg",
+  "Heron TP (Luftwaffe UAV)": "/images/systems/heron-tp-luftwaffe-uav.jpg",
+  "JF-17 Thunder Block II": "/images/systems/jf-17-thunder-block-ii.jpg",
+  "Akinci UCAV (PAF)": "/images/systems/akinci-ucav-paf.jpg",
+  "Bayraktar TB2 (UCAV)": "/images/systems/bayraktar-tb2-ucav.jpg",
+  "Mirage III (PAF)": "/images/systems/mirage-iii-paf.jpg",
+  "Mirage 5 (PAF)": "/images/systems/mirage-5-paf.jpg",
+  "F-35A Lightning II (USA)": "/images/systems/f-35a-lightning-ii-usa.jpg",
+  "F-22 Raptor (USA)": "/images/systems/f-22-raptor-usa.jpg",
+  "J-20 Mighty Dragon": "/images/systems/j-20-mighty-dragon.jpg",
+  "J-16": "/images/systems/j-16.jpg",
+  "J-10C": "/images/systems/j-10c.jpg",
+  "MQ-9 Reaper (India)": "/images/systems/mq-9-reaper-india.jpg",
+  "IAI Heron TP (India)": "/images/systems/iai-heron-tp-india.jpg",
+  "IAI Harop (India)": "/images/systems/iai-harop-india.jpg",
+  "Peacekeeper (Agniveg)": "/images/systems/peacekeeper-agniveg.jpg",
+  "Divyastra Mk-1": "/images/systems/divyastra-mk-1.jpg"
+};
+
+const CATEGORY_FALLBACKS: Record<string, string> = {
   LONG_RANGE: '/images/equipment/sam_long_range.png',
   MEDIUM_RANGE: '/images/equipment/sam_medium_range.png',
   SHORT_RANGE: '/images/equipment/sam_short_range.png',
@@ -26,59 +245,28 @@ const LOCAL_CATEGORY_IMAGES: Record<string, string> = {
 const FALLBACK_IMAGE = '/fallback-military.svg';
 
 /**
- * Resolves equipment artwork instantaneously from local bundled assets in public/images/equipment/.
+ * Resolves the verified real-world local image path for any defense system, radar, aircraft, drone, or missile.
  */
-export function getEquipmentImageUrl(name: string, category?: string): string {
-  const n = (name || '').toLowerCase();
+export function getEquipmentImageUrl(name: string, category?: string, country?: string): string {
+  const n = (name || '').trim();
+  const c = (country || '').trim().toLowerCase();
 
-  // Specific smart model matching -> instant local PNG
-  if (n.includes('f-35') || n.includes('j-20') || n.includes('j-35') || n.includes('stealth') || n.includes('neuron') || n.includes('b-2')) {
-    return LOCAL_CATEGORY_IMAGES.STEALTH;
+  if (n && c && SYSTEM_IMAGES[`${n}::${c}`]) {
+    return SYSTEM_IMAGES[`${n}::${c}`];
   }
-  if (n.includes('h-6') || n.includes('b-52') || n.includes('b-1') || n.includes('tu-') || n.includes('bomber') || n.includes('tornado')) {
-    return LOCAL_CATEGORY_IMAGES.BOMBER;
+  if (n && SYSTEM_IMAGES[n]) {
+    return SYSTEM_IMAGES[n];
   }
-  if (n.includes('rafale') || n.includes('su-') || n.includes('f-15') || n.includes('f-16') || n.includes('f-2') || n.includes('j-1') || n.includes('jf-17') || n.includes('tejas') || n.includes('typhoon') || n.includes('mirage') || n.includes('kf-21') || n.includes('fa-50')) {
-    return LOCAL_CATEGORY_IMAGES.FIGHTER;
-  }
-  if (n.includes('radar') || n.includes('arudhra') || n.includes('tps-') || n.includes('tpy-2') || n.includes('ylc-') || n.includes('swordfish') || n.includes('awacs')) {
-    return LOCAL_CATEGORY_IMAGES.RADAR;
-  }
-  if (n.includes('s-400') || n.includes('s-500') || n.includes('s-300') || n.includes('thaad') || n.includes('patriot') || n.includes('arrow') || n.includes('hq-9') || n.includes('l-sam') || n.includes('aegis') || n.includes('sm-3') || n.includes('sm-6') || n.includes('david')) {
-    return LOCAL_CATEGORY_IMAGES.LONG_RANGE;
-  }
-  if (n.includes('barak') || n.includes('mrsam') || n.includes('akash') || n.includes('buk') || n.includes('nasams') || n.includes('iris-t') || n.includes('samp') || n.includes('cheongung') || n.includes('hq-16') || n.includes('ly-80') || n.includes('hq-22') || n.includes('pechora')) {
-    return LOCAL_CATEGORY_IMAGES.MEDIUM_RANGE;
-  }
-  if (n.includes('igla') || n.includes('vshorad') || n.includes('mistral') || n.includes('anza') || n.includes('stinger') || n.includes('rbs-70') || n.includes('starstreak')) {
-    return LOCAL_CATEGORY_IMAGES.VERY_SHORT_RANGE;
-  }
-  if (n.includes('spyder') || n.includes('qrsam') || n.includes('avenger') || n.includes('iron dome') || n.includes('pant') || n.includes('mantis') || n.includes('c-ram') || n.includes('spada') || n.includes('hq-17') || n.includes('fm-90')) {
-    return LOCAL_CATEGORY_IMAGES.SHORT_RANGE;
-  }
-  if (n.includes('swarm')) {
-    return LOCAL_CATEGORY_IMAGES.SWARM;
-  }
-  if (n.includes('harop') || n.includes('shahed') || n.includes('lancet') || n.includes('loiter')) {
-    return LOCAL_CATEGORY_IMAGES.LOITERING_MUNITION;
-  }
-  if (n.includes('uav') || n.includes('drone') || n.includes('reaper') || n.includes('predator') || n.includes('global hawk') || n.includes('heron') || n.includes('burraq') || n.includes('shahpar') || n.includes('bayraktar')) {
-    return LOCAL_CATEGORY_IMAGES.UAV;
-  }
-  if (n.includes('df-17') || n.includes('zircon') || n.includes('avangard') || n.includes('hypersonic')) {
-    return LOCAL_CATEGORY_IMAGES.HYPERSONIC;
-  }
-  if (n.includes('brahmos') || n.includes('babur') || n.includes('ra\'ad') || n.includes('nirbhay') || n.includes('tomahawk') || n.includes('kalibr') || n.includes('taimoor') || n.includes('harbah') || n.includes('cm-302') || n.includes('c-802') || n.includes('cj-10') || n.includes('df-100')) {
-    return LOCAL_CATEGORY_IMAGES.CRUISE;
-  }
-  if (n.includes('agni') || n.includes('shaheen') || n.includes('ghauri') || n.includes('df-2') || n.includes('df-1') || n.includes('iskander') || n.includes('prithvi') || n.includes('nasr') || n.includes('atacms')) {
-    return LOCAL_CATEGORY_IMAGES.BALLISTIC;
+
+  if (n) {
+    const prefixKey = Object.keys(SYSTEM_IMAGES).find(k => k.startsWith(`${n}::`));
+    if (prefixKey) return SYSTEM_IMAGES[prefixKey];
   }
 
   if (category) {
     const normalized = category.replace(/\s+/g, '_').toUpperCase();
-    if (LOCAL_CATEGORY_IMAGES[normalized]) {
-      return LOCAL_CATEGORY_IMAGES[normalized];
+    if (CATEGORY_FALLBACKS[normalized]) {
+      return CATEGORY_FALLBACKS[normalized];
     }
   }
 

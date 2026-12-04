@@ -5,119 +5,9 @@ import mergedDefenders from '../simulation/new/merged_defence_catalog.json';
 import mergedAttackers from '../simulation/new/merged_threat_catalog.json';
 import { getEquipmentImageUrl } from './equipmentImages';
 import { getThreatRealRangeKm } from './threatCatalogData';
+import { resolveSystemNarrative } from './systemNarratives';
 import ForceStructurePanel from './ForceStructurePanel';
 import ThreatCatalogPanel from './ThreatCatalogPanel';
-
-// Rich historical and operational manuals lookup map to inject detailed educational data
-// for simulator assets when viewed in the encyclopedia.
-interface EnrichmentData {
-  description: string;
-  history: string;
-  achievements: string;
-  breakthrough: string;
-}
-
-const NARRATIVE_OVERLAYS: Record<string, EnrichmentData> = {
-  // --- DEFENDER SYSTEMS ---
-  'S-400': {
-    description: 'Premier mobile long-range surface-to-air missile system. Provides layered airspace denial against aircraft, cruise missiles, and medium-range ballistic targets.',
-    history: 'Developed by Almaz-Antey (Russia) in the 1990s as an upgrade to the S-300 PMU series. Entered Russian service in 2007. India signed a $5.4B contract for 5 regiments in 2018; deliveries began in 2021.',
-    achievements: 'Operational in major conflicts, serving as the core of Russia\'s A2/AD (Anti-Access/Area-Denial) zones in Kaliningrad, Crimea, and Syria. Deployed by India along northern and western borders.',
-    breakthrough: 'Features target-selection and guidance automation. Capable of firing the 40N6E active radar interceptor, enabling "over-the-horizon" target destruction by using active radar terminal locks.'
-  },
-  'Patriot': {
-    description: 'Highly mobile, combat-proven air and missile defence system. Designed to intercept tactical ballistic missiles, advanced cruise missiles, and aircraft.',
-    history: 'Developed by Raytheon (USA), entering service in 1984. Heavily upgraded under the PAC-2 and PAC-3 programs. Deployed by the US, NATO partners, Japan, South Korea, and Saudi Arabia.',
-    achievements: 'Achieved first-ever ballistic missile interception during the 1991 Gulf War. Used extensively in the Middle East to intercept Houthi-fired ballistic missiles and in Ukraine with highly documented intercepts of supersonic and hypersonic targets.',
-    breakthrough: 'Integration of the PAC-3 MSE (Missile Segment Enhancement) with Hit-To-Kill (HTK) technology, utilizing kinetic energy instead of a blast-fragmentation warhead to destroy incoming targets.'
-  },
-  'THAAD': {
-    description: 'Terminal High Altitude Area Defense system. Specialized in exoatmospheric interception of short, medium, and intermediate-range ballistic missiles in their terminal phase.',
-    history: 'Developed by Lockheed Martin (USA) in response to Scud missile threats in the Gulf War. Entered service in 2008. Deployed in Guam, South Korea, Hawaii, and Israel.',
-    achievements: 'Maintains a perfect 100% intercept record during developmental and operational testing. First operational combat intercept occurred in early 2022 in the UAE against incoming ballistic missiles.',
-    breakthrough: 'Operates the AN/TPY-2 X-band radar, one of the most powerful mobile radars in the world, enabling target classification and track data sharing across Patriot and Aegis batteries.'
-  },
-  'MRSAM': {
-    description: 'Medium-Range Surface-to-Air Missile system. Jointly developed by India (DRDO) and Israel (IAI) to protect land and naval units from aircraft, helicopters, cruise missiles, and UAVs.',
-    history: 'Born out of a collaborative agreement between India and Israel in the mid-2000s. Known as MRSAM in the Indian Air Force/Army, and Barak-8 in the Navy and Israel Defense Forces.',
-    achievements: 'Fully integrated across all modern Indian Navy front-line warships (Kolkata, Visakhapatnam classes) and operationalized by the Indian Air Force and Army in key sectors.',
-    breakthrough: 'Employs an advanced dual-pulse rocket motor coupled with an active RF terminal seeker, giving the missile extreme maneuverability (high-G turns) during the terminal intercept phase.'
-  },
-  'Barak': {
-    description: 'Surface-to-air missile system designed to defend naval assets and land bases against supersonic cruise missiles, fighter jets, and low-altitude guided weapons.',
-    history: 'Developed by Israel Aerospace Industries (IAI) and RAFAEL. Evolved from the point-defence Barak-1 to the medium-range Barak-8 and the long-range Barak-8 ER (Extended Range).',
-    achievements: 'Operational in the Israeli Navy, Indian Armed Forces, and exported to Azerbaijan, where it logged successful intercepts of tactical ballistic missiles.',
-    breakthrough: 'Uses vertical launch canisters with 360-degree coverage, combined with the MF-STAR Active Electronically Scanned Array (AESA) radar for multi-target tracking.'
-  },
-  'Akash': {
-    description: 'Short-to-medium range surface-to-air missile system developed in India. Designed to protect mobile army formations and air force installations.',
-    history: 'Developed by DRDO under the Integrated Guided Missile Development Programme (IGMDP) starting in the 1980s. Entered service in 2015 after extensive trials.',
-    achievements: 'Served as India\'s primary medium-range SAM for over a decade. Exported to Armenia in 2023, marking a milestone in Indian defence manufacturing.',
-    breakthrough: 'Utilizes a unique solid-fueled ramjet propulsion system, which allows the missile to maintain high velocity throughout its flight envelope without thrust decay.'
-  },
-  'IRIS-T': {
-    description: 'Highly advanced medium-range air defence system. Highly effective against cruise missiles, fighter jets, and low-flying drone arrays.',
-    history: 'Developed by Diehl Defence (Germany). Ground-based variant (IRIS-T SLM) entered production in the 2010s. Deployed in Ukraine in 2022 as one of their primary anti-cruise missile shields.',
-    achievements: 'Achieved an interception rate exceeding 95% under intense combat conditions in Ukraine, neutralizing cruise missiles and loitering munitions with high reliability.',
-    breakthrough: 'Equipped with a highly sensitive imaging infrared (IIR) terminal seeker, allowing it to ignore electronic jamming and flare countermeasures.'
-  },
-  'Pantsir': {
-    description: 'Combined short-range surface-to-air missile and anti-aircraft artillery system. Designed to protect point installations from low-flying cruise missiles, aircraft, and UAVs.',
-    history: 'Developed by KBP Instrument Design Bureau (Russia) in the 1990s as the successor to the Tunguska system. Operationalized in 2003.',
-    achievements: 'Deployed extensively in Syria and Ukraine. Used by Russia and various Middle Eastern export partners to intercept tactical drones and guided munitions.',
-    breakthrough: 'Integrates two rapid-fire 30mm auto-cannons with 12 radio-command guided missiles on a single mobile chassis, providing dual-layer point interception.'
-  },
-  'Iron Dome': {
-    description: 'Mobile all-weather air defence system. Designed to intercept short-range rockets, artillery shells, and mortar rounds.',
-    history: 'Developed by Rafael Advanced Defense Systems (Israel) in the late 2000s to counter rocket attacks. Entered service in 2011.',
-    achievements: 'Successfully intercepted over 4,000 rockets with an interception rate of 90-95% during various border conflicts, preventing extensive civilian casualties.',
-    breakthrough: 'Utilizes the Tamir interceptor equipped with proximity fuzing and dynamic trajectory steering guided by EL/M-2084 active radar tracking.'
-  },
-  'HQ-9': {
-    description: 'Long-range semi-active/active radar homing surface-to-air missile system. Provides theater-level air and missile defence.',
-    history: 'Developed by CASIC (China) starting in the 1980s, heavily influenced by Russian S-300 and American Patriot design concepts. HQ-9P is the export variant supplied to Pakistan.',
-    achievements: 'Forms the backbone of China\'s domestic area defence network and is deployed on Type 052D/055 naval destroyers. Entered Pakistan Army service in 2021.',
-    breakthrough: 'First Chinese SAM system to implement a phased-array radar system capable of tracking up to 100 targets and engaging 6 simultaneously.'
-  },
-
-  // --- ATTACKER SYSTEMS ---
-  'JF-17': {
-    description: 'Lightweight, single-engine, multi-role combat aircraft. Developed to perform air-to-ground strike and air-to-air interception roles.',
-    history: 'Jointly developed by the Pakistan Aeronautical Complex (PAC) and Chengdu Aircraft Corporation (CAC) of China. First flight in 2003, with Block III entering production in 2020.',
-    achievements: 'Serves as the workhorse of the Pakistan Air Force (PAF). Participated in Border operations, claiming aerial victories and conducting stand-off guided strikes.',
-    breakthrough: 'Block III integrates the KLJ-7A Active Electronically Scanned Array (AESA) radar, a helmet-mounted display (HMD), and compatibility with the PL-15 long-range air-to-air missile.'
-  },
-  'F-16': {
-    description: 'Highly maneuverable, single-engine multi-role fighter jet. Capable of executing diverse air superiority, strike, and SEAD (Suppression of Enemy Air Defences) missions.',
-    history: 'Developed by General Dynamics (USA) in the 1970s. Over 4,600 units built and operated by 25 nations. Pakistan acquired its first batch in 1983.',
-    achievements: 'Accumulated over 70 aerial combat victories globally with zero losses. Used extensively by Pakistan in strike operations and border defense.',
-    breakthrough: 'Evolution to the Block 52+ standard introduced conformal fuel tanks (CFTs) for extended strike ranges, advanced AN/APG-68(V)9 radar, and satellite-guided weapon integration.'
-  },
-  'J-20': {
-    description: 'Fifth-generation, twin-engine stealth fighter aircraft. Optimized for long-range air superiority and precision intercept missions.',
-    history: 'Developed by Chengdu Aerospace Corporation (China). First flight in 2011, entered operational service with the PLAAF in 2017.',
-    achievements: 'Established China as the second nation to deploy an operational indigenous stealth fighter. Routinely patrols the East and South China Seas.',
-    breakthrough: 'Incorporates stealth coatings, internal weapon bays, active sensor fusion via AESA radar, electro-optical targeting systems (EOTS), and passive infrared tracking.'
-  },
-  'Rafale': {
-    description: 'Twin-engine, delta-wing multi-role "omnirole" combat aircraft. Capable of performing air defense, deep strike, anti-ship, and nuclear deterrence missions.',
-    history: 'Developed by Dassault Aviation (France) after exiting the Eurofighter program. Entered service in 2001. Acquired by India (36 units) in 2016.',
-    achievements: 'Proven in combat operations over Afghanistan, Libya, Iraq, and Mali. Serves as a premier strategic platform for both France and the IAF.',
-    breakthrough: 'Features the RBE2 AESA radar integrated with the SPECTRA electronic warfare suite, allowing target jamming and stealth penetration.'
-  },
-  'Su-30MKI': {
-    description: 'Heavy, twin-engine multi-role air superiority fighter. Features thrust-vectoring engines and canards for high maneuverability.',
-    history: 'Custom variant of the Su-30 developed by Sukhoi (Russia) specifically for the Indian Air Force and manufactured under license by HAL since 2002.',
-    achievements: 'Forms the operational backbone of the Indian Air Force with over 260 aircraft in service. Successfully modified to launch the BrahMos-A supersonic cruise missile.',
-    breakthrough: 'Integrated the N011M Bars passive electronically scanned array (PESA) radar, combining Russian airframe design with French, Israeli, and Indian avionics.'
-  },
-  'BrahMos': {
-    description: 'Medium-range ramjet supersonic cruise missile. Capable of being launched from submarines, ships, aircraft, or land-based mobile platforms.',
-    history: 'Developed as a joint venture between India\'s DRDO and Russia\'s NPO Mashinostroyeniya, based on the P-800 Oniks cruise missile technology.',
-    achievements: 'Widely cited as the world\'s fastest operational anti-ship and land-attack cruise missile. Exported to the Philippines in 2024.',
-    breakthrough: 'Propelled by a solid propellant booster stage followed by a liquid ramjet engine, maintaining a continuous speed of Mach 3.0 throughout its flight profile.'
-  }
-};
 
 const getCountryName = (c: string): string => {
   const mapping: Record<string, string> = {
@@ -167,13 +57,11 @@ export default function EncyclopediaPage() {
   // 1. Process and Merge Defenders
   const defendersList = useMemo(() => {
     return mergedDefenders.map((sys: any) => {
-      const matchKey = Object.keys(NARRATIVE_OVERLAYS).find(k => sys.name.includes(k));
-      const details = matchKey ? NARRATIVE_OVERLAYS[matchKey] : {
-        description: `Operational ${sys.category.toLowerCase().replace('_', ' ')} air defence unit. Part of the local national air shield network, operating radar and launch batteries.`,
-        history: `Developed to meet requirements for modern layered air space denial. Integrated into regional command defense nodes.`,
-        achievements: `Successfully evaluated in combat exercises. Serves as a primary protective asset against air threats.`,
-        breakthrough: `Utilizes mobile missile transport-erector-launchers (TEL) coordinated by mobile fire-control radars and command vehicles.`
-      };
+      const details = resolveSystemNarrative(sys.name, sys.country, sys.category, {
+        rangeKm: sys.range,
+        ammo: sys.defaultAmmo,
+        radarRangeKm: sys.radarRange,
+      });
 
       const missiles = (sys.missileOptions || []).map((m: any) => ({
         name: m.name,
@@ -215,19 +103,16 @@ export default function EncyclopediaPage() {
   // 2. Process and Merge Attackers (Threat platforms)
   const attackersList = useMemo(() => {
     return mergedAttackers.map((t: any) => {
-      const matchKey = Object.keys(NARRATIVE_OVERLAYS).find(k => t.name.includes(k));
-      const details = matchKey ? NARRATIVE_OVERLAYS[matchKey] : {
-        description: `Operational ${t.type.toLowerCase()} strike asset. Equipped for tactical weapon delivery, strategic penetration, or target designation.`,
-        history: `Introduced into active service to provide regional standoff engagement capabilities, deep airspace breach, or surveillance.`,
-        achievements: `Deployed in defense exercises and border tracking scenarios. Demonstrates capabilities in electronic suppression and high-velocity strikes.`,
-        breakthrough: `Integrates advanced aerodynamics or rocket motors, featuring stand-off weapon carriage and flight-control systems.`
-      };
+      const realRangeKm = getThreatRealRangeKm(t.name, t.type);
+      const details = resolveSystemNarrative(t.name, t.country, t.type, {
+        rangeKm: realRangeKm,
+        speedMach: t.speed,
+      });
 
       const payloadCarriage = (t.weaponsCatalog || []).map((w: any) => 
         `${w.name} (Max: ${w.maxQty} units, Range: ${w.range}km, Mach ${w.speed})`
       );
 
-      const realRangeKm = getThreatRealRangeKm(t.name, t.type);
       return {
         id: t.id,
         name: t.name,
@@ -382,13 +267,12 @@ export default function EncyclopediaPage() {
             >
               {/* Equipment Image */}
               <div className="relative w-full h-[160px] bg-[#0b0c0e] overflow-hidden">
-                {!imgErrors.has(sys.name) ? (
+                {!imgErrors.has(sys.id || sys.name) ? (
                   <img
-                    src={getEquipmentImageUrl(sys.name, sys.rawCategory)}
+                    src={getEquipmentImageUrl(sys.name, sys.rawCategory, sys.country)}
                     alt={sys.name}
                     className="w-full h-full object-contain p-1.5 transition-transform duration-500 hover:scale-105"
-                    onError={() => handleImgError(sys.name)}
-                    loading="lazy"
+                    onError={() => handleImgError(sys.id || sys.name)}
                     decoding="async"
                   />
                 ) : (
@@ -396,7 +280,6 @@ export default function EncyclopediaPage() {
                     src={getEquipmentImageUrl('', sys.rawCategory)}
                     alt={sys.name}
                     className="w-full h-full object-contain p-1.5"
-                    loading="lazy"
                     decoding="async"
                   />
                 )}
@@ -434,13 +317,12 @@ export default function EncyclopediaPage() {
             >
               {/* Equipment Image */}
               <div className="relative w-full h-[160px] bg-[#0b0c0e] overflow-hidden">
-                {!imgErrors.has(sys.name) ? (
+                {!imgErrors.has(sys.id || sys.name) ? (
                   <img
-                    src={getEquipmentImageUrl(sys.name, sys.rawCategory)}
+                    src={getEquipmentImageUrl(sys.name, sys.rawCategory, sys.country)}
                     alt={sys.name}
                     className="w-full h-full object-contain p-1.5 transition-transform duration-500 hover:scale-105"
-                    onError={() => handleImgError(sys.name)}
-                    loading="lazy"
+                    onError={() => handleImgError(sys.id || sys.name)}
                     decoding="async"
                   />
                 ) : (
@@ -448,7 +330,6 @@ export default function EncyclopediaPage() {
                     src={getEquipmentImageUrl('', sys.rawCategory)}
                     alt={sys.name}
                     className="w-full h-full object-contain p-1.5"
-                    loading="lazy"
                     decoding="async"
                   />
                 )}
@@ -519,12 +400,12 @@ export default function EncyclopediaPage() {
           <div className="card p-0 max-w-2xl w-full max-h-[85vh] overflow-y-auto animate-fade-in-up" onClick={e => e.stopPropagation()}>
             {/* Hero Image */}
             <div className="relative w-full h-[220px] bg-[#0b0c0e] overflow-hidden">
-              {!imgErrors.has(selectedItem.name + '_modal') ? (
+              {!imgErrors.has((selectedItem.id || selectedItem.name) + '_modal') ? (
                 <img
-                  src={getEquipmentImageUrl(selectedItem.name, selectedItem.rawCategory)}
+                  src={getEquipmentImageUrl(selectedItem.name, selectedItem.rawCategory, selectedItem.country)}
                   alt={selectedItem.name}
                   className="w-full h-full object-contain p-2"
-                  onError={() => handleImgError(selectedItem.name + '_modal')}
+                  onError={() => handleImgError((selectedItem.id || selectedItem.name) + '_modal')}
                   decoding="async"
                 />
               ) : (

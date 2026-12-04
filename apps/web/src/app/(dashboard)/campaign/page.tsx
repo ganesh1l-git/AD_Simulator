@@ -1,23 +1,54 @@
 'use client';
 
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { calculateInterceptionProbability, calculateDetectionProbability } from '@iades/shared';
+import dynamic from 'next/dynamic';
+import {
+  calculateInterceptionProbability,
+  calculateDetectionProbability,
+} from '@iades/shared';
 import {
   CAMPAIGN_100_LEVELS,
   DEFENSE_STORE_CATALOG,
   OFFENSE_STORE_CATALOG,
   STORAGE_KEY_CAMPAIGN_V2,
   computeStarRating,
+  getUnlocksForLevel,
+  offsetKmToLatLng,
   type CampaignLevel,
   type CampaignRole,
   type CampaignProgressState,
   type DefenseStoreItem,
   type OffenseStoreItem,
+  type FlightProfile,
+  type FireDoctrine,
 } from '@/components/campaign/Campaign100LevelsData';
+import type {
+  CampaignDeployedBattery,
+  CampaignQueuedOffense,
+  LaunchOriginOption,
+  LiveMapFlyer,
+  LiveMapInterceptor,
+  LiveMapExplosion,
+} from '@/components/campaign/CampaignRealMapView';
+import { getEquipmentImageUrl } from '@/app/(dashboard)/encyclopedia/equipmentImages';
+import { FOREIGN_FORWARD_AIRBASES } from '@/components/map/OpenSourceTacticalFeed';
+import { haversineKm, interpolateLatLng } from '@/components/simulation/TheaterGeoUtils';
 
-// ----------------------------------------------------------------------------
-// Crisp Half-Star Capable SVG Renderer (0, 0.5, 1, 2, 3, 4, 5 Stars)
-// ----------------------------------------------------------------------------
+const CampaignRealMapView = dynamic(
+  () => import('@/components/campaign/CampaignRealMapView'),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="w-full h-[520px] xl:h-[580px] rounded-2xl bg-[#0b0c0e] border border-[#c8a96a]/25 flex flex-col items-center justify-center gap-3">
+        <div className="w-9 h-9 rounded-full border-2 border-[#c8a96a]/20 border-t-[#c8a96a] animate-spin" />
+        <span className="text-xs font-mono text-[#d4bc89] tracking-widest">
+          INITIALIZING REAL-THEATER GEOSPATIAL MAP...
+        </span>
+      </div>
+    ),
+  }
+);
+
 function StarRatingDisplay({
   stars,
   size = 'sm',
@@ -33,13 +64,7 @@ function StarRatingDisplay({
         const isFull = stars >= idx;
         const isHalf = !isFull && stars >= idx - 0.5;
         return (
-          <svg
-            key={idx}
-            width={dim}
-            height={dim}
-            viewBox="0 0 24 24"
-            className="shrink-0"
-          >
+          <svg key={idx} width={dim} height={dim} viewBox="0 0 24 24" className="shrink-0">
             {isHalf && (
               <defs>
                 <linearGradient id={`${uid}-${idx}`} x1="0" y1="0" x2="1" y2="0">
@@ -50,13 +75,7 @@ function StarRatingDisplay({
             )}
             <path
               d="M12 2.5l2.92 5.91 6.53.95-4.72 4.6 1.11 6.5L12 17.38l-5.84 3.08 1.11-6.5-4.72-4.6 6.53-.95L12 2.5z"
-              fill={
-                isFull
-                  ? '#c8a96a'
-                  : isHalf
-                  ? `url(#${uid}-${idx})`
-                  : '#18181b'
-              }
+              fill={isFull ? '#c8a96a' : isHalf ? `url(#${uid}-${idx})` : '#18181b'}
               stroke={isFull || isHalf ? '#d4bc89' : '#3f3f46'}
               strokeWidth="1.5"
               strokeLinejoin="round"
@@ -68,69 +87,51 @@ function StarRatingDisplay({
   );
 }
 
-// Placed Defender Battery on Canvas
-interface DeployedBattery {
-  uid: string;
-  item: DefenseStoreItem;
-  xNorm: number; // 0..1
-  yNorm: number; // 0..1
-  ammo: number;
-  cooldown: number;
-  hp: number;
-  maxHp: number;
-}
-
-// Placed / Launched Offense Strike Package on Canvas
-interface QueuedOffenseUnit {
-  uid: string;
-  item: OffenseStoreItem;
-  lane: 0 | 1 | 2; // 0 = North, 1 = Center, 2 = South
-  waveIndex: number;
-}
-
-interface ActiveFlyer {
-  uid: string;
-  name: string;
-  type: string;
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  targetX: number;
-  targetY: number;
-  hp: number;
-  maxHp: number;
-  speedMach: number;
+interface SimFlyerState extends LiveMapFlyer {
   rcs: number;
-  color: string;
-  isFriendly: boolean;
-  detected: boolean;
-  alive: boolean;
+  warheadDamage: number;
+  isDecoy: boolean;
 }
 
-interface ActiveInterceptor {
-  uid: string;
-  x: number;
-  y: number;
+interface SimInterceptorState extends LiveMapInterceptor {
   targetUid: string;
-  speedPx: number;
+  speedKmS: number;
   accuracy: number;
-  missileName: string;
   systemName: string;
   systemMaxRange: number;
   systemMinAlt: number;
   systemMaxAlt: number;
-  color: string;
-  alive: boolean;
 }
 
-interface ExplosionFx {
-  x: number;
-  y: number;
-  radius: number;
-  maxRadius: number;
-  alpha: number;
-  color: string;
+interface SimExplosionState extends LiveMapExplosion {
+  ageSec: number;
+  maxAgeSec: number;
+}
+
+function computeBearingDeg(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const r = Math.PI / 180;
+  const φ1 = lat1 * r;
+  const φ2 = lat2 * r;
+  const Δλ = (lng2 - lng1) * r;
+  const y = Math.sin(Δλ) * Math.cos(φ2);
+  const x = Math.cos(φ1) * Math.sin(φ2) - Math.sin(φ1) * Math.cos(φ2) * Math.cos(Δλ);
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
+function stepGeoTowards(
+  fromLat: number,
+  fromLng: number,
+  toLat: number,
+  toLng: number,
+  stepKm: number
+): { lat: number; lng: number; arrived: boolean; movedKm: number } {
+  const totalKm = haversineKm(fromLat, fromLng, toLat, toLng);
+  if (totalKm <= stepKm || totalKm < 0.4) {
+    return { lat: toLat, lng: toLng, arrived: true, movedKm: totalKm };
+  }
+  const frac = stepKm / totalKm;
+  const [nextLat, nextLng] = interpolateLatLng(fromLat, fromLng, toLat, toLng, frac);
+  return { lat: nextLat, lng: nextLng, arrived: false, movedKm: stepKm };
 }
 
 export default function Campaign100Page() {
@@ -138,56 +139,79 @@ export default function Campaign100Page() {
     highestUnlocked: 1,
     records: {},
   });
-  const [selectedChapterFilter, setSelectedChapterFilter] = useState<number>(0); // 0 = All 100
+  const [selectedChapterFilter, setSelectedChapterFilter] = useState<number>(0);
   const [activeLevel, setActiveLevel] = useState<CampaignLevel | null>(null);
   const [assignedRole, setAssignedRole] = useState<CampaignRole>('DEFENDER');
 
-  // Store & Deployment State for Active Level
+  // Store & Deployment State
   const [budgetLeft, setBudgetLeft] = useState<number>(0);
-  const [deployedBatteries, setDeployedBatteries] = useState<DeployedBattery[]>([]);
-  const [selectedBatteryIdToMove, setSelectedBatteryIdToMove] = useState<string | null>(null);
-  const [queuedOffense, setQueuedOffense] = useState<QueuedOffenseUnit[]>([]);
-  const [selectedLane, setSelectedLane] = useState<0 | 1 | 2>(1);
+  const [deployedBatteries, setDeployedBatteries] = useState<CampaignDeployedBattery[]>([]);
+  const [selectedBatteryUid, setSelectedBatteryUid] = useState<string | null>(null);
+  const [armedDefenseItem, setArmedDefenseItem] = useState<DefenseStoreItem | null>(null);
+
+  const [queuedOffense, setQueuedOffense] = useState<CampaignQueuedOffense[]>([]);
+  const [activeLaunchOriginId, setActiveLaunchOriginId] = useState<string>('');
+  const [selectedProfile, setSelectedProfile] = useState<FlightProfile>('CRUISE');
+  const [selectedWaveDelay, setSelectedWaveDelay] = useState<0 | 5 | 10>(0);
+
   const [storeFilter, setStoreFilter] = useState<string>('ALL');
   const [storeSearch, setStoreSearch] = useState<string>('');
-  const [showAllCatalog, setShowAllCatalog] = useState<boolean>(false);
+  const [armoryView, setArmoryView] = useState<'UNLOCKED' | 'ROADMAP'>('UNLOCKED');
 
-  // Simulation Runtime State
+  // Live Battle Runtime State
   const [battlePhase, setBattlePhase] = useState<'PREP' | 'RUNNING' | 'DEBRIEF'>('PREP');
   const [speedMult, setSpeedMult] = useState<1 | 2 | 4>(2);
+  const speedMultRef = useRef<1 | 2 | 4>(2);
+  speedMultRef.current = speedMult;
+
+  const [liveFlyers, setLiveFlyers] = useState<LiveMapFlyer[]>([]);
+  const [liveInterceptors, setLiveInterceptors] = useState<LiveMapInterceptor[]>([]);
+  const [liveExplosions, setLiveExplosions] = useState<LiveMapExplosion[]>([]);
+  const [liveBatteriesSnapshot, setLiveBatteriesSnapshot] = useState<CampaignDeployedBattery[]>([]);
+  const [radioFeed, setRadioFeed] = useState<
+    { id: string; text: string; kind: 'KILL' | 'LOCK' | 'LAUNCH' | 'ALERT' }[]
+  >([]);
+
   const [hudStats, setHudStats] = useState({
     elapsedSec: 0,
     scorePct: 0,
     hqHpPct: 100,
     enemyNeutralized: 0,
     enemyTotal: 0,
+    ammoRemaining: 0,
   });
+
   const [debriefResult, setDebriefResult] = useState<{
     scorePct: number;
     stars: number;
     label: string;
     passed: boolean;
     newlyUnlockedLevel: number | null;
-  } | null>(null);
-
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const rafRef = useRef<number | null>(null);
-  const battleSimRef = useRef<{
-    flyers: ActiveFlyer[];
-    interceptors: ActiveInterceptor[];
-    explosions: ExplosionFx[];
-    defBatteries: DeployedBattery[];
-    hqHp: number;
-    hqMaxHp: number;
-    spawnQueue: { flyer: Omit<ActiveFlyer, 'alive' | 'detected'>; spawnAt: number }[];
-    elapsedSec: number;
-    radarSweepRad: number;
+    newDefenseUnlocks: DefenseStoreItem[];
+    newOffenseUnlocks: OffenseStoreItem[];
     kills: number;
     totalUnits: number;
-    finished: boolean;
+    hqHpPct: number;
   } | null>(null);
 
-  // Load persisted 100-level progression
+  const rafRef = useRef<number | null>(null);
+  const simRef = useRef<{
+    flyers: SimFlyerState[];
+    interceptors: SimInterceptorState[];
+    explosions: SimExplosionState[];
+    batteries: CampaignDeployedBattery[];
+    hqHp: number;
+    hqMaxHp: number;
+    spawnQueue: { flyer: SimFlyerState; spawnAt: number }[];
+    elapsedSec: number;
+    kills: number;
+    totalUnits: number;
+    hitsLanded: number;
+    finished: boolean;
+    loggedLocks: Set<string>;
+    radio: { id: string; text: string; kind: 'KILL' | 'LOCK' | 'LAUNCH' | 'ALERT' }[];
+  } | null>(null);
+
   useEffect(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY_CAMPAIGN_V2);
@@ -201,7 +225,7 @@ export default function Campaign100Page() {
         }
       }
     } catch {
-      // Safe fallback to Level 1 unlocked
+      // safe default
     }
   }, []);
 
@@ -222,32 +246,92 @@ export default function Campaign100Page() {
     return Object.values(progress.records).filter((r) => (r.stars || 0) >= 0.5).length;
   }, [progress.records]);
 
+  // Real Launch Origin Options for Active Level (PK/CN Forward Bases + optional Forward Border Loiter Staging)
+  const launchOrigins = useMemo<LaunchOriginOption[]>(() => {
+    if (!activeLevel) return [];
+    const bases: LaunchOriginOption[] = activeLevel.launchBaseIds
+      .map((id) => FOREIGN_FORWARD_AIRBASES.find((b) => b.id === id))
+      .filter((b): b is NonNullable<typeof b> => Boolean(b))
+      .map((b) => ({
+        id: b.id,
+        name: b.name,
+        shortName: b.name.replace(/PAF Base |Air Base |\s*\([^)]*\)/g, '').trim(),
+        lat: b.lat,
+        lng: b.lng,
+        distToTargetKm: haversineKm(b.lat, b.lng, activeLevel.targetLat, activeLevel.targetLng),
+      }));
+
+    if (bases.length > 0 && activeLevel.level <= 40) {
+      const primary = bases[0];
+      const dist = haversineKm(primary.lat, primary.lng, activeLevel.targetLat, activeLevel.targetLng);
+      const fracFromTarget = Math.min(0.45, 12.5 / Math.max(16, dist));
+      const fwdLat = activeLevel.targetLat + (primary.lat - activeLevel.targetLat) * fracFromTarget - 0.04;
+      const fwdLng = activeLevel.targetLng + (primary.lng - activeLevel.targetLng) * fracFromTarget - 0.03;
+      bases.unshift({
+        id: 'fwd-border-staging',
+        name: 'Forward Border Loiter/MLRS Staging',
+        shortName: 'FWD STAGING',
+        lat: Number(fwdLat.toFixed(4)),
+        lng: Number(fwdLng.toFixed(4)),
+        isForwardStaging: true,
+        distToTargetKm: haversineKm(fwdLat, fwdLng, activeLevel.targetLat, activeLevel.targetLng),
+      });
+    }
+    return bases;
+  }, [activeLevel]);
+
+  const activeLaunchOrigin = useMemo(
+    () => launchOrigins.find((o) => o.id === activeLaunchOriginId) || launchOrigins[0] || null,
+    [launchOrigins, activeLaunchOriginId]
+  );
+
   // Enter Level -> Randomly Roll DEFENDER or ATTACKER (50/50)
   const handleEnterLevel = useCallback((lvl: CampaignLevel) => {
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
     const rolledRole: CampaignRole = Math.random() < 0.5 ? 'DEFENDER' : 'ATTACKER';
     setActiveLevel(lvl);
     setAssignedRole(rolledRole);
-    setBudgetLeft(rolledRole === 'DEFENDER' ? lvl.defenderBudgetM : lvl.attackerBudgetM);
+    setBudgetLeft(
+      Number((rolledRole === 'DEFENDER' ? lvl.defenderBudgetM : lvl.attackerBudgetM).toFixed(2))
+    );
     setDeployedBatteries([]);
+    setSelectedBatteryUid(null);
+    setArmedDefenseItem(null);
     setQueuedOffense([]);
-    setSelectedBatteryIdToMove(null);
+    setActiveLaunchOriginId(lvl.level <= 40 ? 'fwd-border-staging' : lvl.launchBaseIds[0] || '');
+    setSelectedProfile('CRUISE');
+    setSelectedWaveDelay(0);
     setStoreFilter('ALL');
     setStoreSearch('');
-    setShowAllCatalog(false);
+    setArmoryView('UNLOCKED');
     setBattlePhase('PREP');
     setDebriefResult(null);
+    setLiveFlyers([]);
+    setLiveInterceptors([]);
+    setLiveExplosions([]);
+    setLiveBatteriesSnapshot([]);
+    setRadioFeed([]);
     setHudStats({
       elapsedSec: 0,
       scorePct: 0,
       hqHpPct: 100,
       enemyNeutralized: 0,
-      enemyTotal: 0,
+      enemyTotal: lvl.aiAttackPackage.reduce((s, p) => s + p.count, 0),
+      ammoRemaining: 0,
     });
   }, []);
 
-  // Filtered Store Items (preserving real catalog specs!)
+  // Store Filtering (Strictly Level-Gated Unlock Tree + Armory Roadmap Tab)
+  const unlockedTier = progress.highestUnlocked;
+
   const visibleDefenseItems = useMemo(() => {
-    const list = DEFENSE_STORE_CATALOG.filter((item) => {
+    return DEFENSE_STORE_CATALOG.filter((item) => {
+      const unlocked = item.unlockAtLevel <= unlockedTier;
+      if (armoryView === 'UNLOCKED' && !unlocked) return false;
+      if (armoryView === 'ROADMAP' && unlocked) return false;
       if (storeFilter !== 'ALL' && item.roleType !== storeFilter) return false;
       if (
         storeSearch.trim() &&
@@ -256,303 +340,313 @@ export default function Campaign100Page() {
       ) {
         return false;
       }
-      if (!showAllCatalog && activeLevel && item.batteryCost > Math.max(budgetLeft * 1.35, 350)) {
-        return false;
-      }
       return true;
-    }).sort((a, b) => a.batteryCost - b.batteryCost);
-    return list;
-  }, [storeFilter, storeSearch, showAllCatalog, activeLevel, budgetLeft]);
+    }).sort((a, b) =>
+      armoryView === 'ROADMAP'
+        ? a.unlockAtLevel - b.unlockAtLevel || a.batteryCost - b.batteryCost
+        : a.batteryCost - b.batteryCost
+    );
+  }, [storeFilter, storeSearch, armoryView, unlockedTier]);
 
   const visibleOffenseItems = useMemo(() => {
-    const list = OFFENSE_STORE_CATALOG.filter((item) => {
+    return OFFENSE_STORE_CATALOG.filter((item) => {
+      const unlocked = item.unlockAtLevel <= unlockedTier;
+      if (armoryView === 'UNLOCKED' && !unlocked) return false;
+      if (armoryView === 'ROADMAP' && unlocked) return false;
       if (storeFilter === 'FIGHTER' && !item.type.includes('FIGHTER') && !item.type.includes('BOMBER')) return false;
       if (storeFilter === 'CRUISE' && !item.type.includes('CRUISE')) return false;
-      if (storeFilter === 'DRONE' && !item.type.includes('UAV') && !item.type.includes('DRONE') && !item.type.includes('LOITER')) return false;
-      if (storeFilter === 'BALLISTIC' && !item.type.includes('BALLISTIC') && !item.type.includes('HYPERSONIC') && !item.type.includes('TACTICAL')) return false;
       if (
-        storeSearch.trim() &&
-        !item.name.toLowerCase().includes(storeSearch.trim().toLowerCase())
+        storeFilter === 'DRONE' &&
+        !item.type.includes('UAV') &&
+        !item.type.includes('DRONE') &&
+        !item.type.includes('LOITER') &&
+        !item.type.includes('SWARM')
       ) {
         return false;
       }
-      if (!showAllCatalog && item.cost > Math.max(budgetLeft * 1.4, 80)) {
+      if (
+        storeFilter === 'BALLISTIC' &&
+        !item.type.includes('BALLISTIC') &&
+        !item.type.includes('HYPERSONIC') &&
+        !item.type.includes('TACTICAL')
+      ) {
+        return false;
+      }
+      if (storeSearch.trim() && !item.name.toLowerCase().includes(storeSearch.trim().toLowerCase())) {
         return false;
       }
       return true;
-    }).sort((a, b) => a.cost - b.cost);
-    return list;
-  }, [storeFilter, storeSearch, showAllCatalog, budgetLeft]);
+    }).sort((a, b) =>
+      armoryView === 'ROADMAP'
+        ? a.unlockAtLevel - b.unlockAtLevel || a.cost - b.cost
+        : a.cost - b.cost
+    );
+  }, [storeFilter, storeSearch, armoryView, unlockedTier]);
 
-  // Buy & Deploy Store Item
-  const handleBuyDefense = (item: DefenseStoreItem) => {
-    if (battlePhase !== 'PREP' || budgetLeft < item.batteryCost) return;
-    const count = deployedBatteries.length;
-    const xNorm = item.roleType === 'RADAR' ? 0.64 + (count % 2) * 0.14 : 0.45 + (count % 3) * 0.14;
-    const yNorm = 0.24 + ((count * 0.23) % 0.56);
-    const created: DeployedBattery = {
-      uid: `def-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      item,
-      xNorm: Math.min(0.84, xNorm),
-      yNorm: Math.min(0.84, yNorm),
-      ammo: item.defaultAmmo,
-      cooldown: 0,
-      hp: 100,
-      maxHp: 100,
-    };
-    setBudgetLeft((b) => Math.round((b - item.batteryCost) * 10) / 10);
-    setDeployedBatteries((prev) => [...prev, created]);
-    setSelectedBatteryIdToMove(created.uid);
-  };
+  // Place Defender Battery at exact (lat, lng) GPS point
+  const deployDefenseAtCoord = useCallback(
+    (item: DefenseStoreItem, lat: number, lng: number) => {
+      if (battlePhase !== 'PREP' || item.unlockAtLevel > unlockedTier || budgetLeft + 0.001 < item.batteryCost) return;
+      const uid = `def-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const battery: CampaignDeployedBattery = {
+        uid,
+        item,
+        lat,
+        lng,
+        ammo: item.defaultAmmo,
+        maxAmmo: item.defaultAmmo,
+        cooldown: 0,
+        hp: item.roleType === 'RADAR' ? 85 : 140,
+        maxHp: item.roleType === 'RADAR' ? 85 : 140,
+        doctrine: item.range >= 50 ? 'HVU_ONLY' : 'AUTO',
+      };
+      setDeployedBatteries((prev) => [...prev, battery]);
+      setBudgetLeft((b) => Math.max(0, Number((b - item.batteryCost).toFixed(2))));
+      setSelectedBatteryUid(uid);
+    },
+    [battlePhase, budgetLeft, unlockedTier]
+  );
 
-  const handleRefundDefense = (uid: string) => {
-    if (battlePhase !== 'PREP') return;
-    const found = deployedBatteries.find((d) => d.uid === uid);
-    if (!found) return;
-    setDeployedBatteries((prev) => prev.filter((d) => d.uid !== uid));
-    setBudgetLeft((b) => Math.round((b + found.item.batteryCost) * 10) / 10);
-    if (selectedBatteryIdToMove === uid) setSelectedBatteryIdToMove(null);
-  };
+  // Quick-Buy Defender onto smart tactical forward offset along primary incoming axis
+  const handleQuickBuyDefense = useCallback(
+    (item: DefenseStoreItem) => {
+      if (!activeLevel || battlePhase !== 'PREP') return;
+      if (budgetLeft + 0.001 < item.batteryCost) return;
 
-  const handleBuyOffense = (item: OffenseStoreItem) => {
-    if (battlePhase !== 'PREP' || budgetLeft < item.cost) return;
-    const created: QueuedOffenseUnit = {
-      uid: `off-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      item,
-      lane: selectedLane,
-      waveIndex: Math.floor(queuedOffense.length / 4),
-    };
-    setBudgetLeft((b) => Math.round((b - item.cost) * 10) / 10);
-    setQueuedOffense((prev) => [...prev, created]);
-  };
+      const primaryAxis = activeLevel.aiAttackPackage[0];
+      const n = deployedBatteries.length;
+      let eastKm = ((n % 3) - 1) * 4.5;
+      let northKm = Math.floor(n / 3) * 4.5;
 
-  const handleRefundOffense = (uid: string) => {
-    if (battlePhase !== 'PREP') return;
-    const found = queuedOffense.find((o) => o.uid === uid);
-    if (!found) return;
-    setQueuedOffense((prev) => prev.filter((o) => o.uid !== uid));
-    setBudgetLeft((b) => Math.round((b + found.item.cost) * 10) / 10);
-  };
+      if (primaryAxis) {
+        const bearingToThreat = computeBearingDeg(
+          activeLevel.targetLat,
+          activeLevel.targetLng,
+          primaryAxis.launchLat,
+          primaryAxis.launchLng
+        );
+        const rad = (bearingToThreat * Math.PI) / 180;
+        const offsetKm =
+          item.roleType === 'RADAR'
+            ? -8 // place EW radar slightly behind HQ
+            : item.range >= 35
+            ? 5
+            : Math.min(item.range * 0.65, 10 + (n % 2) * 5);
+        eastKm = Math.sin(rad) * offsetKm + ((n % 2 === 0 ? 1 : -1) * (n * 2.2));
+        northKm = Math.cos(rad) * offsetKm;
+      }
 
-  const handleAutoOutfitForce = () => {
+      const pos = offsetKmToLatLng(activeLevel.targetLat, activeLevel.targetLng, eastKm, northKm);
+      deployDefenseAtCoord(item, pos.lat, pos.lng);
+    },
+    [activeLevel, battlePhase, budgetLeft, deployedBatteries.length, deployDefenseAtCoord]
+  );
+
+  // Handle clicking directly on the Leaflet Map
+  const handleMapClickPlaceOrMove = useCallback(
+    (lat: number, lng: number) => {
+      if (battlePhase !== 'PREP' || assignedRole !== 'DEFENDER') return;
+      if (armedDefenseItem) {
+        deployDefenseAtCoord(armedDefenseItem, lat, lng);
+        if (budgetLeft - armedDefenseItem.batteryCost < armedDefenseItem.batteryCost) {
+          setArmedDefenseItem(null);
+        }
+        return;
+      }
+      if (selectedBatteryUid) {
+        setDeployedBatteries((prev) =>
+          prev.map((b) => (b.uid === selectedBatteryUid ? { ...b, lat, lng } : b))
+        );
+      }
+    },
+    [battlePhase, assignedRole, armedDefenseItem, selectedBatteryUid, budgetLeft, deployDefenseAtCoord]
+  );
+
+  const handleToggleDoctrine = useCallback((uid: string) => {
+    setDeployedBatteries((prev) =>
+      prev.map((b) =>
+        b.uid === uid ? { ...b, doctrine: b.doctrine === 'AUTO' ? 'HVU_ONLY' : 'AUTO' } : b
+      )
+    );
+  }, []);
+
+  const handleRefundDefense = useCallback(
+    (uid: string) => {
+      if (battlePhase !== 'PREP') return;
+      const target = deployedBatteries.find((b) => b.uid === uid);
+      if (!target) return;
+      setDeployedBatteries((prev) => prev.filter((b) => b.uid !== uid));
+      setBudgetLeft((b) => Number((b + target.item.batteryCost).toFixed(2)));
+      if (selectedBatteryUid === uid) setSelectedBatteryUid(null);
+    },
+    [battlePhase, deployedBatteries, selectedBatteryUid]
+  );
+
+  // Queue Offense Munition / Aircraft at selected Real Launch Base
+  const handleBuyOffense = useCallback(
+    (item: OffenseStoreItem) => {
+      if (battlePhase !== 'PREP' || !activeLaunchOrigin || item.unlockAtLevel > unlockedTier) return;
+      if (budgetLeft + 0.001 < item.cost) return;
+      const uid = `atk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      setQueuedOffense((prev) => [
+        ...prev,
+        {
+          uid,
+          item,
+          launchId: activeLaunchOrigin.id,
+          launchName: activeLaunchOrigin.shortName,
+          launchLat: activeLaunchOrigin.lat,
+          launchLng: activeLaunchOrigin.lng,
+          profile: item.type.includes('BALLISTIC') || item.type.includes('HYPERSONIC') ? 'BALLISTIC' : selectedProfile,
+          waveDelaySec: selectedWaveDelay,
+        },
+      ]);
+      setBudgetLeft((b) => Math.max(0, Number((b - item.cost).toFixed(2))));
+    },
+    [battlePhase, activeLaunchOrigin, unlockedTier, budgetLeft, selectedProfile, selectedWaveDelay]
+  );
+
+  const handleRefundOffense = useCallback(
+    (uid: string) => {
+      if (battlePhase !== 'PREP') return;
+      const target = queuedOffense.find((o) => o.uid === uid);
+      if (!target) return;
+      setQueuedOffense((prev) => prev.filter((o) => o.uid !== uid));
+      setBudgetLeft((b) => Number((b + target.item.cost).toFixed(2)));
+    },
+    [battlePhase, queuedOffense]
+  );
+
+  // Tactical Auto-Deploy helper (Strictly obeys Level-Unlocked Arsenal)
+  const handleAutoOutfitForce = useCallback(() => {
     if (!activeLevel || battlePhase !== 'PREP') return;
-    let remaining =
-      assignedRole === 'DEFENDER' ? activeLevel.defenderBudgetM : activeLevel.attackerBudgetM;
 
     if (assignedRole === 'DEFENDER') {
-      const picks: DeployedBattery[] = [];
-      const sortedRadars = [...DEFENSE_STORE_CATALOG]
-        .filter((d) => d.roleType === 'RADAR' && d.batteryCost <= remaining * 0.45)
-        .sort((a, b) => b.radarRange - a.radarRange);
-      const sortedSams = [...DEFENSE_STORE_CATALOG]
-        .filter((d) => d.roleType !== 'RADAR')
-        .sort((a, b) => a.batteryCost - b.batteryCost);
+      let rem = budgetLeft;
+      const picks: { item: DefenseStoreItem; lat: number; lng: number }[] = [];
+      const sorted = DEFENSE_STORE_CATALOG.filter((d) => d.unlockAtLevel <= unlockedTier).sort(
+        (a, b) => b.batteryCost - a.batteryCost
+      );
 
-      if (sortedRadars.length > 0 && remaining >= sortedRadars[0].batteryCost) {
-        const r = sortedRadars[0];
-        remaining -= r.batteryCost;
-        picks.push({
-          uid: `auto-rad-${Date.now()}`,
-          item: r,
-          xNorm: 0.72,
-          yNorm: 0.5,
-          ammo: r.defaultAmmo,
-          cooldown: 0,
-          hp: 100,
-          maxHp: 100,
-        });
+      // Prefer a radar if budget is >= $80M, plus layered SAM/SHORAD along incoming corridor
+      const radar = rem >= 95 ? sorted.find((s) => s.roleType === 'RADAR' && s.batteryCost <= rem * 0.28) : undefined;
+      if (radar) {
+        const pRdr = offsetKmToLatLng(activeLevel.targetLat, activeLevel.targetLng, -6, -6);
+        picks.push({ item: radar, lat: pRdr.lat, lng: pRdr.lng });
+        rem = Number((rem - radar.batteryCost).toFixed(2));
       }
 
-      // Buy highest-tier affordable SAMs within remaining budget
-      const samDescending = [...sortedSams].reverse();
-      let safety = 0;
-      while (remaining >= 20 && picks.length < 7 && safety < 20) {
-        safety++;
-        const affordable = samDescending.find((s) => s.batteryCost <= remaining);
-        if (!affordable) break;
-        remaining -= affordable.batteryCost;
-        const idx = picks.length;
-        picks.push({
-          uid: `auto-sam-${idx}-${Math.random().toString(36).slice(2, 6)}`,
-          item: affordable,
-          xNorm: 0.42 + (idx % 3) * 0.14,
-          yNorm: 0.22 + ((idx * 0.24) % 0.6),
-          ammo: affordable.defaultAmmo,
-          cooldown: 0,
-          hp: 100,
-          maxHp: 100,
-        });
+      const primaryAxis = activeLevel.aiAttackPackage[0];
+      const baseBearing = primaryAxis
+        ? computeBearingDeg(activeLevel.targetLat, activeLevel.targetLng, primaryAxis.launchLat, primaryAxis.launchLng)
+        : 280;
+
+      for (let slot = 0; slot < 6; slot++) {
+        const cap = slot === 0 ? rem * 0.68 : rem;
+        const candidate = sorted.find(
+          (s) => s.roleType !== 'RADAR' && s.batteryCost <= cap && (slot > 0 || s.defaultAmmo >= 8)
+        );
+        if (!candidate) break;
+        const spreadBearing = baseBearing + ((slot % 3) - 1) * 28;
+        const rad = (spreadBearing * Math.PI) / 180;
+        const distOutKm = Math.min(candidate.range * 0.55, 6 + slot * 4);
+        const pos = offsetKmToLatLng(
+          activeLevel.targetLat,
+          activeLevel.targetLng,
+          Math.sin(rad) * distOutKm,
+          Math.cos(rad) * distOutKm
+        );
+        picks.push({ item: candidate, lat: pos.lat, lng: pos.lng });
+        rem = Number((rem - candidate.batteryCost).toFixed(2));
       }
-      setDeployedBatteries(picks);
-      setBudgetLeft(Math.round(remaining * 10) / 10);
-    } else {
-      const picks: QueuedOffenseUnit[] = [];
-      const sortedOff = [...OFFENSE_STORE_CATALOG].sort((a, b) => b.threatScore - a.threatScore);
-      let safety = 0;
-      while (remaining >= 10 && picks.length < 18 && safety < 30) {
-        safety++;
-        const affordable = sortedOff.find((o) => o.cost <= remaining);
-        if (!affordable) break;
-        remaining -= affordable.cost;
-        const idx = picks.length;
-        picks.push({
-          uid: `auto-off-${idx}-${Math.random().toString(36).slice(2, 6)}`,
-          item: affordable,
-          lane: (idx % 3) as 0 | 1 | 2,
-          waveIndex: Math.floor(idx / 4),
-        });
+
+      if (picks.length > 0) {
+        setDeployedBatteries((prev) => [
+          ...prev,
+          ...picks.map((p, i) => ({
+            uid: `auto-def-${Date.now()}-${i}`,
+            item: p.item,
+            lat: p.lat,
+            lng: p.lng,
+            ammo: p.item.defaultAmmo,
+            maxAmmo: p.item.defaultAmmo,
+            cooldown: 0,
+            hp: p.item.roleType === 'RADAR' ? 85 : 140,
+            maxHp: p.item.roleType === 'RADAR' ? 85 : 140,
+            doctrine: (p.item.range >= 50 && slotCountCheck(picks) ? 'HVU_ONLY' : 'AUTO') as FireDoctrine,
+          })),
+        ]);
+        setBudgetLeft(rem);
       }
-      setQueuedOffense(picks);
-      setBudgetLeft(Math.round(remaining * 10) / 10);
-    }
-  };
+    } else if (launchOrigins.length > 0) {
+      // Attacker auto-compose SEAD Wave 1 + Punch Wave 2 using strictly unlocked gear
+      let rem = budgetLeft;
+      const adds: CampaignQueuedOffense[] = [];
+      const nearestOrigin = launchOrigins[0];
+      const unlockedOffense = OFFENSE_STORE_CATALOG.filter((o) => o.unlockAtLevel <= unlockedTier);
 
-  // Start Live 60FPS Combat Simulation
-  const handleStartBattle = () => {
-    if (!activeLevel) return;
-    if (assignedRole === 'DEFENDER' && deployedBatteries.length === 0) return;
-    if (assignedRole === 'ATTACKER' && queuedOffense.length === 0) return;
+      // Wave 1 Loitering / Swarm bait from nearest origin
+      const swarmOrLoiter = unlockedOffense
+        .filter(
+          (o) =>
+            (o.type.includes('SWARM') || o.type.includes('LOITER') || o.type.includes('UAV')) &&
+            o.cost <= rem * 0.2 &&
+            o.maxRangeKm >= nearestOrigin.distToTargetKm
+        )
+        .sort((a, b) => a.cost - b.cost)[0];
 
-    const width = 880;
-    const height = 500;
-    const hqX = width * 0.87;
-    const hqY = height * 0.5;
-
-    if (assignedRole === 'DEFENDER') {
-      const spawnQueue: { flyer: Omit<ActiveFlyer, 'alive' | 'detected'>; spawnAt: number }[] = [];
-      let totalEnemyCount = 0;
-
-      for (const pkg of activeLevel.aiAttackPackage) {
-        for (let k = 0; k < pkg.count; k++) {
-          totalEnemyCount++;
-          const ySpread = (0.14 + ((totalEnemyCount * 0.19) % 0.72)) * height;
-          const xStart = -25 - (k % 3) * 18;
-          const dx = hqX - xStart;
-          const dy = hqY - ySpread;
-          const dist = Math.hypot(dx, dy) || 1;
-          // Calibrate pixel speed smoothly based on Mach
-          const pxPerSec = Math.min(185, Math.max(46, 36 + pkg.speedMach * 14));
-          spawnQueue.push({
-            spawnAt: pkg.delaySec + k * 0.9,
-            flyer: {
-              uid: `hostile-${totalEnemyCount}-${Math.random().toString(36).slice(2, 6)}`,
-              name: pkg.name,
-              type: pkg.type,
-              x: xStart,
-              y: ySpread,
-              vx: (dx / dist) * pxPerSec,
-              vy: (dy / dist) * pxPerSec,
-              targetX: hqX,
-              targetY: hqY,
-              hp: pkg.hp,
-              maxHp: pkg.hp,
-              speedMach: pkg.speedMach,
-              rcs: pkg.rcs,
-              color: pkg.color,
-              isFriendly: false,
-            },
+      if (swarmOrLoiter) {
+        for (let k = 0; k < 4 && rem >= swarmOrLoiter.cost; k++) {
+          adds.push({
+            uid: `auto-atk-bait-${Date.now()}-${k}`,
+            item: swarmOrLoiter,
+            launchId: nearestOrigin.id,
+            launchName: nearestOrigin.shortName,
+            launchLat: nearestOrigin.lat,
+            launchLng: nearestOrigin.lng,
+            profile: 'LOW_NOE',
+            waveDelaySec: 0,
           });
+          rem = Number((rem - swarmOrLoiter.cost).toFixed(2));
         }
       }
 
-      battleSimRef.current = {
-        flyers: [],
-        interceptors: [],
-        explosions: [],
-        defBatteries: deployedBatteries.map((b) => ({ ...b })),
-        hqHp: activeLevel.targetBaseHp,
-        hqMaxHp: activeLevel.targetBaseHp,
-        spawnQueue,
-        elapsedSec: 0,
-        radarSweepRad: 0,
-        kills: 0,
-        totalUnits: totalEnemyCount,
-        finished: false,
-      };
-    } else {
-      // ATTACKER ROLE: AI populates IADS defense grid guarding HQ, Player sends strike package
-      const aiBatteries: DeployedBattery[] = activeLevel.aiDefenseGrid.map((node, idx) => ({
-        uid: `opfor-def-${idx}`,
-        item: {
-          id: `ai-${idx}`,
-          name: node.name,
-          category: node.roleType === 'RADAR' ? 'RADAR' : 'SAM',
-          batteryCost: 100,
-          missileCost: 2,
-          missileName: node.roleType === 'RADAR' ? 'Sensor' : 'HQ-9B',
-          range: node.range,
-          radarRange: node.radarRange,
-          defaultAmmo: node.ammo,
-          minAlt: 10,
-          maxAlt: 35000,
-          accuracy: node.accuracy,
-          speed: node.speed,
-          color: '#ef4444',
-          roleType: node.roleType,
-        },
-        xNorm: node.xNorm,
-        yNorm: node.yNorm,
-        ammo: node.ammo,
-        cooldown: 0,
-        hp: 100,
-        maxHp: 100,
-      }));
+      // Wave 2 Strongest Unlocked Strikes
+      const punchSorted = unlockedOffense
+        .filter((o) => o.maxRangeKm >= nearestOrigin.distToTargetKm)
+        .sort((a, b) => b.threatScore - a.threatScore || b.cost - a.cost);
 
-      const spawnQueue: { flyer: Omit<ActiveFlyer, 'alive' | 'detected'>; spawnAt: number }[] = [];
-      queuedOffense.forEach((u, idx) => {
-        const laneY = u.lane === 0 ? height * 0.18 : u.lane === 2 ? height * 0.82 : height * 0.5;
-        const yJitter = ((idx % 3) - 1) * 26;
-        const yStart = Math.max(40, Math.min(height - 40, laneY + yJitter));
-        const xStart = 32;
-        const dx = hqX - xStart;
-        const dy = hqY - yStart;
-        const dist = Math.hypot(dx, dy) || 1;
-        const pxPerSec = Math.min(200, Math.max(52, 42 + u.item.speed * 15));
-
-        spawnQueue.push({
-          spawnAt: 0.6 + u.waveIndex * 2.2 + (idx % 4) * 0.55,
-          flyer: {
-            uid: u.uid,
-            name: u.item.name,
-            type: u.item.type,
-            x: xStart,
-            y: yStart,
-            vx: (dx / dist) * pxPerSec,
-            vy: (dy / dist) * pxPerSec,
-            targetX: hqX,
-            targetY: hqY,
-            hp: u.item.hp,
-            maxHp: u.item.hp,
-            speedMach: u.item.speed,
-            rcs: u.item.rcs,
-            color: '#22c55e',
-            isFriendly: true,
-          },
+      let safety = 0;
+      while (rem >= 0.1 && safety < 14) {
+        safety++;
+        const pick = punchSorted.find((p) => p.cost <= rem);
+        if (!pick) break;
+        const origin = launchOrigins[safety % launchOrigins.length];
+        const chosenOrigin = pick.maxRangeKm >= origin.distToTargetKm ? origin : nearestOrigin;
+        if (pick.maxRangeKm < chosenOrigin.distToTargetKm) break;
+        adds.push({
+          uid: `auto-atk-main-${Date.now()}-${safety}`,
+          item: pick,
+          launchId: chosenOrigin.id,
+          launchName: chosenOrigin.shortName,
+          launchLat: chosenOrigin.lat,
+          launchLng: chosenOrigin.lng,
+          profile: pick.type.includes('BALLISTIC') ? 'BALLISTIC' : safety % 2 === 0 ? 'LOW_NOE' : 'CRUISE',
+          waveDelaySec: 5,
         });
-      });
+        rem = Number((rem - pick.cost).toFixed(2));
+      }
 
-      battleSimRef.current = {
-        flyers: [],
-        interceptors: [],
-        explosions: [],
-        defBatteries: aiBatteries,
-        hqHp: activeLevel.targetBaseHp,
-        hqMaxHp: activeLevel.targetBaseHp,
-        spawnQueue,
-        elapsedSec: 0,
-        radarSweepRad: 0,
-        kills: 0,
-        totalUnits: queuedOffense.length,
-        finished: false,
-      };
+      if (adds.length > 0) {
+        setQueuedOffense((prev) => [...prev, ...adds]);
+        setBudgetLeft(rem);
+      }
     }
+  }, [activeLevel, battlePhase, assignedRole, budgetLeft, launchOrigins, unlockedTier]);
 
-    setBattlePhase('RUNNING');
-  };
-
-  // Finish Level, Evaluate Exact Star Thresholds, Unlock Next Level only if >= 30%
+  // Finalize & Persist Star Unlock
   const finalizeMission = useCallback(
-    (finalScorePct: number) => {
+    (finalScorePct: number, kills: number, totalUnits: number, hqHpPct: number) => {
       if (!activeLevel) return;
       const roundedScore = Math.max(0, Math.min(100, Math.round(finalScorePct)));
       const outcome = computeStarRating(roundedScore);
@@ -567,6 +661,8 @@ export default function Campaign100Page() {
         nextHighest = activeLevel.level + 1;
         newlyUnlockedLevel = nextHighest;
       }
+
+      const unlockedPack = newlyUnlockedLevel ? getUnlocksForLevel(newlyUnlockedLevel) : { defense: [], offense: [] };
 
       saveProgress({
         highestUnlocked: nextHighest,
@@ -587,660 +683,701 @@ export default function Campaign100Page() {
         label: outcome.label,
         passed: outcome.passed,
         newlyUnlockedLevel,
+        newDefenseUnlocks: unlockedPack.defense,
+        newOffenseUnlocks: unlockedPack.offense,
+        kills,
+        totalUnits,
+        hqHpPct,
       });
       setBattlePhase('DEBRIEF');
     },
     [activeLevel, assignedRole, progress, saveProgress]
   );
 
-  // 60FPS HTML5 Canvas Simulation & Prep Map Loop
-  useEffect(() => {
+  // Start Real-Map Battle Engagement Loop
+  const handleStartBattle = useCallback(() => {
     if (!activeLevel) return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    setSelectedBatteryUid(null);
+    setArmedDefenseItem(null);
 
-    let lastTs = performance.now();
-    let lastHudSync = 0;
-    let active = true;
+    const spawnQueue: { flyer: SimFlyerState; spawnAt: number }[] = [];
+    let batteries: CampaignDeployedBattery[] = [];
+    let totalUnits = 0;
 
-    const renderFrame = (now: number) => {
-      if (!active) return;
-      const rawDt = Math.min(0.05, (now - lastTs) / 1000);
-      lastTs = now;
-      const dt = battlePhase === 'RUNNING' ? rawDt * speedMult : rawDt;
-
-      const W = canvas.width;
-      const H = canvas.height;
-      const hqX = W * 0.87;
-      const hqY = H * 0.5;
-
-      // Clear obsidian military radar grid
-      ctx.fillStyle = '#09090b';
-      ctx.fillRect(0, 0, W, H);
-
-      // Topographic range & grid lines (zero blue: amber/olive zinc)
-      ctx.strokeStyle = 'rgba(245, 158, 11, 0.08)';
-      ctx.lineWidth = 1;
-      for (let x = 0; x <= W; x += 55) {
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, H);
-        ctx.stroke();
-      }
-      for (let y = 0; y <= H; y += 55) {
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(W, y);
-        ctx.stroke();
-      }
-
-      // Draw range arcs around HQ
-      [140, 280, 440, 620].forEach((r) => {
-        ctx.strokeStyle = 'rgba(113, 113, 122, 0.16)';
-        ctx.setLineDash([4, 6]);
-        ctx.beginPath();
-        ctx.arc(hqX, hqY, r, Math.PI * 0.5, Math.PI * 1.5);
-        ctx.stroke();
-      });
-      ctx.setLineDash([]);
-
-      if (battlePhase === 'PREP') {
-        // Draw interactive tactical deployment state
-        if (assignedRole === 'DEFENDER') {
-          deployedBatteries.forEach((b) => {
-            const bx = b.xNorm * W;
-            const by = b.yNorm * H;
-            const rangePx = Math.min(260, Math.max(48, b.item.range * 0.72));
-            const isSel = selectedBatteryIdToMove === b.uid;
-
-            ctx.fillStyle = b.item.roleType === 'RADAR' ? 'rgba(234, 179, 8, 0.08)' : 'rgba(34, 197, 94, 0.08)';
-            ctx.beginPath();
-            ctx.arc(bx, by, rangePx, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.strokeStyle = isSel ? '#f59e0b' : b.item.roleType === 'RADAR' ? 'rgba(234,179,8,0.45)' : 'rgba(34,197,94,0.45)';
-            ctx.lineWidth = isSel ? 2 : 1.2;
-            ctx.beginPath();
-            ctx.arc(bx, by, rangePx, 0, Math.PI * 2);
-            ctx.stroke();
-
-            // Unit icon dot
-            ctx.fillStyle = b.item.roleType === 'RADAR' ? '#eab308' : '#22c55e';
-            ctx.beginPath();
-            ctx.arc(bx, by, 7, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#fafafa';
-            ctx.font = 'bold 10px monospace';
-            ctx.fillText(b.item.name.slice(0, 14), bx - 22, by - 12);
-          });
-
-          // Draw anticipated incoming threat vectors from left
-          [0.24, 0.5, 0.76].forEach((yF) => {
-            ctx.strokeStyle = 'rgba(239, 68, 68, 0.35)';
-            ctx.setLineDash([6, 6]);
-            ctx.beginPath();
-            ctx.moveTo(24, H * yF);
-            ctx.lineTo(hqX - 24, hqY);
-            ctx.stroke();
-            ctx.setLineDash([]);
-            ctx.fillStyle = '#ef4444';
-            ctx.font = 'bold 10px monospace';
-            ctx.fillText('OPFOR INBOUND', 14, H * yF - 6);
-          });
-        } else {
-          // Attacker Prep View: show OPFOR AI defenses + selected Strike Lanes
-          const lanes = [
-            { id: 0, label: 'NORTH HIGH-ALT', y: H * 0.18 },
-            { id: 1, label: 'CENTER DIRECT', y: H * 0.5 },
-            { id: 2, label: 'SOUTH LOW-ALT', y: H * 0.82 },
-          ];
-          lanes.forEach((ln) => {
-            const countInLane = queuedOffense.filter((q) => q.lane === ln.id).length;
-            const activeLane = selectedLane === ln.id;
-            ctx.strokeStyle = activeLane ? '#f59e0b' : 'rgba(34, 197, 94, 0.35)';
-            ctx.lineWidth = activeLane ? 2.5 : 1.2;
-            ctx.setLineDash([8, 5]);
-            ctx.beginPath();
-            ctx.moveTo(42, ln.y);
-            ctx.lineTo(hqX - 18, hqY);
-            ctx.stroke();
-            ctx.setLineDash([]);
-            ctx.fillStyle = activeLane ? '#fbbf24' : '#4ade80';
-            ctx.font = 'bold 10px monospace';
-            ctx.fillText(`${ln.label} (${countInLane} UNITS)`, 14, ln.y - 10);
-          });
-
-          activeLevel.aiDefenseGrid.forEach((ai) => {
-            const ax = ai.xNorm * W;
-            const ay = ai.yNorm * H;
-            const rangePx = Math.min(210, Math.max(44, ai.range * 0.55));
-            ctx.fillStyle = 'rgba(239, 68, 68, 0.08)';
-            ctx.beginPath();
-            ctx.arc(ax, ay, rangePx, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = 'rgba(239, 68, 68, 0.45)';
-            ctx.lineWidth = 1.2;
-            ctx.beginPath();
-            ctx.arc(ax, ay, rangePx, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.fillStyle = '#ef4444';
-            ctx.beginPath();
-            ctx.arc(ax, ay, 6, 0, Math.PI * 2);
-            ctx.fill();
-          });
-        }
-
-        // Draw Primary Command HQ
-        ctx.fillStyle = assignedRole === 'DEFENDER' ? '#22c55e' : '#dc2626';
-        ctx.strokeStyle = '#fbbf24';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.rect(hqX - 16, hqY - 16, 32, 32);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 10px monospace';
-        ctx.fillText(assignedRole === 'DEFENDER' ? 'ALLIED HQ' : 'OPFOR HQ', hqX - 28, hqY + 28);
-      } else if (battleSimRef.current) {
-        // LIVE COMBAT TICK + RENDER
-        const sim = battleSimRef.current;
-        sim.elapsedSec += dt;
-        sim.radarSweepRad += dt * 1.9;
-
-        // Spawn scheduled flyers
-        for (let i = sim.spawnQueue.length - 1; i >= 0; i--) {
-          if (sim.elapsedSec >= sim.spawnQueue[i].spawnAt) {
-            sim.flyers.push({
-              ...sim.spawnQueue[i].flyer,
-              detected: sim.spawnQueue[i].flyer.isFriendly,
+    if (assignedRole === 'DEFENDER') {
+      batteries = deployedBatteries.map((b) => ({ ...b, cooldown: 0 }));
+      for (const pkg of activeLevel.aiAttackPackage) {
+        for (let k = 0; k < pkg.count; k++) {
+          totalUnits++;
+          const jitterLat = ((k % 3) - 1) * 0.04;
+          const jitterLng = (k % 2 === 0 ? 1 : -1) * 0.03;
+          const sLat = pkg.launchLat + jitterLat;
+          const sLng = pkg.launchLng + jitterLng;
+          spawnQueue.push({
+            spawnAt: pkg.delaySec + k * 0.85,
+            flyer: {
+              uid: `enemy-${pkg.itemId}-${totalUnits}`,
+              name: pkg.name,
+              type: pkg.type,
+              lat: sLat,
+              lng: sLng,
+              startLat: sLat,
+              startLng: sLng,
+              targetLat: activeLevel.targetLat,
+              targetLng: activeLevel.targetLng,
+              headingDeg: computeBearingDeg(sLat, sLng, activeLevel.targetLat, activeLevel.targetLng),
+              altitudeM: pkg.altitudeM,
+              hp: pkg.hp,
+              maxHp: pkg.hp,
+              speedMach: pkg.speedMach,
+              flownKm: 0,
+              maxRangeKm: pkg.maxRangeKm,
+              flightProfile: pkg.flightProfile,
+              rcs: pkg.rcs,
+              warheadDamage: pkg.warheadDamage,
+              isDecoy: Boolean(pkg.isDecoy),
+              isFriendly: false,
+              detected: false,
+              radarLocked: false,
+              fellShort: false,
+              color: pkg.color,
               alive: true,
-            });
-            sim.spawnQueue.splice(i, 1);
-          }
-        }
-
-        // Render defending batteries + radar sweeps
-        sim.defBatteries.forEach((bat) => {
-          if (bat.hp <= 0) return;
-          const bx = bat.xNorm * W;
-          const by = bat.yNorm * H;
-          const rangePx = Math.min(250, Math.max(48, bat.item.range * 0.68));
-          const radarPx = Math.min(340, Math.max(80, bat.item.radarRange * 0.65));
-
-          // Radar sweep cone
-          if (bat.item.roleType === 'RADAR' || assignedRole === 'DEFENDER') {
-            ctx.fillStyle = assignedRole === 'DEFENDER' ? 'rgba(245, 158, 11, 0.08)' : 'rgba(239, 68, 68, 0.07)';
-            ctx.beginPath();
-            ctx.moveTo(bx, by);
-            ctx.arc(bx, by, radarPx, sim.radarSweepRad, sim.radarSweepRad + 0.45);
-            ctx.closePath();
-            ctx.fill();
-          }
-
-          ctx.strokeStyle = assignedRole === 'DEFENDER' ? 'rgba(34, 197, 94, 0.3)' : 'rgba(239, 68, 68, 0.3)';
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          ctx.arc(bx, by, rangePx, 0, Math.PI * 2);
-          ctx.stroke();
-
-          ctx.fillStyle = assignedRole === 'DEFENDER' ? (bat.item.roleType === 'RADAR' ? '#eab308' : '#22c55e') : '#ef4444';
-          ctx.beginPath();
-          ctx.arc(bx, by, 6.5, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.fillStyle = '#d4d4d8';
-          ctx.font = '9px monospace';
-          ctx.fillText(`${bat.item.name.slice(0, 11)} [${bat.ammo}]`, bx - 24, by - 11);
-
-          // Targeting + interceptor firing logic using @iades/shared probabilities!
-          bat.cooldown = Math.max(0, bat.cooldown - dt);
-          if (bat.item.roleType !== 'RADAR' && bat.ammo > 0 && bat.cooldown <= 0) {
-            const target = sim.flyers.find(
-              (f) => f.alive && Math.hypot(f.x - bx, f.y - by) <= rangePx
-            );
-            if (target) {
-              const detProb = calculateDetectionProbability({
-                radarPower: 1500,
-                antennaGain: 42,
-                targetRCS: target.rcs,
-                range: Math.max(10, Math.hypot(target.x - bx, target.y - by) * 0.5),
-                detectionThreshold: 0.25,
-                weather: 'CLEAR',
-                ecmLevel: 0.12,
-                altitude: 9000,
-                radarMaxRange: bat.item.radarRange,
-              });
-              if (Math.random() <= Math.max(0.35, detProb)) {
-                target.detected = true;
-                bat.ammo -= 1;
-                bat.cooldown = bat.item.roleType === 'CIWS' ? 0.42 : 1.05;
-
-                sim.interceptors.push({
-                  uid: `sam-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-                  x: bx,
-                  y: by,
-                  targetUid: target.uid,
-                  speedPx: Math.min(340, Math.max(150, bat.item.speed * 28)),
-                  accuracy: bat.item.accuracy,
-                  missileName: bat.item.missileName,
-                  systemName: bat.item.name,
-                  systemMaxRange: bat.item.range,
-                  systemMinAlt: bat.item.minAlt,
-                  systemMaxAlt: bat.item.maxAlt,
-                  color: assignedRole === 'DEFENDER' ? '#fbbf24' : '#fb7185',
-                  alive: true,
-                });
-              }
-            }
-          }
-        });
-
-        // Move Flyers & Handle Impact
-        sim.flyers.forEach((f) => {
-          if (!f.alive) return;
-          f.x += f.vx * dt;
-          f.y += f.vy * dt;
-
-          // If Attacker player flyer passes near enemy battery, suppress it!
-          if (assignedRole === 'ATTACKER' && f.type.includes('CRUISE')) {
-            const hitBat = sim.defBatteries.find((b) => b.hp > 0 && Math.hypot(b.xNorm * W - f.x, b.yNorm * H - f.y) < 18);
-            if (hitBat) {
-              hitBat.hp = Math.max(0, hitBat.hp - 60);
-              sim.explosions.push({ x: f.x, y: f.y, radius: 3, maxRadius: 26, alpha: 1, color: '#f59e0b' });
-            }
-          }
-
-          // Reached HQ Target
-          if (Math.hypot(f.x - hqX, f.y - hqY) <= 22) {
-            f.alive = false;
-            const dmg = assignedRole === 'DEFENDER'
-              ? Math.max(8, Math.round(90 / Math.max(3, sim.totalUnits)))
-              : Math.max(12, Math.round(f.hp * 0.42));
-            sim.hqHp = Math.max(0, sim.hqHp - dmg);
-            sim.explosions.push({
-              x: hqX,
-              y: hqY,
-              radius: 5,
-              maxRadius: 34,
-              alpha: 1,
-              color: '#dc2626',
-            });
-          } else {
-            // Draw realistic swept delta flyer vector on canvas
-            const ang = Math.atan2(f.vy, f.vx);
-            ctx.save();
-            ctx.translate(f.x, f.y);
-            ctx.rotate(ang);
-            ctx.fillStyle = f.color;
-            ctx.beginPath();
-            ctx.moveTo(10, 0);
-            ctx.lineTo(-7, 6);
-            ctx.lineTo(-4, 0);
-            ctx.lineTo(-7, -6);
-            ctx.closePath();
-            ctx.fill();
-            ctx.restore();
-
-            ctx.fillStyle = '#e4e4e7';
-            ctx.font = '8px monospace';
-            ctx.fillText(f.name.slice(0, 12), f.x - 16, f.y - 9);
-          }
-        });
-
-        // Move SAM Interceptors & Evaluate @iades/shared Intercept Probability
-        sim.interceptors.forEach((m) => {
-          if (!m.alive) return;
-          const target = sim.flyers.find((f) => f.uid === m.targetUid && f.alive);
-          if (!target) {
-            m.alive = false;
-            return;
-          }
-          const dx = target.x - m.x;
-          const dy = target.y - m.y;
-          const dist = Math.hypot(dx, dy);
-          if (dist <= 11) {
-            m.alive = false;
-            const pk = calculateInterceptionProbability({
-              baseAccuracy: m.accuracy,
-              targetSpeed: target.speedMach,
-              interceptorSpeed: m.speedPx / 32,
-              targetAltitude: 9000,
-              systemMinAlt: m.systemMinAlt,
-              systemMaxAlt: m.systemMaxAlt,
-              targetRCS: target.rcs,
-              weather: 'CLEAR',
-              ecmLevel: 0.1,
-              range: Math.max(8, dist * 2),
-              systemMaxRange: m.systemMaxRange,
-              targetType: target.type,
-              systemName: m.systemName,
-              missileName: m.missileName,
-            });
-            if (Math.random() <= Math.max(0.28, pk)) {
-              target.hp -= 65;
-              if (target.hp <= 0) {
-                target.alive = false;
-                sim.kills += 1;
-              }
-              sim.explosions.push({
-                x: target.x,
-                y: target.y,
-                radius: 3,
-                maxRadius: 24,
-                alpha: 1,
-                color: '#f59e0b',
-              });
-            }
-          } else {
-            m.x += (dx / dist) * m.speedPx * dt;
-            m.y += (dy / dist) * m.speedPx * dt;
-            ctx.strokeStyle = m.color;
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.moveTo(m.x, m.y);
-            ctx.lineTo(m.x - (dx / dist) * 12, m.y - (dy / dist) * 12);
-            ctx.stroke();
-            ctx.fillStyle = '#fef3c7';
-            ctx.beginPath();
-            ctx.arc(m.x, m.y, 2.5, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        });
-
-        // Render Explosions
-        for (let i = sim.explosions.length - 1; i >= 0; i--) {
-          const ex = sim.explosions[i];
-          ex.radius += dt * 45;
-          ex.alpha -= dt * 1.45;
-          if (ex.alpha <= 0) {
-            sim.explosions.splice(i, 1);
-          } else {
-            ctx.strokeStyle = ex.color;
-            ctx.globalAlpha = Math.max(0, ex.alpha);
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.arc(ex.x, ex.y, ex.radius, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.globalAlpha = 1;
-          }
-        }
-
-        // Draw HQ + Health Bar
-        const hqPct = (sim.hqHp / sim.hqMaxHp) * 100;
-        ctx.fillStyle = assignedRole === 'DEFENDER' ? '#22c55e' : '#dc2626';
-        ctx.strokeStyle = '#fbbf24';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.rect(hqX - 16, hqY - 16, 32, 32);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = '#18181b';
-        ctx.fillRect(hqX - 24, hqY - 26, 48, 6);
-        ctx.fillStyle = hqPct > 50 ? '#22c55e' : hqPct > 25 ? '#f59e0b' : '#dc2626';
-        ctx.fillRect(hqX - 24, hqY - 26, (48 * hqPct) / 100, 6);
-
-        // Compute Live Projected Score %
-        const currentScore =
-          assignedRole === 'DEFENDER'
-            ? (sim.kills / Math.max(1, sim.totalUnits)) * 60 + hqPct * 0.4
-            : (100 - hqPct) * 0.78 +
-              ((sim.defBatteries.filter((b) => b.hp <= 0).length /
-                Math.max(1, sim.defBatteries.length)) *
-                22);
-
-        if (now - lastHudSync > 140) {
-          lastHudSync = now;
-          setHudStats({
-            elapsedSec: sim.elapsedSec,
-            scorePct: Math.min(100, Math.round(currentScore)),
-            hqHpPct: Math.round(hqPct),
-            enemyNeutralized: sim.kills,
-            enemyTotal: sim.totalUnits,
+            },
           });
         }
-
-        const aliveFlyers = sim.flyers.filter((f) => f.alive).length;
-        const allResolved = sim.spawnQueue.length === 0 && aliveFlyers === 0;
-        if (!sim.finished && (allResolved || sim.hqHp <= 0 || sim.elapsedSec > 48)) {
-          sim.finished = true;
-          const finalPct =
-            assignedRole === 'DEFENDER'
-              ? sim.hqHp <= 0
-                ? Math.min(25, Math.round((sim.kills / Math.max(1, sim.totalUnits)) * 35))
-                : Math.round((sim.kills / Math.max(1, sim.totalUnits)) * 65 + hqPct * 0.35)
-              : sim.hqHp <= 0
-              ? 100
-              : Math.round(currentScore);
-          finalizeMission(finalPct);
-        }
       }
+    } else {
+      // ATTACKER: player strikes AI IADS garrisoning targetBase
+      batteries = activeLevel.aiDefenseGrid.map((ai, i) => ({
+        uid: `ai-def-${i}`,
+        item: {
+          id: `ai-${i}`,
+          name: ai.name,
+          category: ai.roleType,
+          batteryCost: 100,
+          missileCost: 1,
+          missileName: `${ai.name} Interceptor`,
+          range: ai.range,
+          radarRange: ai.radarRange,
+          defaultAmmo: ai.ammo,
+          minAlt: ai.minAlt,
+          maxAlt: ai.maxAlt,
+          accuracy: ai.accuracy,
+          speed: ai.speed,
+          color: ai.roleType === 'RADAR' ? '#eab308' : '#22c55e',
+          country: 'opfor',
+          roleType: ai.roleType,
+          unlockAtLevel: 1,
+          isMilestoneReward: false,
+          unlockLabel: 'OPFOR',
+        },
+        lat: ai.lat,
+        lng: ai.lng,
+        ammo: ai.ammo,
+        maxAmmo: ai.ammo,
+        cooldown: 0,
+        hp: 150,
+        maxHp: 150,
+        doctrine: ai.doctrine,
+      }));
 
-      rafRef.current = requestAnimationFrame(renderFrame);
-    };
-
-    rafRef.current = requestAnimationFrame(renderFrame);
-    return () => {
-      active = false;
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-    };
-  }, [activeLevel, assignedRole, battlePhase, deployedBatteries, queuedOffense, selectedBatteryIdToMove, selectedLane, speedMult, finalizeMission]);
-
-  // Allow clicking canvas to reposition selected DEFENDER battery in PREP phase
-  const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (battlePhase !== 'PREP' || assignedRole !== 'DEFENDER' || !selectedBatteryIdToMove) return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const xNorm = Math.min(0.84, Math.max(0.14, (e.clientX - rect.left) / rect.width));
-    const yNorm = Math.min(0.88, Math.max(0.12, (e.clientY - rect.top) / rect.height));
-    setDeployedBatteries((prev) =>
-      prev.map((b) => (b.uid === selectedBatteryIdToMove ? { ...b, xNorm, yNorm } : b))
-    );
-  };
-
-  // Visible chapters for Candy-Crush S-Curve map
-  const visibleLevels = useMemo(() => {
-    if (selectedChapterFilter === 0) return CAMPAIGN_100_LEVELS;
-    return CAMPAIGN_100_LEVELS.filter((l) => l.chapter === selectedChapterFilter);
-  }, [selectedChapterFilter]);
-
-  const frontierLevel = useMemo(
-    () => CAMPAIGN_100_LEVELS[Math.max(0, Math.min(99, progress.highestUnlocked - 1))],
-    [progress.highestUnlocked]
-  );
-
-  // ============================================================================
-  // RENDER VIEW 1: 100-LEVEL CANDY-CRUSH PROGRESSION MAP
-  // ============================================================================
-  if (!activeLevel) {
-    // Group levels into serpentine rows of 5 for true Candy-Crush winding node feel
-    const rows: CampaignLevel[][] = [];
-    for (let i = 0; i < visibleLevels.length; i += 5) {
-      const slice = visibleLevels.slice(i, i + 5);
-      rows.push(Math.floor(i / 5) % 2 === 1 ? [...slice].reverse() : slice);
+      queuedOffense.forEach((q, idx) => {
+        totalUnits++;
+        const altM =
+          q.profile === 'LOW_NOE'
+            ? 140
+            : q.profile === 'HIGH_LOFT'
+            ? Math.max(q.item.altitude, 17000)
+            : q.profile === 'BALLISTIC'
+            ? Math.max(q.item.altitude, 90000)
+            : Math.min(Math.max(q.item.altitude, 900), 6500);
+        const effRcs = q.profile === 'LOW_NOE' ? Number((q.item.rcs * 0.72).toFixed(4)) : q.item.rcs;
+        const warDmg = Math.round(
+          Math.max(20, Math.min(88, q.item.threatScore * 0.56 + (q.item.warheadKg > 300 ? 18 : 6)))
+        );
+        spawnQueue.push({
+          spawnAt: q.waveDelaySec + (idx % 4) * 0.6,
+          flyer: {
+            uid: q.uid,
+            name: q.item.name,
+            type: q.item.type,
+            lat: q.launchLat,
+            lng: q.launchLng,
+            startLat: q.launchLat,
+            startLng: q.launchLng,
+            targetLat: activeLevel.targetLat,
+            targetLng: activeLevel.targetLng,
+            headingDeg: computeBearingDeg(q.launchLat, q.launchLng, activeLevel.targetLat, activeLevel.targetLng),
+            altitudeM: altM,
+            hp: q.item.hp,
+            maxHp: q.item.hp,
+            speedMach: q.profile === 'HIGH_LOFT' ? q.item.speed * 1.15 : q.item.speed,
+            flownKm: 0,
+            maxRangeKm: q.item.maxRangeKm,
+            flightProfile: q.profile,
+            rcs: effRcs,
+            warheadDamage: warDmg,
+            isDecoy: q.item.type.includes('LOITER') || q.item.type.includes('SWARM'),
+            isFriendly: true,
+            detected: false,
+            radarLocked: false,
+            fellShort: false,
+            color: q.profile === 'LOW_NOE' ? '#f59e0b' : '#ef4444',
+            alive: true,
+          },
+        });
+      });
     }
 
+    simRef.current = {
+      flyers: [],
+      interceptors: [],
+      explosions: [],
+      batteries,
+      hqHp: activeLevel.targetBaseHp,
+      hqMaxHp: activeLevel.targetBaseHp,
+      spawnQueue,
+      elapsedSec: 0,
+      kills: 0,
+      totalUnits,
+      hitsLanded: 0,
+      finished: false,
+      loggedLocks: new Set(),
+      radio: [
+        {
+          id: 'init-msg',
+          text:
+            assignedRole === 'DEFENDER'
+              ? `[C2] DEFENSE ACTIVE AT ${activeLevel.airbaseName.toUpperCase()} • TRACKING ${totalUnits} HOSTILES`
+              : `[STRIKE] LAUNCHING ${totalUnits} ASSETS TOWARD ${activeLevel.airbaseName.toUpperCase()}`,
+          kind: 'LAUNCH',
+        },
+      ],
+    };
+
+    setLiveFlyers([]);
+    setLiveInterceptors([]);
+    setLiveExplosions([]);
+    setLiveBatteriesSnapshot(batteries);
+    setRadioFeed(simRef.current.radio);
+    setBattlePhase('RUNNING');
+  }, [activeLevel, assignedRole, deployedBatteries, queuedOffense]);
+
+  // 60FPS Geodesic Combat Physics Loop
+  useEffect(() => {
+    if (battlePhase !== 'RUNNING' || !activeLevel) return;
+    let lastTs = performance.now();
+
+    const pushRadio = (text: string, kind: 'KILL' | 'LOCK' | 'LAUNCH' | 'ALERT') => {
+      const sim = simRef.current;
+      if (!sim) return;
+      sim.radio = [{ id: `${Date.now()}-${Math.random()}`, text, kind }, ...sim.radio.slice(0, 6)];
+    };
+
+    const tick = (now: number) => {
+      const rawDt = Math.min(0.05, (now - lastTs) / 1000);
+      lastTs = now;
+      const dt = rawDt * speedMultRef.current;
+      const sim = simRef.current;
+      if (!sim) return;
+
+      if (!sim.finished) {
+        sim.elapsedSec += dt;
+
+        // 1. Spawn scheduled wave entries
+        const ready = sim.spawnQueue.filter((s) => s.spawnAt <= sim.elapsedSec);
+        if (ready.length > 0) {
+          sim.spawnQueue = sim.spawnQueue.filter((s) => s.spawnAt > sim.elapsedSec);
+          ready.forEach((r) => sim.flyers.push({ ...r.flyer }));
+        }
+
+        // Identify active surveillance radars for IADS cueing
+        const activeRadars = sim.batteries.filter(
+          (b) => b.item.roleType === 'RADAR' && b.hp > 0
+        );
+
+        // 2. Move threats geodesically + enforce maxRangeKm shortfall + evaluate radar detection
+        for (const f of sim.flyers) {
+          if (!f.alive) continue;
+
+          // Geodesic speed scaled smoothly for tactical playability
+          const kmPerSec = Math.max(2.3, Math.min(26, f.speedMach * 0.34 * 18));
+          const stepKm = kmPerSec * dt;
+          const next = stepGeoTowards(f.lat, f.lng, f.targetLat, f.targetLng, stepKm);
+          f.lat = next.lat;
+          f.lng = next.lng;
+          f.flownKm += next.movedKm;
+          f.headingDeg = computeBearingDeg(f.lat, f.lng, f.targetLat, f.targetLng);
+
+          // Check authentic aerodynamic maxRangeKm boundary
+          if (f.flownKm >= f.maxRangeKm && !next.arrived) {
+            f.alive = false;
+            f.fellShort = true;
+            sim.kills++;
+            sim.explosions.push({
+              id: `short-${f.uid}`,
+              lat: f.lat,
+              lng: f.lng,
+              radiusPx: 14,
+              alpha: 0.9,
+              color: '#71717a',
+              ageSec: 0,
+              maxAgeSec: 0.65,
+            });
+            pushRadio(`[FUEL OUT] ${f.name} fell short at ${Math.round(f.flownKm)} km`, 'ALERT');
+            continue;
+          }
+
+          // Check HQ arrival impact
+          if (next.arrived) {
+            f.alive = false;
+            sim.hitsLanded++;
+            sim.hqHp = Math.max(0, sim.hqHp - f.warheadDamage);
+            sim.explosions.push({
+              id: `imp-${f.uid}-${Date.now()}`,
+              lat: f.targetLat,
+              lng: f.targetLng,
+              radiusPx: 26,
+              alpha: 1,
+              color: '#ef4444',
+              ageSec: 0,
+              maxAgeSec: 0.9,
+            });
+            pushRadio(`[IMPACT] ${f.name} struck ${activeLevel.airbaseName} (-${f.warheadDamage} HP)`, 'ALERT');
+            continue;
+          }
+
+          // Evaluate Radar / Sensor Detection using @iades/shared formula
+          const profileRangePenalty = f.flightProfile === 'LOW_NOE' ? 0.58 : 1.0;
+          for (const b of sim.batteries) {
+            if (b.hp <= 0) continue;
+            const dKm = haversineKm(b.lat, b.lng, f.lat, f.lng);
+            const effRadarKm = b.item.radarRange * profileRangePenalty;
+            if (dKm <= effRadarKm) {
+              const pDet = calculateDetectionProbability({
+                radarPower: b.item.roleType === 'RADAR' ? 92 : 76,
+                antennaGain: b.item.roleType === 'RADAR' ? 45 : 34,
+                targetRCS: f.rcs,
+                range: dKm,
+                detectionThreshold: 1,
+                weather: activeLevel.weather,
+                ecmLevel: activeLevel.ecmLevel,
+                altitude: f.altitudeM,
+                radarMaxRange: effRadarKm,
+              });
+              if (pDet >= 0.25) {
+                f.detected = true;
+                if (b.item.roleType === 'RADAR') {
+                  f.radarLocked = true;
+                  if (!sim.loggedLocks.has(f.uid)) {
+                    sim.loggedLocks.add(f.uid);
+                    pushRadio(`[RADAR LOCK] ${b.item.name} illuminating ${f.name}`, 'LOCK');
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        // 3. Staggered 1-per-second Ripple SAM Interception Logic
+        for (const b of sim.batteries) {
+          if (b.cooldown > 0) b.cooldown = Math.max(0, b.cooldown - dt);
+          if (b.hp <= 0 || b.item.roleType === 'RADAR' || b.ammo <= 0 || b.cooldown > 0) continue;
+
+          // Check if a friendly Radar Station cues this SAM battery
+          const hasRadarCue = activeRadars.some(
+            (r) => haversineKm(r.lat, r.lng, b.lat, b.lng) <= r.item.radarRange
+          );
+          b.radarCued = hasRadarCue;
+
+          // Uncued SAM reacts only at 82% of nominal Rmax on its own organic fire-control radar
+          const effectiveEngagementRangeKm = hasRadarCue ? b.item.range : b.item.range * 0.82;
+
+          let bestTarget: SimFlyerState | null = null;
+          let bestDistKm = Infinity;
+
+          for (const f of sim.flyers) {
+            if (!f.alive) continue;
+            const dKm = haversineKm(b.lat, b.lng, f.lat, f.lng);
+            if (dKm > effectiveEngagementRangeKm) continue;
+            if (f.altitudeM < b.item.minAlt * 0.5 || f.altitudeM > b.item.maxAlt * 1.15) continue;
+
+            // HVU Doctrine saves expensive missiles against decoys unless they breach 5 km self-defense ring
+            if (b.doctrine === 'HVU_ONLY' && f.isDecoy && dKm > 5) continue;
+
+            // Ripple cap: max 2 missiles chasing normal threats, 3 for supersonic/ballistic, staggered 1s apart
+            const chasingCount = sim.interceptors.filter(
+              (ic) => ic.alive && ic.targetUid === f.uid
+            ).length;
+            const desiredSalvo = f.speedMach >= 2.2 || !f.isDecoy ? 2 : 1;
+            if (chasingCount >= desiredSalvo) continue;
+
+            // Prioritize closest threat within envelope
+            if (dKm < bestDistKm) {
+              bestDistKm = dKm;
+              bestTarget = f;
+            }
+          }
+
+          if (bestTarget) {
+            b.ammo -= 1;
+            b.cooldown = 0.92; // 1 missile per ~0.9s ripple stagger!
+            const intSpeedKmS = Math.max(5.5, b.item.speed * 0.34 * 22);
+            const cuedPk = Math.min(0.96, b.item.accuracy + (hasRadarCue || bestTarget.radarLocked ? 0.1 : 0));
+
+            sim.interceptors.push({
+              uid: `int-${b.uid}-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+              targetUid: bestTarget.uid,
+              lat: b.lat,
+              lng: b.lng,
+              startLat: b.lat,
+              startLng: b.lng,
+              headingDeg: computeBearingDeg(b.lat, b.lng, bestTarget.lat, bestTarget.lng),
+              speedKmS: intSpeedKmS,
+              accuracy: cuedPk,
+              missileName: b.item.missileName,
+              systemName: b.item.name,
+              systemMaxRange: b.item.range,
+              systemMinAlt: b.item.minAlt,
+              systemMaxAlt: b.item.maxAlt,
+              color: b.item.color,
+              alive: true,
+            });
+          }
+        }
+
+        // 4. Advance SAM Interceptors toward live targets
+        for (const ic of sim.interceptors) {
+          if (!ic.alive) continue;
+          const tgt = sim.flyers.find((f) => f.uid === ic.targetUid && f.alive);
+          if (!tgt) {
+            ic.alive = false;
+            continue;
+          }
+
+          const stepKm = ic.speedKmS * dt;
+          const distBefore = haversineKm(ic.lat, ic.lng, tgt.lat, tgt.lng);
+          const next = stepGeoTowards(ic.lat, ic.lng, tgt.lat, tgt.lng, stepKm);
+          ic.lat = next.lat;
+          ic.lng = next.lng;
+          ic.headingDeg = computeBearingDeg(ic.lat, ic.lng, tgt.lat, tgt.lng);
+
+          // Prox fuse detonation check
+          if (next.arrived || distBefore <= Math.max(2.8, stepKm * 1.6)) {
+            ic.alive = false;
+            const dFromLaunch = haversineKm(ic.startLat, ic.startLng, tgt.lat, tgt.lng);
+            const pk = calculateInterceptionProbability({
+              baseAccuracy: ic.accuracy,
+              targetSpeed: tgt.speedMach,
+              interceptorSpeed: ic.speedKmS / (0.34 * 22),
+              targetAltitude: tgt.altitudeM,
+              systemMinAlt: ic.systemMinAlt,
+              systemMaxAlt: ic.systemMaxAlt,
+              targetRCS: tgt.rcs,
+              weather: activeLevel.weather,
+              ecmLevel: activeLevel.ecmLevel,
+              range: dFromLaunch,
+              systemMaxRange: ic.systemMaxRange,
+              targetType: tgt.type,
+              systemName: ic.systemName,
+              missileName: ic.missileName,
+            });
+
+            // Floor at fair playable band for campaign tactical skill
+            const finalPk = Math.max(0.28, Math.min(0.95, pk));
+            const roll = Math.random();
+            if (roll <= finalPk) {
+              tgt.hp -= Math.max(75, Math.round(tgt.maxHp * 0.85));
+              if (tgt.hp <= 0) {
+                tgt.alive = false;
+                sim.kills++;
+                pushRadio(`[SPLASH] ${ic.systemName} destroyed ${tgt.name}`, 'KILL');
+              }
+              sim.explosions.push({
+                id: `hit-${ic.uid}`,
+                lat: tgt.lat,
+                lng: tgt.lng,
+                radiusPx: 18,
+                alpha: 1,
+                color: '#facc15',
+                ageSec: 0,
+                maxAgeSec: 0.65,
+              });
+            } else {
+              sim.explosions.push({
+                id: `miss-${ic.uid}`,
+                lat: tgt.lat,
+                lng: tgt.lng,
+                radiusPx: 9,
+                alpha: 0.65,
+                color: '#a1a1aa',
+                ageSec: 0,
+                maxAgeSec: 0.35,
+              });
+            }
+          }
+        }
+
+        // 5. Update Explosion lifetimes
+        sim.explosions = sim.explosions
+          .map((e) => ({
+            ...e,
+            ageSec: e.ageSec + dt,
+            radiusPx: e.radiusPx + dt * 16,
+            alpha: Math.max(0, 1 - (e.ageSec + dt) / e.maxAgeSec),
+          }))
+          .filter((e) => e.ageSec < e.maxAgeSec);
+
+        // 6. Compute live score & check termination
+        const hpRatio = sim.hqHp / Math.max(1, sim.hqMaxHp);
+        const hqHpPct = Math.round(hpRatio * 100);
+        const killRatio = sim.kills / Math.max(1, sim.totalUnits);
+        const ammoRemaining = sim.batteries.reduce((sum, b) => sum + b.ammo, 0);
+
+        const liveScore =
+          assignedRole === 'DEFENDER'
+            ? sim.hqHp <= 0
+              ? Math.min(25, Math.round(killRatio * 25))
+              : Math.round(hpRatio * 65 + killRatio * 35)
+            : Math.round(((sim.hqMaxHp - sim.hqHp) / Math.max(1, sim.hqMaxHp)) * 100);
+
+        setLiveFlyers(sim.flyers.map((f) => ({ ...f })));
+        setLiveInterceptors(sim.interceptors.map((ic) => ({ ...ic })));
+        setLiveExplosions(sim.explosions.map((ex) => ({ ...ex })));
+        setLiveBatteriesSnapshot(sim.batteries.map((b) => ({ ...b })));
+        setRadioFeed([...sim.radio]);
+        setHudStats({
+          elapsedSec: sim.elapsedSec,
+          scorePct: liveScore,
+          hqHpPct,
+          enemyNeutralized: sim.kills,
+          enemyTotal: sim.totalUnits,
+          ammoRemaining,
+        });
+
+        const aliveFlyersCount = sim.flyers.filter((f) => f.alive).length;
+        const baseDestroyed = sim.hqHp <= 0;
+        const allResolved =
+          baseDestroyed ||
+          (sim.spawnQueue.length === 0 && aliveFlyersCount === 0) ||
+          sim.elapsedSec >= 95;
+
+        if (allResolved) {
+          sim.finished = true;
+          const finalScore =
+            assignedRole === 'DEFENDER'
+              ? baseDestroyed
+                ? Math.min(25, Math.round(killRatio * 25))
+                : sim.hitsLanded === 0 && sim.kills === sim.totalUnits
+                ? 100
+                : Math.round(hpRatio * 65 + killRatio * 35)
+              : Math.round(((sim.hqMaxHp - sim.hqHp) / Math.max(1, sim.hqMaxHp)) * 100);
+
+          finalizeMission(finalScore, sim.kills, sim.totalUnits, hqHpPct);
+          return;
+        }
+      }
+
+      rafRef.current = requestAnimationFrame(tick);
+    };
+
+    rafRef.current = requestAnimationFrame(tick);
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+  }, [battlePhase, activeLevel, assignedRole, finalizeMission]);
+
+  // Helper to check if we have mix of cheap+HVU batteries for HVU doctrine
+  function slotCountCheck(picks: { item: DefenseStoreItem }[]) {
+    return picks.length >= 2;
+  }
+
+  // --------------------------------------------------------------------------
+  // VIEW 1: 100-LEVEL PROGRESSION GRID
+  // --------------------------------------------------------------------------
+  if (!activeLevel) {
+    const filteredLevels =
+      selectedChapterFilter === 0
+        ? CAMPAIGN_100_LEVELS
+        : CAMPAIGN_100_LEVELS.filter((l) => l.chapter === selectedChapterFilter);
+
+    const nextUnlockedLvl = CAMPAIGN_100_LEVELS[Math.min(99, progress.highestUnlocked - 1)];
+
     return (
-      <div className="min-h-[calc(100vh-3.5rem)] bg-[#0b0c0e] text-zinc-100 p-4 md:p-6 space-y-5">
-        {/* Top Command Header */}
-        <div className="rounded-2xl bg-[#121417]/95 border border-[#c8a96a]/25 p-5 shadow-2xl flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded bg-[#c8a96a]/15 border border-[#c8a96a]/40 text-[10px] font-mono font-bold text-[#d4bc89] uppercase">
-                100-STAGE TACTICAL CAMPAIGN
-              </span>
-              <span className="text-[11px] font-mono text-emerald-400 font-semibold">
-                RANDOM DEFENDER / ATTACKER ROLES
-              </span>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+        <div className="rounded-2xl bg-[#121417]/95 border border-[#c8a96a]/30 p-5 sm:p-6 shadow-2xl">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono uppercase tracking-[0.2em] text-[#c8a96a]">
+                <span className="px-2 py-0.5 rounded bg-[#c8a96a]/15 border border-[#c8a96a]/30">
+                  100-LEVEL REAL-THEATER CAMPAIGN
+                </span>
+                <span>• RANDOM ROLE ROLL · GEODESIC MAP</span>
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
+                Air Defence Operations Command
+              </h1>
+              <p className="text-xs sm:text-sm text-zinc-400 max-w-2xl">
+                Every mission assigns <span className="text-emerald-400 font-semibold">DEFENDER</span> or{' '}
+                <span className="text-red-400 font-semibold">ATTACKER</span>{' '}dynamically over real Indian,
+                Pakistani &amp; PLAAF airbases. Deploy radars + staggered SAM layers along threat corridors
+                or weave decoys and supersonic strikes. Clear ≥30% (½★) to advance.
+              </p>
             </div>
-            <h1 className="text-2xl font-black tracking-tight text-white">
-              National Air Defence Escalation Map (Levels 1 – 100)
-            </h1>
-            <p className="text-xs text-zinc-400 max-w-2xl">
-              Each operation randomly assigns you as Defender or Attacker. Purchase gear from the store within budget, win at least 30% (½ ★) to unlock the next level, or master 100% for 5 ★.
-            </p>
+
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <div className="px-4 py-2.5 rounded-xl bg-black/50 border border-white/10 text-center">
+                <div className="text-[10px] font-mono text-zinc-400">UNLOCKED</div>
+                <div className="text-xl font-black text-white font-mono">
+                  {progress.highestUnlocked} / 100
+                </div>
+              </div>
+              <div className="px-4 py-2.5 rounded-xl bg-black/50 border border-[#c8a96a]/35 text-center">
+                <div className="text-[10px] font-mono text-[#c8a96a]">STARS EARNED</div>
+                <div className="text-xl font-black text-[#d4bc89] font-mono">
+                  ★ {totalStars} / 500
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleEnterLevel(nextUnlockedLvl)}
+                className="px-5 py-3 rounded-xl bg-gradient-to-b from-[#a32020] to-[#7c1616] hover:from-[#b92828] hover:to-[#901c1c] border border-red-400/35 text-xs font-mono font-black text-white shadow-lg shadow-red-950/50 cursor-pointer transition"
+              >
+                DEPLOY LEVEL {nextUnlockedLvl.level} →
+              </button>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <div className="px-4 py-2.5 rounded-xl bg-black/50 border border-white/10 text-center">
-              <div className="text-[10px] font-mono text-zinc-400 uppercase">Total Stars</div>
-              <div className="text-lg font-black text-[#d4bc89] font-mono">{totalStars} / 500 ★</div>
+          <div className="mt-4 pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 text-[11px] font-mono">
+            <div className="flex flex-wrap items-center gap-2 text-zinc-300">
+              <span className="px-2 py-0.5 rounded bg-zinc-900 border border-[#c8a96a]/30 text-[#d4bc89]">100% = 5 ★</span>
+              <span className="px-2 py-0.5 rounded bg-zinc-900 border border-white/10">90%+ = 4 ★</span>
+              <span className="px-2 py-0.5 rounded bg-zinc-900 border border-white/10">75%+ = 3 ★</span>
+              <span className="px-2 py-0.5 rounded bg-zinc-900 border border-white/10">60%+ = 2 ★</span>
+              <span className="px-2 py-0.5 rounded bg-zinc-900 border border-white/10">50%+ = 1 ★</span>
+              <span className="px-2 py-0.5 rounded bg-zinc-900 border border-emerald-500/35 text-emerald-400">
+                30%+ = ½ ★ Unlock
+              </span>
+              <span className="px-2 py-0.5 rounded bg-zinc-900 border border-red-500/35 text-red-400">
+                &lt;30% = Locked
+              </span>
             </div>
-            <div className="px-4 py-2.5 rounded-xl bg-black/50 border border-white/10 text-center">
-              <div className="text-[10px] font-mono text-zinc-400 uppercase">Cleared</div>
-              <div className="text-lg font-black text-emerald-400 font-mono">{completedCount} / 100</div>
+            <div className="flex flex-wrap items-center gap-3 text-zinc-400">
+              <span>
+                Cleared: <span className="text-white font-bold">{completedCount}</span> / 100
+              </span>
+              {(() => {
+                const nextDef = DEFENSE_STORE_CATALOG.filter((d) => d.unlockAtLevel > progress.highestUnlocked).sort(
+                  (a, b) => a.unlockAtLevel - b.unlockAtLevel
+                )[0];
+                const nextMile = DEFENSE_STORE_CATALOG.filter(
+                  (d) => d.isMilestoneReward && d.unlockAtLevel > progress.highestUnlocked
+                ).sort((a, b) => a.unlockAtLevel - b.unlockAtLevel)[0];
+                return nextDef ? (
+                  <span className="px-2.5 py-0.5 rounded bg-amber-950/50 border border-[#c8a96a]/35 text-[#d4bc89]">
+                    NEXT: {nextDef.name.replace(/\s+(Short-Range\s+)?(SAM|Mobile\s+VSHORAD|VSHORAD)?\s*(Battery|Team|Regiment).*$/i, '')} @ L{nextDef.unlockAtLevel}
+                    {nextMile ? ` • 🏆 CLEAR L${nextMile.unlockAtLevel - 1}: ${nextMile.name}` : ''}
+                  </span>
+                ) : null;
+              })()}
             </div>
-            <button
-              type="button"
-              onClick={() => handleEnterLevel(frontierLevel)}
-              className="px-5 py-3 rounded-xl bg-gradient-to-b from-[#a32020] to-[#7c1616] hover:from-[#b92828] hover:to-[#901c1c] border border-red-400/35 text-white font-mono text-xs font-extrabold tracking-wider uppercase shadow-[0_8px_22px_rgba(153,27,27,0.4)] cursor-pointer transition-all"
-            >
-              PLAY FRONTIER LVL {frontierLevel.level} →
-            </button>
           </div>
         </div>
 
-        {/* Star Grading Rule Legend */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
-          {[
-            { pct: '100%', stars: '5 ★', cls: 'border-[#c8a96a]/50 text-[#e4cf9f] bg-[#c8a96a]/15' },
-            { pct: '≥ 90%', stars: '4 ★', cls: 'border-[#c8a96a]/35 text-[#d4bc89] bg-[#16181d]' },
-            { pct: '≥ 75%', stars: '3 ★', cls: 'border-emerald-500/35 text-emerald-300 bg-[#16181d]' },
-            { pct: '≥ 60%', stars: '2 ★', cls: 'border-emerald-500/25 text-emerald-300 bg-[#16181d]' },
-            { pct: '≥ 50%', stars: '1 ★', cls: 'border-zinc-700 text-zinc-200 bg-[#16181d]' },
-            { pct: '≥ 30%', stars: '½ ★ PASS', cls: 'border-[#a6894e]/45 text-[#c8a96a] bg-[#16181d]' },
-            { pct: '< 30%', stars: 'LOCKED (FAIL)', cls: 'border-red-500/45 text-red-400 bg-red-950/30' },
-          ].map((rule) => (
-            <div key={rule.pct} className={`px-3 py-2 rounded-xl border text-center font-mono ${rule.cls}`}>
-              <div className="text-[10px] opacity-80">{rule.pct}</div>
-              <div className="text-xs font-bold">{rule.stars}</div>
-            </div>
-          ))}
-        </div>
-
-        {/* Sector Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+        {/* Chapter Filter Pills (Clean Wrapped Layout, Zero Horizontal Scrollbar) */}
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={() => setSelectedChapterFilter(0)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-mono font-semibold whitespace-nowrap cursor-pointer border ${
+            className={`px-3 py-1.5 rounded-xl text-[11px] font-mono font-bold border transition cursor-pointer ${
               selectedChapterFilter === 0
-                ? 'bg-[#c8a96a]/20 text-[#d4bc89] border-[#c8a96a]/50'
-                : 'bg-[#16181d] text-zinc-400 border-white/10 hover:text-white'
+                ? 'bg-[#c8a96a] text-black border-[#d4bc89]'
+                : 'bg-[#121417] text-zinc-300 border-white/10 hover:border-white/25'
             }`}
           >
-            All 100 Levels
+            ALL (1–100)
           </button>
           {Array.from({ length: 10 }, (_, idx) => {
-            const ch = idx + 1;
-            const chStart = idx * 10 + 1;
-            const chEnd = ch * 10;
-            const chStars = CAMPAIGN_100_LEVELS.slice(idx * 10, idx * 10 + 10).reduce(
-              (acc, l) => acc + (progress.records[l.level]?.stars || 0),
-              0
-            );
+            const chNum = idx + 1;
+            const first = CAMPAIGN_100_LEVELS[idx * 10];
             return (
               <button
-                key={ch}
+                key={chNum}
                 type="button"
-                onClick={() => setSelectedChapterFilter(ch)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-mono font-semibold whitespace-nowrap cursor-pointer border ${
-                  selectedChapterFilter === ch
-                    ? 'bg-[#c8a96a]/20 text-[#d4bc89] border-[#c8a96a]/50'
-                    : 'bg-[#16181d] text-zinc-400 border-white/10 hover:text-white'
+                onClick={() => setSelectedChapterFilter(chNum)}
+                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-mono border transition cursor-pointer ${
+                  selectedChapterFilter === chNum
+                    ? 'bg-[#c8a96a] text-black border-[#d4bc89] font-bold'
+                    : 'bg-[#121417] text-zinc-300 border-white/10 hover:border-white/25'
                 }`}
               >
-                S{ch} ({chStart}-{chEnd}) • {chStars}★
+                CH {chNum}: {first.sectorCode}
               </button>
             );
           })}
         </div>
 
-        {/* Candy-Crush S-Curve Serpentine Node Map */}
-        <div className="space-y-4">
-          {rows.map((rowLevels, rIdx) => {
-            const chapterHeader =
-              rowLevels[0] && rowLevels.some((l) => l.level % 10 === 1)
-                ? CAMPAIGN_100_LEVELS.find((l) => l.level === Math.floor((rowLevels[0].level - 1) / 10) * 10 + 1)
-                : null;
+        {/* 100-Level Tile Board */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-5 gap-3">
+          {filteredLevels.map((lvl) => {
+            const unlocked = lvl.level <= progress.highestUnlocked;
+            const rec = progress.records[lvl.level];
+            const stars = rec?.stars || 0;
+            const isNext = lvl.level === progress.highestUnlocked;
+
             return (
-              <div key={`row-${rIdx}`} className="space-y-3">
-                {chapterHeader && (
-                  <div className="flex items-center gap-3 pt-2">
-                    <div className="px-3 py-1 rounded-full bg-[#c8a96a]/15 border border-[#c8a96a]/35 text-[11px] font-mono font-bold text-[#d4bc89] uppercase">
-                      {chapterHeader.sectorCode} • {chapterHeader.chapterName}
-                    </div>
-                    <div className="flex-1 h-px bg-white/10" />
-                  </div>
-                )}
-
-                <div className="relative grid grid-cols-2 sm:grid-cols-5 gap-3 p-3 rounded-2xl bg-[#121417]/80 border border-white/8">
-                  {rowLevels.map((lvl) => {
-                    const rec = progress.records[lvl.level];
-                    const unlocked = lvl.level <= progress.highestUnlocked;
-                    const isFrontier = lvl.level === progress.highestUnlocked;
-                    return (
-                      <button
-                        key={lvl.level}
-                        type="button"
-                        disabled={!unlocked}
-                        onClick={() => handleEnterLevel(lvl)}
-                        className={`relative p-3 rounded-2xl border text-left transition-all flex flex-col justify-between gap-2 ${
-                          !unlocked
-                            ? 'bg-zinc-900/40 border-zinc-800/80 opacity-55 cursor-not-allowed'
-                            : isFrontier
-                            ? 'bg-gradient-to-br from-[#c8a96a]/20 to-[#181a1f] border-[#c8a96a]/70 shadow-[0_0_24px_rgba(200,169,106,0.18)] cursor-pointer hover:scale-[1.02]'
-                            : lvl.isBoss
-                            ? 'bg-gradient-to-br from-red-950/45 to-[#121417] border-red-500/45 cursor-pointer hover:border-[#c8a96a]'
-                            : 'bg-[#16181d]/90 border-white/12 cursor-pointer hover:border-[#c8a96a]/60 hover:bg-[#1b1e24]'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-1">
-                          <span
-                            className={`inline-flex items-center justify-center w-8 h-8 rounded-full font-mono text-xs font-black ${
-                              !unlocked
-                                ? 'bg-zinc-800 text-zinc-500'
-                                : isFrontier
-                                ? 'bg-[#c8a96a] text-[#0b0c0e]'
-                                : lvl.isBoss
-                                ? 'bg-[#991b1b] text-white'
-                                : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                            }`}
-                          >
-                            {lvl.level}
-                          </span>
-                          {!unlocked ? (
-                            <span className="text-[10px] font-mono text-zinc-500 px-1.5 py-0.5 rounded bg-black/50 border border-zinc-800">
-                              LOCKED
-                            </span>
-                          ) : (
-                            <span className="text-[9.5px] font-mono font-bold px-1.5 py-0.5 rounded bg-black/45 border border-white/10 text-[#d4bc89]">
-                              {lvl.isBoss ? 'BOSS' : lvl.tierLabel}
-                            </span>
-                          )}
-                        </div>
-
-                        <div>
-                          <div className="text-xs font-bold text-white truncate">{lvl.title}</div>
-                          <div className="text-[10px] font-mono text-zinc-400 truncate">
-                            {lvl.airbaseName} • Diff {lvl.difficultyRating}/10
-                          </div>
-                        </div>
-
-                        <div className="flex items-center justify-between pt-1 border-t border-white/8">
-                          <StarRatingDisplay stars={rec?.stars || 0} size="sm" />
-                          <span className="text-[10px] font-mono text-zinc-400">
-                            {rec ? `${rec.bestScore}%` : unlocked ? 'READY' : '--'}
-                          </span>
-                        </div>
-                      </button>
-                    );
-                  })}
+              <button
+                key={lvl.level}
+                type="button"
+                disabled={!unlocked}
+                onClick={() => handleEnterLevel(lvl)}
+                className={`group relative text-left p-3.5 rounded-2xl border transition-all ${
+                  !unlocked
+                    ? 'bg-zinc-950/60 border-white/5 opacity-55 cursor-not-allowed'
+                    : isNext
+                    ? 'bg-gradient-to-b from-[#1a1814] to-[#111215] border-[#c8a96a] shadow-lg shadow-[#c8a96a]/15 hover:-translate-y-0.5 cursor-pointer'
+                    : lvl.isBoss
+                    ? 'bg-gradient-to-b from-[#201315] to-[#111215] border-red-500/45 hover:border-red-400 hover:-translate-y-0.5 cursor-pointer'
+                    : 'bg-[#121417]/95 border-white/12 hover:border-[#c8a96a]/55 hover:-translate-y-0.5 cursor-pointer'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span
+                    className={`w-8 h-8 rounded-xl flex items-center justify-center text-sm font-black font-mono ${
+                      !unlocked
+                        ? 'bg-zinc-900 text-zinc-600'
+                        : lvl.isBoss
+                        ? 'bg-red-950 text-red-400 border border-red-500/40'
+                        : isNext
+                        ? 'bg-[#c8a96a] text-black'
+                        : 'bg-zinc-900 text-[#d4bc89] border border-[#c8a96a]/30'
+                    }`}
+                  >
+                    {lvl.level}
+                  </span>
+                  {!unlocked ? (
+                    <span className="text-[10px] font-mono text-zinc-500">🔒 LOCKED</span>
+                  ) : lvl.isBoss ? (
+                    <span className="px-1.5 py-0.5 rounded bg-red-500/20 border border-red-500/40 text-[9px] font-mono font-bold text-red-300">
+                      BOSS
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-mono text-zinc-400">{lvl.tierLabel}</span>
+                  )}
                 </div>
-              </div>
+
+                <div className="text-xs font-bold text-white truncate">{lvl.airbaseName}</div>
+                <div className="text-[10px] font-mono text-zinc-400 truncate mt-0.5">
+                  {lvl.sectorCode} • {lvl.weather}
+                </div>
+
+                <div className="mt-2.5 pt-2 border-t border-white/8 flex items-center justify-between gap-1">
+                  <StarRatingDisplay stars={stars} size="xs" />
+                  <span className="text-[10px] font-mono font-bold text-zinc-300">
+                    {rec ? `${rec.bestScore}%` : unlocked ? `$${lvl.defenderBudgetM}M` : '—'}
+                  </span>
+                </div>
+              </button>
             );
           })}
         </div>
@@ -1248,49 +1385,53 @@ export default function Campaign100Page() {
     );
   }
 
-  // ============================================================================
-  // RENDER VIEW 2: IN-LEVEL TACTICAL STORE + 60FPS BATTLE STAGE
-  // ============================================================================
+  // --------------------------------------------------------------------------
+  // VIEW 2: ACTIVE LEVEL REAL-MAP BATTLEFIELD & STORE
+  // --------------------------------------------------------------------------
+  const totalIncomingEnemies = activeLevel.aiAttackPackage.reduce((s, p) => s + p.count, 0);
+
   return (
-    <div className="min-h-[calc(100vh-3.5rem)] bg-[#0b0c0e] text-zinc-100 p-4 flex flex-col gap-4">
-      {/* Top Level Control & Role Header */}
-      <div className="rounded-2xl bg-[#121417]/95 border border-[#c8a96a]/25 p-3.5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+    <div className="max-w-[1440px] mx-auto px-4 py-4 space-y-3">
+      {/* TOP BAR */}
+      <div className="rounded-2xl bg-[#121417]/95 border border-white/12 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={() => {
+              if (rafRef.current) cancelAnimationFrame(rafRef.current);
               setActiveLevel(null);
               setBattlePhase('PREP');
             }}
-            className="px-3 py-1.5 rounded-lg bg-[#181a1f] hover:bg-[#22252b] border border-white/12 text-xs font-mono text-zinc-300 cursor-pointer"
+            className="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-white/15 text-xs font-mono text-zinc-200 cursor-pointer"
           >
-            ← LEVEL MAP
+            ← CAMPAIGN MAP
           </button>
           <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-mono font-bold text-[#d4bc89]">
-                LEVEL {activeLevel.level} / 100
-              </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-black text-white">{activeLevel.title}</span>
               <span
-                className={`px-2 py-0.5 rounded text-[10px] font-mono font-black border ${
+                className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-black border ${
                   assignedRole === 'DEFENDER'
-                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50'
-                    : 'bg-red-500/20 text-red-300 border-red-400/50'
+                    ? 'bg-emerald-950/70 text-emerald-300 border-emerald-500/40'
+                    : 'bg-red-950/70 text-red-300 border-red-500/40'
                 }`}
               >
-                RANDOM ROLE: {assignedRole === 'DEFENDER' ? 'DEFENDER (AIR SHIELD)' : 'ATTACKER (OFFENSIVE RAID)'}
+                ROLE: {assignedRole} (RANDOM)
+              </span>
+              <span className="px-2 py-0.5 rounded-md bg-zinc-900 border border-white/10 text-[10px] font-mono text-amber-300">
+                WX: {activeLevel.weather} {activeLevel.ecmLevel > 0 ? `• ECM ${(activeLevel.ecmLevel * 100).toFixed(0)}%` : ''}
               </span>
             </div>
-            <h2 className="text-base font-extrabold text-white">
-              {activeLevel.title} — {activeLevel.airbaseName}
-            </h2>
+            <div className="text-[11px] font-mono text-zinc-400 mt-0.5">
+              {assignedRole === 'DEFENDER' ? activeLevel.tacticalBrief : activeLevel.attackerBrief}
+            </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="px-3 py-1.5 rounded-xl bg-black/60 border border-[#c8a96a]/35">
-            <div className="text-[9px] font-mono text-zinc-400 uppercase">Store Budget</div>
-            <div className="text-sm font-black font-mono text-[#d4bc89]">${budgetLeft}M</div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="px-3.5 py-1.5 rounded-xl bg-black/60 border border-[#c8a96a]/40 text-right">
+            <div className="text-[9px] font-mono text-[#c8a96a]">BUDGET LEFT</div>
+            <div className="text-base font-black text-[#d4bc89] font-mono">${budgetLeft}M</div>
           </div>
 
           {battlePhase === 'PREP' && (
@@ -1298,36 +1439,38 @@ export default function Campaign100Page() {
               <button
                 type="button"
                 onClick={handleAutoOutfitForce}
-                className="px-3 py-2 rounded-xl bg-[#181a1f] hover:bg-[#22252b] border border-[#c8a96a]/35 text-xs font-mono text-[#d4bc89] cursor-pointer"
+                className="px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-[#c8a96a]/40 text-xs font-mono font-bold text-[#d4bc89] cursor-pointer"
               >
-                AUTO-BUY LOADOUT
+                AUTO-DEPLOY
               </button>
               <button
                 type="button"
-                onClick={handleStartBattle}
                 disabled={
                   assignedRole === 'DEFENDER'
                     ? deployedBatteries.length === 0
                     : queuedOffense.length === 0
                 }
-                className="px-5 py-2.5 rounded-xl bg-gradient-to-b from-[#a32020] to-[#7c1616] hover:from-[#b92828] hover:to-[#901c1c] border border-red-400/35 disabled:opacity-40 text-white font-mono text-xs font-extrabold tracking-wider uppercase cursor-pointer"
+                onClick={handleStartBattle}
+                className={`px-4 py-2 rounded-xl text-xs font-mono font-black tracking-wider border transition cursor-pointer ${
+                  (assignedRole === 'DEFENDER' ? deployedBatteries.length : queuedOffense.length) === 0
+                    ? 'bg-zinc-900 border-white/10 text-zinc-500 cursor-not-allowed'
+                    : 'bg-gradient-to-b from-[#a32020] to-[#7c1616] hover:from-[#b92828] hover:to-[#901c1c] border-red-400/40 text-white shadow-lg shadow-red-950/60'
+                }`}
               >
-                {assignedRole === 'DEFENDER' ? 'ENGAGE DEFENSE' : 'LAUNCH STRIKE'}
+                ▶ LAUNCH ENGAGEMENT
               </button>
             </>
           )}
 
           {battlePhase === 'RUNNING' && (
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1 bg-zinc-950 border border-white/15 rounded-xl p-1">
               {([1, 2, 4] as const).map((sp) => (
                 <button
                   key={sp}
                   type="button"
                   onClick={() => setSpeedMult(sp)}
-                  className={`px-2.5 py-1.5 rounded-lg font-mono text-xs cursor-pointer border ${
-                    speedMult === sp
-                      ? 'bg-[#c8a96a] text-[#0b0c0e] border-[#d4bc89] font-bold'
-                      : 'bg-[#181a1f] text-zinc-300 border-white/10'
+                  className={`px-2.5 py-1 rounded-lg text-xs font-mono font-bold cursor-pointer ${
+                    speedMult === sp ? 'bg-[#c8a96a] text-black' : 'text-zinc-400 hover:text-white'
                   }`}
                 >
                   {sp}x
@@ -1338,237 +1481,450 @@ export default function Campaign100Page() {
         </div>
       </div>
 
-      {/* Main Split: Left Equipment Store + Right 60FPS Radar Battlefield */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 flex-1">
-        {/* LEFT: REAL EQUIPMENT STORE */}
-        <div className="xl:col-span-4 rounded-2xl bg-[#121417]/95 border border-white/10 p-3.5 flex flex-col gap-3 max-h-[620px]">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-mono font-bold text-[#d4bc89] uppercase">
-              {assignedRole === 'DEFENDER'
-                ? 'Air Defence Store (76 Catalog)'
-                : 'Offensive Strike Store (139 Catalog)'}
-            </h3>
-            <button
-              type="button"
-              onClick={() => setShowAllCatalog((v) => !v)}
-              className="text-[10px] font-mono text-zinc-400 hover:text-[#d4bc89] cursor-pointer underline"
-            >
-              {showAllCatalog ? 'Affordable Only' : 'Show Full Catalog'}
-            </button>
-          </div>
-
-          {/* Search & Category Filter */}
-          <div className="space-y-2">
-            <input
-              type="text"
-              value={storeSearch}
-              onChange={(e) => setStoreSearch(e.target.value)}
-              placeholder="Search equipment..."
-              className="w-full px-3 py-1.5 rounded-lg bg-black/60 border border-white/12 text-xs text-white focus:outline-none focus:border-[#c8a96a]"
-            />
-            <div className="flex flex-wrap gap-1">
-              {(assignedRole === 'DEFENDER'
-                ? ['ALL', 'RADAR', 'SAM', 'CIWS']
-                : ['ALL', 'FIGHTER', 'CRUISE', 'DRONE', 'BALLISTIC']
-              ).map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setStoreFilter(cat)}
-                  className={`px-2 py-1 rounded text-[10px] font-mono cursor-pointer border ${
-                    storeFilter === cat
-                      ? 'bg-[#c8a96a]/20 text-[#d4bc89] border-[#c8a96a]/50'
-                      : 'bg-[#181a1f] text-zinc-400 border-white/10'
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
+      {/* MAIN WORKSPACE */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+        {/* LEFT: STORE & ACTIVE FORCE DOCTRINE PANEL */}
+        <div className="xl:col-span-4 rounded-2xl bg-[#121417]/95 border border-white/12 p-4 space-y-3 flex flex-col xl:h-[678px]">
+          <div className="flex items-center justify-between border-b border-white/10 pb-2">
+            <div>
+              <div className="text-xs font-black font-mono text-white">
+                {assignedRole === 'DEFENDER' ? 'IADS DEFENCE ARMORY' : 'OPFOR STRIKE ARMORY'}
+              </div>
+              <div className="text-[10px] font-mono text-zinc-400">
+                {armoryView === 'UNLOCKED'
+                  ? assignedRole === 'DEFENDER'
+                    ? 'Arm unlocked gear & click map corridors'
+                    : 'Unlocked munitions for this tier • Clear stages for more'
+                  : 'Upcoming upgrades unlocked every 5 levels & 10-stage bosses'}
+              </div>
+            </div>
+            <div className="flex items-center gap-1 bg-black/50 p-0.5 rounded-lg border border-white/10 shrink-0">
+              <button
+                type="button"
+                onClick={() => setArmoryView('UNLOCKED')}
+                className={`px-2 py-1 rounded text-[10px] font-mono cursor-pointer transition ${
+                  armoryView === 'UNLOCKED'
+                    ? 'bg-[#c8a96a] text-black font-bold'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                ACTIVE
+              </button>
+              <button
+                type="button"
+                onClick={() => setArmoryView('ROADMAP')}
+                className={`px-2 py-1 rounded text-[10px] font-mono cursor-pointer transition ${
+                  armoryView === 'ROADMAP'
+                    ? 'bg-red-950 text-red-200 border border-red-500/40 font-bold'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                🔒 ROADMAP
+              </button>
             </div>
           </div>
 
+          {/* ATTACKER LAUNCH CONTROLS */}
           {assignedRole === 'ATTACKER' && battlePhase === 'PREP' && (
-            <div className="p-2 rounded-xl bg-black/50 border border-white/10 space-y-1">
-              <div className="text-[10px] font-mono text-zinc-400">SELECT ATTACK VECTOR BEFORE BUYING:</div>
+            <div className="p-2.5 rounded-xl bg-black/45 border border-red-500/25 space-y-2">
+              <div className="text-[10px] font-mono text-red-300 flex items-center justify-between">
+                <span>ORIGIN: {activeLaunchOrigin?.shortName || '—'}</span>
+                <span>{Math.round(activeLaunchOrigin?.distToTargetKm || 0)} KM TO TARGET</span>
+              </div>
               <div className="grid grid-cols-3 gap-1">
-                {[
-                  { id: 0 as const, label: 'North High' },
-                  { id: 1 as const, label: 'Center Direct' },
-                  { id: 2 as const, label: 'South Low' },
-                ].map((ln) => (
+                {(['LOW_NOE', 'CRUISE', 'HIGH_LOFT'] as const).map((prof) => (
                   <button
-                    key={ln.id}
+                    key={prof}
                     type="button"
-                    onClick={() => setSelectedLane(ln.id)}
-                    className={`py-1 rounded text-[10px] font-mono cursor-pointer border ${
-                      selectedLane === ln.id
-                        ? 'bg-[#c8a96a]/20 text-[#e4cf9f] border-[#c8a96a]'
-                        : 'bg-[#181a1f] text-zinc-400 border-white/10'
+                    onClick={() => setSelectedProfile(prof)}
+                    className={`py-1 rounded text-[9px] font-mono font-bold cursor-pointer border ${
+                      selectedProfile === prof
+                        ? 'bg-amber-950/80 border-[#c8a96a] text-[#d4bc89]'
+                        : 'bg-zinc-900 border-white/10 text-zinc-400'
                     }`}
                   >
-                    {ln.label}
+                    {prof === 'LOW_NOE' ? 'LOW NOE' : prof === 'HIGH_LOFT' ? 'HI LOFT' : 'CRUISE'}
+                  </button>
+                ))}
+              </div>
+              <div className="grid grid-cols-3 gap-1">
+                {([
+                  [0, 'W1: +0s BAIT'],
+                  [5, 'W2: +5s MAIN'],
+                  [10, 'W3: +10s END'],
+                ] as const).map(([delay, label]) => (
+                  <button
+                    key={delay}
+                    type="button"
+                    onClick={() => setSelectedWaveDelay(delay)}
+                    className={`py-1 rounded text-[9px] font-mono cursor-pointer border ${
+                      selectedWaveDelay === delay
+                        ? 'bg-red-950/70 border-red-400 text-red-200 font-bold'
+                        : 'bg-zinc-900 border-white/10 text-zinc-400'
+                    }`}
+                  >
+                    {label}
                   </button>
                 ))}
               </div>
             </div>
           )}
 
-          {/* Store Catalog Scroll List */}
-          <div className="flex-1 overflow-y-auto space-y-1.5 pr-1">
-            {assignedRole === 'DEFENDER'
-              ? visibleDefenseItems.slice(0, 45).map((item) => {
-                  const canAfford = budgetLeft >= item.batteryCost;
+          {/* Category Filters & Search */}
+          <div className="space-y-2">
+            <div className="flex flex-wrap gap-1">
+              {(assignedRole === 'DEFENDER'
+                ? ['ALL', 'CIWS', 'SAM', 'RADAR']
+                : ['ALL', 'DRONE', 'CRUISE', 'FIGHTER', 'BALLISTIC']
+              ).map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setStoreFilter(cat)}
+                  className={`px-2 py-1 rounded-md text-[10px] font-mono cursor-pointer border ${
+                    storeFilter === cat
+                      ? 'bg-[#c8a96a] text-black border-[#d4bc89] font-bold'
+                      : 'bg-zinc-950 text-zinc-400 border-white/10 hover:text-white'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+            <input
+              type="text"
+              value={storeSearch}
+              onChange={(e) => setStoreSearch(e.target.value)}
+              placeholder="Search weapon or radar..."
+              className="w-full px-3 py-1.5 rounded-lg bg-black/50 border border-white/12 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-[#c8a96a]"
+            />
+          </div>
+
+          {/* Scrollable Armory Store */}
+          <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-2">
+            {assignedRole === 'DEFENDER' ? (
+              visibleDefenseItems.length === 0 ? (
+                <div className="text-center py-6 text-xs font-mono text-zinc-500">
+                  {armoryView === 'ROADMAP'
+                    ? 'All defense systems unlocked!'
+                    : 'No unlocked systems match filter. Check ROADMAP for upcoming tiers!'}
+                </div>
+              ) : (
+                visibleDefenseItems.map((item) => {
+                  const isUnlocked = item.unlockAtLevel <= unlockedTier;
+                  const canAfford =
+                    isUnlocked && budgetLeft + 0.001 >= item.batteryCost && battlePhase === 'PREP';
+                  const isArmed = armedDefenseItem?.id === item.id;
+                  const imgSrc = getEquipmentImageUrl(item.name, item.category, item.country);
                   return (
                     <div
                       key={item.id}
-                      className="p-2 rounded-xl bg-white/[0.03] border border-white/8 flex items-center justify-between gap-2"
+                      className={`p-2 rounded-xl border transition flex items-center gap-2.5 ${
+                        !isUnlocked
+                          ? 'bg-black/45 border-white/8 opacity-75'
+                          : isArmed
+                          ? 'bg-amber-950/35 border-[#c8a96a]'
+                          : 'bg-zinc-950/85 border-white/10 hover:border-white/25'
+                      }`}
                     >
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold text-white truncate">{item.name}</div>
-                        <div className="text-[10px] font-mono text-zinc-400 truncate">
-                          {item.roleType} • Rng {item.range}km • Pk {Math.round(item.accuracy * 100)}%
+                      <img
+                        src={imgSrc}
+                        alt={item.name}
+                        className={`w-11 h-11 rounded-lg object-cover border border-white/10 shrink-0 bg-zinc-900 ${
+                          !isUnlocked ? 'grayscale opacity-70' : ''
+                        }`}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-bold text-white truncate">{item.name}</span>
+                          {item.isMilestoneReward && (
+                            <span className="px-1 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-[8px] font-mono font-bold text-[#d4bc89] shrink-0">
+                              {item.unlockLabel}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[10px] font-mono text-zinc-400">
+                          {item.roleType === 'RADAR'
+                            ? `Rdr ${item.radarRange}km • +10% SAM Pk`
+                            : `${item.range}km • ${item.defaultAmmo} msls • ${Math.round(item.accuracy * 100)}% Pk`}
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        disabled={!canAfford || battlePhase !== 'PREP'}
-                        onClick={() => handleBuyDefense(item)}
-                        className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:bg-zinc-800 disabled:text-zinc-500 text-white font-mono text-[10.5px] font-bold shrink-0 cursor-pointer"
-                      >
-                        BUY ${item.batteryCost}M
-                      </button>
+                      {isUnlocked ? (
+                        <div className="flex flex-col items-end gap-1 shrink-0">
+                          <span className="text-[11px] font-mono font-bold text-[#d4bc89]">
+                            ${item.batteryCost}M
+                          </span>
+                          <div className="flex gap-1">
+                            <button
+                              type="button"
+                              disabled={!canAfford}
+                              onClick={() => setArmedDefenseItem(isArmed ? null : item)}
+                              className={`px-2 py-0.5 rounded text-[9px] font-mono font-bold border cursor-pointer ${
+                                isArmed
+                                  ? 'bg-[#c8a96a] text-black border-[#d4bc89]'
+                                  : canAfford
+                                  ? 'bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border-white/15'
+                                  : 'bg-zinc-900 text-zinc-600 border-white/5 cursor-not-allowed'
+                              }`}
+                            >
+                              {isArmed ? 'ARMED' : 'PLACE'}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={!canAfford}
+                              onClick={() => handleQuickBuyDefense(item)}
+                              className={`px-2 py-0.5 rounded text-[9px] font-mono font-bold border cursor-pointer ${
+                                canAfford
+                                  ? 'bg-emerald-950/80 hover:bg-emerald-900 border-emerald-500/45 text-emerald-300'
+                                  : 'bg-zinc-900 border-white/5 text-zinc-600 cursor-not-allowed'
+                              }`}
+                            >
+                              +BUY
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="px-2 py-1 rounded-lg bg-zinc-900 border border-white/10 text-[9px] font-mono font-bold text-amber-400 shrink-0">
+                          🔒 {item.unlockLabel}
+                        </div>
+                      )}
                     </div>
                   );
                 })
-              : visibleOffenseItems.slice(0, 50).map((item) => {
-                  const canAfford = budgetLeft >= item.cost;
-                  return (
-                    <div
-                      key={item.id}
-                      className="p-2 rounded-xl bg-white/[0.03] border border-white/8 flex items-center justify-between gap-2"
-                    >
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold text-white truncate">{item.name}</div>
-                        <div className="text-[10px] font-mono text-zinc-400 truncate">
-                          {item.type} • M{item.speed} • RCS {item.rcs}m²
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={!canAfford || battlePhase !== 'PREP'}
-                        onClick={() => handleBuyOffense(item)}
-                        className="px-2.5 py-1.5 rounded-lg bg-[#991b1b] hover:bg-[#b91c1c] disabled:bg-zinc-800 disabled:text-zinc-500 text-white font-mono text-[10.5px] font-bold shrink-0 cursor-pointer"
-                      >
-                        BUY ${item.cost}M
-                      </button>
-                    </div>
-                  );
-                })}
-          </div>
-
-          {/* Active Purchased Cart */}
-          <div className="pt-2 border-t border-white/10 space-y-1 max-h-36 overflow-y-auto">
-            <div className="text-[10px] font-mono text-zinc-400 uppercase">
-              Deployed Assets ({assignedRole === 'DEFENDER' ? deployedBatteries.length : queuedOffense.length})
-            </div>
-            {assignedRole === 'DEFENDER'
-              ? deployedBatteries.map((b) => (
+              )
+            ) : visibleOffenseItems.length === 0 ? (
+              <div className="text-center py-6 text-xs font-mono text-zinc-500">
+                {armoryView === 'ROADMAP'
+                  ? 'All strike platforms unlocked!'
+                  : 'No unlocked munitions match filter. Check 🔒 ROADMAP to preview Supersonic / Ballistic / Stealth tiers!'}
+              </div>
+            ) : (
+              visibleOffenseItems.map((item) => {
+                const isUnlocked = item.unlockAtLevel <= unlockedTier;
+                const canAfford =
+                  isUnlocked && budgetLeft + 0.001 >= item.cost && battlePhase === 'PREP';
+                const distKm = activeLaunchOrigin?.distToTargetKm || 0;
+                const outOfRange = distKm > item.maxRangeKm;
+                const imgSrc = getEquipmentImageUrl(item.name, item.type, item.country);
+                return (
                   <div
-                    key={b.uid}
-                    onClick={() => setSelectedBatteryIdToMove(b.uid)}
-                    className={`px-2 py-1 rounded-lg border text-[10px] font-mono flex items-center justify-between cursor-pointer ${
-                      selectedBatteryIdToMove === b.uid
-                        ? 'bg-[#c8a96a]/15 border-[#c8a96a]/50 text-[#e4cf9f]'
-                        : 'bg-black/40 border-white/8 text-zinc-300'
+                    key={item.id}
+                    className={`p-2 rounded-xl border transition flex items-center gap-2.5 ${
+                      !isUnlocked
+                        ? 'bg-black/45 border-white/8 opacity-75'
+                        : 'bg-zinc-950/85 border-white/10 hover:border-white/25'
                     }`}
                   >
-                    <span className="truncate">{b.item.name} (Click map to move)</span>
-                    {battlePhase === 'PREP' && (
+                    <img
+                      src={imgSrc}
+                      alt={item.name}
+                      className={`w-11 h-11 rounded-lg object-cover border border-white/10 shrink-0 bg-zinc-900 ${
+                        !isUnlocked ? 'grayscale opacity-70' : ''
+                      }`}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-bold text-white truncate">{item.name}</span>
+                        {item.isMilestoneReward && (
+                          <span className="px-1 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-[8px] font-mono font-bold text-[#d4bc89] shrink-0">
+                            {item.unlockLabel}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[10px] font-mono text-zinc-400">
+                        M{item.speed} • Rng {item.maxRangeKm}km • RCS {item.rcs}
+                      </div>
+                      {isUnlocked && outOfRange && (
+                        <div className="text-[9px] font-mono text-amber-400">
+                          Out of range from {activeLaunchOrigin?.shortName} ({Math.round(distKm)}km)
+                        </div>
+                      )}
+                    </div>
+                    {isUnlocked ? (
                       <button
                         type="button"
-                        onClick={(ev) => {
-                          ev.stopPropagation();
-                          handleRefundDefense(b.uid);
-                        }}
-                        className="text-red-400 hover:text-red-300 ml-2 shrink-0 cursor-pointer"
+                        disabled={!canAfford}
+                        onClick={() => handleBuyOffense(item)}
+                        className={`px-2.5 py-1.5 rounded-lg text-[10px] font-mono font-bold border shrink-0 cursor-pointer ${
+                          canAfford
+                            ? 'bg-red-950/75 hover:bg-red-900 border-red-500/45 text-red-200'
+                            : 'bg-zinc-900 border-white/5 text-zinc-600 cursor-not-allowed'
+                        }`}
                       >
-                        REFUND
+                        ${item.cost}M +
                       </button>
+                    ) : (
+                      <div className="px-2 py-1 rounded-lg bg-zinc-900 border border-white/10 text-[9px] font-mono font-bold text-amber-400 shrink-0">
+                        🔒 {item.unlockLabel}
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {/* Active Force Queue */}
+          <div className="border-t border-white/10 pt-2.5 h-[146px] shrink-0 overflow-y-auto space-y-1.5">
+            <div className="text-[10px] font-mono font-bold text-zinc-400 flex items-center justify-between">
+              <span>
+                {assignedRole === 'DEFENDER'
+                  ? `DEPLOYED BATTERIES (${deployedBatteries.length})`
+                  : `STRIKE PACKAGE (${queuedOffense.length})`}
+              </span>
+              {assignedRole === 'DEFENDER' && (
+                <span className="text-[9px] text-amber-300">HVU = Save Ammo vs Decoys</span>
+              )}
+            </div>
+
+            {assignedRole === 'DEFENDER' ? (
+              deployedBatteries.length === 0 ? (
+                <div className="text-[11px] font-mono text-zinc-500 py-1">
+                  Click PLACE then tap map corridors, or click +BUY.
+                </div>
+              ) : (
+                deployedBatteries.map((b) => (
+                  <div
+                    key={b.uid}
+                    onClick={() => setSelectedBatteryUid(b.uid)}
+                    className={`px-2 py-1 rounded-lg border text-[10px] font-mono flex items-center justify-between gap-1 cursor-pointer ${
+                      selectedBatteryUid === b.uid
+                        ? 'bg-amber-950/40 border-[#c8a96a]'
+                        : 'bg-black/45 border-white/10'
+                    }`}
+                  >
+                    <span className="truncate text-zinc-200">{b.item.name}</span>
+                    {battlePhase === 'PREP' && (
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {b.item.roleType !== 'RADAR' && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleToggleDoctrine(b.uid);
+                            }}
+                            className={`px-1.5 py-0.5 rounded text-[9px] font-bold border ${
+                              b.doctrine === 'HVU_ONLY'
+                                ? 'bg-amber-950/80 border-amber-500/40 text-amber-300'
+                                : 'bg-zinc-900 border-white/15 text-zinc-300'
+                            }`}
+                          >
+                            {b.doctrine === 'HVU_ONLY' ? 'HVU' : 'AUTO'}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleRefundDefense(b.uid);
+                          }}
+                          className="text-red-400 hover:text-red-300 font-bold"
+                        >
+                          ✕
+                        </button>
+                      </div>
                     )}
                   </div>
                 ))
-              : queuedOffense.map((o) => (
-                  <div
-                    key={o.uid}
-                    className="px-2 py-1 rounded-lg bg-black/40 border border-white/8 text-[10px] font-mono text-zinc-300 flex items-center justify-between"
-                  >
-                    <span className="truncate">
-                      [L{o.lane + 1}] {o.item.name}
-                    </span>
-                    {battlePhase === 'PREP' && (
-                      <button
-                        type="button"
-                        onClick={() => handleRefundOffense(o.uid)}
-                        className="text-red-400 hover:text-red-300 ml-2 shrink-0 cursor-pointer"
-                      >
-                        REFUND
-                      </button>
-                    )}
-                  </div>
-                ))}
+              )
+            ) : queuedOffense.length === 0 ? (
+              <div className="text-[11px] font-mono text-zinc-500 py-1">
+                Add drones/swarms to Wave 1 bait &amp; cruise/ballistic strikes to Wave 2.
+              </div>
+            ) : (
+              queuedOffense.map((o) => (
+                <div
+                  key={o.uid}
+                  className="px-2 py-1 rounded-lg bg-black/45 border border-white/10 text-[10px] font-mono text-zinc-300 flex items-center justify-between gap-2"
+                >
+                  <span className="truncate">
+                    [+{o.waveDelaySec}s·{o.launchName}] {o.item.name}
+                  </span>
+                  {battlePhase === 'PREP' && (
+                    <button
+                      type="button"
+                      onClick={() => handleRefundOffense(o.uid)}
+                      className="text-red-400 hover:text-red-300 font-bold cursor-pointer"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+              ))
+            )}
           </div>
         </div>
 
-        {/* RIGHT: TACTICAL BATTLEFIELD CANVAS & LIVE METRICS */}
-        <div className="xl:col-span-8 flex flex-col gap-3">
-          {/* Live Telemetry Row */}
+        {/* RIGHT: REAL GEOSPATIAL THEATER MAP & LIVE TELEMETRY */}
+        <div className="xl:col-span-8 flex flex-col gap-3 relative">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             <div className="p-3 rounded-xl bg-[#121417]/95 border border-white/10">
               <div className="text-[10px] font-mono text-zinc-400">MISSION SCORE</div>
-              <div className="text-xl font-black font-mono text-[#d4bc89]">
-                {hudStats.scorePct}%
-              </div>
+              <div className="text-xl font-black font-mono text-[#d4bc89]">{hudStats.scorePct}%</div>
             </div>
-            <div className="p-3 rounded-xl bg-zinc-950/90 border border-white/10">
+            <div className="p-3 rounded-xl bg-[#121417]/95 border border-white/10">
               <div className="text-[10px] font-mono text-zinc-400">
-                {assignedRole === 'DEFENDER' ? 'ALLIED HQ HP' : 'OPFOR HQ HP'}
+                {assignedRole === 'DEFENDER' ? `${activeLevel.airbaseName} HP` : 'TARGET BASE HP'}
               </div>
-              <div className="text-xl font-black font-mono text-emerald-400">
+              <div
+                className={`text-xl font-black font-mono ${
+                  hudStats.hqHpPct > 60
+                    ? 'text-emerald-400'
+                    : hudStats.hqHpPct > 30
+                    ? 'text-amber-400'
+                    : 'text-red-400'
+                }`}
+              >
                 {hudStats.hqHpPct}%
               </div>
             </div>
-            <div className="p-3 rounded-xl bg-zinc-950/90 border border-white/10">
+            <div className="p-3 rounded-xl bg-[#121417]/95 border border-white/10">
               <div className="text-[10px] font-mono text-zinc-400">
-                {assignedRole === 'DEFENDER' ? 'THREATS DOWN' : 'PASS GATE'}
+                {assignedRole === 'DEFENDER' ? 'THREATS DOWN' : 'PASS / STAR GATE'}
               </div>
               <div className="text-xl font-black font-mono text-white">
                 {assignedRole === 'DEFENDER'
-                  ? `${hudStats.enemyNeutralized} / ${hudStats.enemyTotal || activeLevel.aiAttackPackage.reduce((s, a) => s + a.count, 0)}`
+                  ? `${hudStats.enemyNeutralized} / ${hudStats.enemyTotal || totalIncomingEnemies}`
                   : '≥ 30% (½★)'}
               </div>
             </div>
-            <div className="p-3 rounded-xl bg-zinc-950/90 border border-white/10">
-              <div className="text-[10px] font-mono text-zinc-400">ELAPSED TIME</div>
+            <div className="p-3 rounded-xl bg-[#121417]/95 border border-white/10">
+              <div className="text-[10px] font-mono text-zinc-400">T+ CLOCK</div>
               <div className="text-xl font-black font-mono text-zinc-200">
                 {hudStats.elapsedSec.toFixed(1)}s
               </div>
             </div>
           </div>
 
-          {/* 60FPS HTML5 Radar Engagement Field */}
-          <div className="relative rounded-2xl overflow-hidden border border-[#c8a96a]/25 bg-[#0b0c0e] shadow-2xl">
-            <canvas
-              ref={canvasRef}
-              width={880}
-              height={500}
-              onClick={handleCanvasClick}
-              className="w-full h-auto block cursor-crosshair"
+          <div className="relative">
+            <CampaignRealMapView
+              level={activeLevel}
+              role={assignedRole}
+              battlePhase={battlePhase}
+              deployedBatteries={deployedBatteries}
+              selectedBatteryUid={selectedBatteryUid}
+              armedDefenseItem={armedDefenseItem}
+              queuedOffense={queuedOffense}
+              launchOrigins={launchOrigins}
+              activeLaunchOriginId={activeLaunchOriginId}
+              liveFlyers={liveFlyers}
+              liveInterceptors={liveInterceptors}
+              liveExplosions={liveExplosions}
+              liveBatteriesSnapshot={liveBatteriesSnapshot}
+              hqHpPct={hudStats.hqHpPct}
+              radioFeed={radioFeed}
+              onMapClickPlaceOrMove={handleMapClickPlaceOrMove}
+              onSelectDeployedBattery={(uid) => {
+                setArmedDefenseItem(null);
+                setSelectedBatteryUid((prev) => (prev === uid ? null : uid));
+              }}
+              onSelectLaunchOrigin={(id) => setActiveLaunchOriginId(id)}
             />
 
-            {/* DEBRIEF MODAL OVERLAY */}
+            {/* DEBRIEF OVERLAY */}
             {battlePhase === 'DEBRIEF' && debriefResult && (
-              <div className="absolute inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-                <div className="max-w-md w-full rounded-2xl bg-[#121417] border border-[#c8a96a]/40 p-6 text-center space-y-4 shadow-2xl">
+              <div className="absolute inset-0 z-[700] bg-black/80 backdrop-blur-md rounded-2xl flex items-center justify-center p-4">
+                <div className="max-w-md w-full rounded-2xl bg-[#121417] border border-[#c8a96a]/45 p-6 text-center space-y-4 shadow-2xl">
                   <div className="flex justify-center">
                     <StarRatingDisplay stars={debriefResult.stars} size="lg" />
                   </div>
@@ -1586,11 +1942,59 @@ export default function Campaign100Page() {
                     <p className="text-xs text-zinc-400">
                       {debriefResult.passed
                         ? debriefResult.newlyUnlockedLevel
-                          ? `Sector cleared! Level ${debriefResult.newlyUnlockedLevel} is now unlocked.`
-                          : 'Level cleared! Advance or optimize loadout for 5 ★.'
-                        : 'Under 30% minimum rating — Not permitted to advance to the next level. Adjust your store purchases and retry!'}
+                          ? `Sector secured! Level ${debriefResult.newlyUnlockedLevel} is unlocked.`
+                          : 'Level cleared! Optimize placement or salvo mix for 5 ★.'
+                        : 'Under 30% minimum rating — Not permitted to advance. Re-plan your corridor defense or SEAD wave and retry!'}
                     </p>
                   </div>
+
+                  <div className="grid grid-cols-3 gap-2 pt-1 text-left">
+                    <div className="p-2 rounded-lg bg-black/50 border border-white/10">
+                      <div className="text-[9px] font-mono text-zinc-500">AIRBASE HP</div>
+                      <div className="text-sm font-black font-mono text-white">
+                        {debriefResult.hqHpPct}%
+                      </div>
+                    </div>
+                    <div className="p-2 rounded-lg bg-black/50 border border-white/10">
+                      <div className="text-[9px] font-mono text-zinc-500">DOWNED</div>
+                      <div className="text-sm font-black font-mono text-white">
+                        {debriefResult.kills}/{debriefResult.totalUnits}
+                      </div>
+                    </div>
+                    <div className="p-2 rounded-lg bg-black/50 border border-white/10">
+                      <div className="text-[9px] font-mono text-zinc-500">RATING</div>
+                      <div className="text-sm font-black font-mono text-[#d4bc89]">
+                        {debriefResult.stars} ★
+                      </div>
+                    </div>
+                  </div>
+
+                  {debriefResult.passed &&
+                    (debriefResult.newDefenseUnlocks.length > 0 ||
+                      debriefResult.newOffenseUnlocks.length > 0) && (
+                      <div className="p-3 rounded-xl bg-amber-950/40 border border-[#c8a96a]/45 text-left space-y-2">
+                        <div className="text-[10px] font-mono font-bold text-[#d4bc89]">
+                          🏆 NEW ARSENAL TIER UNLOCKED (LEVEL {debriefResult.newlyUnlockedLevel})
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {[...debriefResult.newDefenseUnlocks.slice(0, 2), ...debriefResult.newOffenseUnlocks.slice(0, 2)].map(
+                            (u) => (
+                              <div
+                                key={u.id}
+                                className="flex items-center gap-1.5 p-1 rounded-lg bg-black/50 border border-white/10"
+                              >
+                                <img
+                                  src={getEquipmentImageUrl(u.name, 'category' in u ? u.category : u.type, u.country)}
+                                  alt={u.name}
+                                  className="w-6 h-6 rounded object-cover shrink-0"
+                                />
+                                <span className="text-[9px] font-mono text-white truncate">{u.name}</span>
+                              </div>
+                            )
+                          )}
+                        </div>
+                      </div>
+                    )}
 
                   <div className="flex gap-2 pt-2">
                     <button
