@@ -9,6 +9,21 @@ import { resolveSystemNarrative } from './systemNarratives';
 import ForceStructurePanel from './ForceStructurePanel';
 import ThreatCatalogPanel from './ThreatCatalogPanel';
 
+const COUNTRY_FILTER_META: { code: string; name: string; flag: string }[] = [
+  { code: 'india', name: 'India', flag: '🇮🇳' },
+  { code: 'pakistan', name: 'Pakistan', flag: '🇵🇰' },
+  { code: 'usa', name: 'USA', flag: '🇺🇸' },
+  { code: 'china', name: 'China', flag: '🇨🇳' },
+  { code: 'russia', name: 'Russia', flag: '🇷🇺' },
+  { code: 'israel', name: 'Israel', flag: '🇮🇱' },
+  { code: 'uk', name: 'UK', flag: '🇬🇧' },
+  { code: 'france', name: 'France', flag: '🇫🇷' },
+  { code: 'germany', name: 'Germany', flag: '🇩🇪' },
+  { code: 'japan', name: 'Japan', flag: '🇯🇵' },
+  { code: 'south_korea', name: 'South Korea', flag: '🇰🇷' },
+  { code: 'generic', name: 'Generic', flag: '🌐' },
+];
+
 const getCountryName = (c: string): string => {
   const mapping: Record<string, string> = {
     'india': 'India',
@@ -34,6 +49,7 @@ const getCategoryLabel = (cat: string): string => {
 export default function EncyclopediaPage() {
   const [activeTab, setActiveTab] = useState<'defenders' | 'attackers' | 'structure' | 'threats' | 'munitions'>('defenders');
   const [search, setSearch] = useState('');
+  const [selectedCountry, setSelectedCountry] = useState<string>('all');
   const [selectedItem, setSelectedItem] = useState<any | null>(null);
   const [selectedMunition, setSelectedMunition] = useState<any | null>(null);
   const [imgErrors, setImgErrors] = useState<Set<string>>(new Set());
@@ -88,6 +104,7 @@ export default function EncyclopediaPage() {
         name: sys.name,
         category: getCategoryLabel(sys.category),
         rawCategory: sys.category,
+        rawCountry: (sys.country || 'generic').toLowerCase(),
         country: getCountryName(sys.country),
         cost: `$${sys.batteryCost}M (Battery Base)`,
         description: details.description,
@@ -119,6 +136,7 @@ export default function EncyclopediaPage() {
         name: t.name,
         category: t.type,
         rawCategory: t.type,
+        rawCountry: (t.country || 'generic').toLowerCase(),
         country: getCountryName(t.country),
         cost: `$${t.cost}M (Base Unit)`,
         description: details.description,
@@ -185,23 +203,43 @@ export default function EncyclopediaPage() {
     return list;
   }, []);
 
+  const activeCatalogCountryOptions = useMemo(() => {
+    const source = activeTab === 'defenders' ? defendersList : activeTab === 'attackers' ? attackersList : [];
+    const counts = new Map<string, number>();
+    source.forEach(item => {
+      counts.set(item.rawCountry, (counts.get(item.rawCountry) || 0) + 1);
+    });
+    const knownCodes = new Set(COUNTRY_FILTER_META.map(c => c.code));
+    const options = COUNTRY_FILTER_META
+      .filter(c => (counts.get(c.code) || 0) > 0)
+      .map(c => ({ ...c, count: counts.get(c.code) || 0 }));
+    counts.forEach((count, code) => {
+      if (!knownCodes.has(code)) {
+        options.push({ code, name: getCountryName(code), flag: '🏳️', count });
+      }
+    });
+    return { total: source.length, options };
+  }, [activeTab, defendersList, attackersList]);
+
   const filteredDefenders = useMemo(() => {
     const q = search.toLowerCase();
-    return defendersList.filter(sys => 
-      sys.name.toLowerCase().includes(q) || 
-      sys.country.toLowerCase().includes(q) ||
-      sys.category.toLowerCase().includes(q)
+    return defendersList.filter(sys =>
+      (selectedCountry === 'all' || sys.rawCountry === selectedCountry) &&
+      (sys.name.toLowerCase().includes(q) ||
+        sys.country.toLowerCase().includes(q) ||
+        sys.category.toLowerCase().includes(q))
     );
-  }, [search, defendersList]);
+  }, [search, selectedCountry, defendersList]);
 
   const filteredAttackers = useMemo(() => {
     const q = search.toLowerCase();
-    return attackersList.filter(sys => 
-      sys.name.toLowerCase().includes(q) || 
-      sys.country.toLowerCase().includes(q) ||
-      sys.category.toLowerCase().includes(q)
+    return attackersList.filter(sys =>
+      (selectedCountry === 'all' || sys.rawCountry === selectedCountry) &&
+      (sys.name.toLowerCase().includes(q) ||
+        sys.country.toLowerCase().includes(q) ||
+        sys.category.toLowerCase().includes(q))
     );
-  }, [search, attackersList]);
+  }, [search, selectedCountry, attackersList]);
 
   const filteredMunitions = useMemo(() => {
     const q = search.toLowerCase();
@@ -237,6 +275,7 @@ export default function EncyclopediaPage() {
               onClick={() => {
                 setActiveTab(tab.id as any);
                 setSearch('');
+                setSelectedCountry('all');
               }}
               className={`px-3 py-1.5 text-[11px] font-mono font-bold transition-colors ${
                 activeTab === tab.id
@@ -257,8 +296,69 @@ export default function EncyclopediaPage() {
         />
       </div>
 
+      {/* COUNTRY FILTER BAR FOR DEFENDERS & ATTACKERS */}
+      {(activeTab === 'defenders' || activeTab === 'attackers') && (
+        <div className="card p-3 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[9px] font-mono text-[#64748b] uppercase tracking-[0.06em]">
+              FILTER BY NATION ({activeTab === 'defenders' ? filteredDefenders.length : filteredAttackers.length} SYSTEMS DISPLAYED)
+            </span>
+            {(selectedCountry !== 'all' || search.trim() !== '') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedCountry('all');
+                  setSearch('');
+                }}
+                className="text-[9px] font-mono font-bold text-[#94a3b8] hover:text-white uppercase tracking-wider px-2 py-0.5 border border-[rgba(148,163,184,0.2)] hover:border-[rgba(148,163,184,0.4)] transition-colors"
+              >
+                Reset Filter
+              </button>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => setSelectedCountry('all')}
+              className={`px-2.5 py-1 text-[10px] font-mono font-bold transition-colors flex items-center gap-1.5 border ${
+                selectedCountry === 'all'
+                  ? activeTab === 'attackers'
+                    ? 'bg-[#dc2626]/15 text-[#f87171] border-[#dc2626]/45'
+                    : 'bg-[#c8a96a]/15 text-[#d4bc89] border-[#c8a96a]/45'
+                  : 'bg-[#0b0c0e] text-[#64748b] border-[rgba(148,163,184,0.12)] hover:text-[#cbd5e1] hover:border-[rgba(148,163,184,0.28)]'
+              }`}
+            >
+              <span>ALL COUNTRIES</span>
+              <span className="text-[9px] opacity-80">{activeCatalogCountryOptions.total}</span>
+            </button>
+            {activeCatalogCountryOptions.options.map(c => {
+              const isSelected = selectedCountry === c.code;
+              return (
+                <button
+                  key={c.code}
+                  type="button"
+                  onClick={() => setSelectedCountry(isSelected ? 'all' : c.code)}
+                  className={`px-2.5 py-1 text-[10px] font-mono font-bold transition-colors flex items-center gap-1.5 border ${
+                    isSelected
+                      ? activeTab === 'attackers'
+                        ? 'bg-[#dc2626]/15 text-[#f87171] border-[#dc2626]/45'
+                        : 'bg-[#c8a96a]/15 text-[#d4bc89] border-[#c8a96a]/45'
+                      : 'bg-[#0b0c0e] text-[#94a3b8] border-[rgba(148,163,184,0.12)] hover:text-white hover:border-[rgba(148,163,184,0.28)]'
+                  }`}
+                >
+                  <span>{c.flag}</span>
+                  <span>{c.name.toUpperCase()}</span>
+                  <span className="text-[9px] opacity-70">{c.count}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* DEFENDERS TAB */}
       {activeTab === 'defenders' && (
+        filteredDefenders.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
           {filteredDefenders.map(sys => (
             <div
@@ -305,10 +405,23 @@ export default function EncyclopediaPage() {
             </div>
           ))}
         </div>
+        ) : (
+          <div className="card p-8 text-center text-[11px] font-mono text-[#64748b] space-y-2">
+            <div>No air defence systems match the selected nation or search filter.</div>
+            <button
+              type="button"
+              onClick={() => { setSelectedCountry('all'); setSearch(''); }}
+              className="px-3 py-1 bg-[#181a1f] text-[#d4bc89] border border-[#c8a96a]/30 text-[10px] font-bold"
+            >
+              SHOW ALL DEFENDER SYSTEMS
+            </button>
+          </div>
+        )
       )}
 
       {/* ATTACKERS TAB */}
       {activeTab === 'attackers' && (
+        filteredAttackers.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
           {filteredAttackers.map(sys => (
             <div
@@ -355,6 +468,18 @@ export default function EncyclopediaPage() {
             </div>
           ))}
         </div>
+        ) : (
+          <div className="card p-8 text-center text-[11px] font-mono text-[#64748b] space-y-2">
+            <div>No offensive platforms or missiles match the selected nation or search filter.</div>
+            <button
+              type="button"
+              onClick={() => { setSelectedCountry('all'); setSearch(''); }}
+              className="px-3 py-1 bg-[#18181b] text-[#f87171] border border-[#dc2626]/30 text-[10px] font-bold"
+            >
+              SHOW ALL ATTACKER PLATFORMS
+            </button>
+          </div>
+        )
       )}
 
       {/* MUNITIONS TAB */}
