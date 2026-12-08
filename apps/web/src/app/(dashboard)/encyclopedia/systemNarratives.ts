@@ -183,6 +183,26 @@ const EXACT_NARRATIVES: Record<string, SystemNarrative> = {
     breakthrough:
       'Cold-launched high-acceleration dual-pulse booster carrying a dual-window infrared kinetic kill vehicle (KKV) for hit-to-kill interception.',
   },
+  'Arrow 2 ABM System': {
+    description:
+      'Upper-endoatmospheric two-stage theater anti-ballistic missile defense system jointly developed by Israel Aerospace Industries (IAI) and Boeing.',
+    history:
+      'Entered operational Israel Air Force service in 2000 as the middle/upper-tier layer of Israel’s national missile shield alongside Green Pine radar.',
+    achievements:
+      'Recorded combat interceptions against medium- and long-range ballistic missiles including exo/upper-atmospheric engagements over the Red Sea corridor.',
+    breakthrough:
+      'Dual-mode IR/active RF homing warhead with thrust-vectoring supersonic two-stage propulsion up to ~65 km ceiling.',
+  },
+  "David's Sling Battery": {
+    description:
+      'All-weather theater ballistic missile, heavy rocket, and low-RCS cruise missile defense battery co-developed by Rafael (Israel) and Raytheon (USA).',
+    history:
+      'Declared operational in 2017 to bridge the engagement gap between Iron Dome point defense and upper-tier Arrow ABM batteries.',
+    achievements:
+      'Combat-proven interceptions of heavy tactical rockets and theater ballistic missiles in live Middle East air defense operations.',
+    breakthrough:
+      'Dolphin-nosed dual-seeker Stunner hit-to-kill interceptor combining imaging infrared/EO and active RF radar seekers without an explosive warhead.',
+  },
   'PGZ-09 SPAAA Battery': {
     description:
       'Chinese twin-35mm self-propelled anti-aircraft artillery vehicle built by NORINCO (Type 09) for mobile close-range point air defense.',
@@ -418,6 +438,36 @@ const EXACT_NARRATIVES: Record<string, SystemNarrative> = {
       'Forms the modernized strike/interceptor backbone of the Pakistan Air Force alongside J-10CE.',
     breakthrough:
       'Integrates KLJ-7A AESA radar, three-axis digital FBW, HMD sight, and PL-15E long-range BVR missile carriage.',
+  },
+  'F-16C/D Block 52+ (PAF)': {
+    description:
+      'Pakistan Air Force frontline twin-seat & single-seat supersonic multi-role combat fighter optimized for precision night strike, SEAD, and BVR counter-air missions.',
+    history:
+      'Operated by PAF No. 5 Squadron (Falcons) at PAF Base Shahbaz (Jacobabad) alongside upgraded MLU Block 15 fleets at Sargodha.',
+    achievements:
+      'Carries Conformal Fuel Tanks (CFTs), Sniper ATP targeting pods, and long-range standoff precision munitions for all-weather missions.',
+    breakthrough:
+      'AN/APG-68(V)9 pulse-Doppler radar paired with AIM-120C-5 AMRAAM, AGM-88 HARM, and H-4 SOW standoff strike integration.',
+  },
+  'Fateh-3': {
+    description:
+      'Pakistan Army Rocket Force Command (ARFC) supersonic ramjet-propelled land-attack & anti-ship tactical cruise missile with up to 450 km extended reach.',
+    history:
+      'Unveiled in Pakistan’s Fatah strike family alongside heavy Chinese HD-1 ramjet missile architecture on twin-canister 8x8 TEL trucks.',
+    achievements:
+      'Delivers Mach 3.5+ low-altitude terrain-hugging precision strikes against high-value fortified military infrastructure and AD hubs.',
+    breakthrough:
+      'Solid-fuel booster coupled cleanly with a solid-fuel ramjet sustainer sustaining supersonic sea/land skimming velocity.',
+  },
+  'Fateh-4': {
+    description:
+      'Indigenous Pakistani long-range ground-launched land-attack cruise missile (GLCM) engineered by NESCOM / GIDS with 750 km strike range.',
+    history:
+      'Inducted into the Pakistan Army Rocket Force Command (ARFC) from 2025 to extend standoff precision subsonic coverage deep inland.',
+    achievements:
+      'Designed to hug terrain contours as low as 50–60 meters above ground, minimizing early radar horizon detection.',
+    breakthrough:
+      'Miniature turbojet propulsion paired with INS/GNSS and DSMAC digital scene-matching optical terminal seeker (<5m CEP).',
   },
   'F-16C/D Fighting Falcon (USA)': {
     description:

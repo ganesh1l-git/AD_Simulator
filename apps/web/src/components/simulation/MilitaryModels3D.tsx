@@ -273,8 +273,8 @@ export function S400LauncherModel({
   const bodyHex = isDestroyed
     ? '#27272a'
     : color === '#3b82f6' || color === '#0ea5e9'
-    ? '#4a5538'
-    : color;
+      ? '#4a5538'
+      : color;
 
   const cabGeo = useMemo(() => {
     const shape = new THREE.Shape();
@@ -825,12 +825,12 @@ function getOrCreateVariantGeos(variant: FighterVariant): CachedVariantGeos {
     intakeL: spec.intakes.isVentralChin
       ? null
       : createIntakeLoftGeometry({
-          sideSign: -1,
-          width: spec.intakes.width,
-          height: spec.intakes.height,
-          length: spec.intakes.length,
-          caretSweep: spec.intakes.caretSweep,
-        }),
+        sideSign: -1,
+        width: spec.intakes.width,
+        height: spec.intakes.height,
+        length: spec.intakes.length,
+        caretSweep: spec.intakes.caretSweep,
+      }),
   };
 
   variantGeoCache.set(variant, built);
@@ -856,7 +856,7 @@ export function FighterJetModel({
 
   const cleanColor =
     color &&
-    !/^(#38bdf8|#3b82f6|#0a84ff|#0284c7|#00f0ff|#60a5fa|#94a3b8|#71717a)$/i.test(color)
+      !/^(#38bdf8|#3b82f6|#0a84ff|#0284c7|#00f0ff|#60a5fa|#94a3b8|#71717a)$/i.test(color)
       ? color
       : spec.defaultBaseHex;
   const bodyHex = isReturning ? '#3f3f46' : cleanColor;
@@ -1287,43 +1287,43 @@ export function CombatDroneModel({
     const fuselage = createLoftedFuselageGeometry(
       isDelta
         ? [
-            { z: -0.78, yCenter: 0.0, rx: 0.16, ryTop: 0.085, ryBot: 0.055, superExp: 2.1 },
-            { z: -0.1, yCenter: 0.01, rx: 0.22, ryTop: 0.11, ryBot: 0.06, superExp: 2.0, chineSharpness: 1.3 },
-            { z: 0.55, yCenter: 0.0, rx: 0.11, ryTop: 0.07, ryBot: 0.04, superExp: 1.9 },
-            { z: 0.98, yCenter: -0.01, rx: 0.025, ryTop: 0.025, ryBot: 0.025, superExp: 1.8 },
-          ]
+          { z: -0.78, yCenter: 0.0, rx: 0.16, ryTop: 0.085, ryBot: 0.055, superExp: 2.1 },
+          { z: -0.1, yCenter: 0.01, rx: 0.22, ryTop: 0.11, ryBot: 0.06, superExp: 2.0, chineSharpness: 1.3 },
+          { z: 0.55, yCenter: 0.0, rx: 0.11, ryTop: 0.07, ryBot: 0.04, superExp: 1.9 },
+          { z: 0.98, yCenter: -0.01, rx: 0.025, ryTop: 0.025, ryBot: 0.025, superExp: 1.8 },
+        ]
         : [
-            { z: -0.92, yCenter: 0.02, rx: 0.11, ryTop: 0.08, ryBot: 0.06, superExp: 2.3 },
-            { z: -0.25, yCenter: 0.03, rx: 0.24, ryTop: 0.13, ryBot: 0.08, superExp: 2.4, chineSharpness: 0.7 },
-            { z: 0.42, yCenter: 0.04, rx: 0.2, ryTop: 0.14, ryBot: 0.08, superExp: 2.2, chineSharpness: 0.5 },
-            { z: 0.92, yCenter: -0.02, rx: 0.04, ryTop: 0.04, ryBot: 0.04, superExp: 2.0 },
-          ],
+          { z: -0.92, yCenter: 0.02, rx: 0.11, ryTop: 0.08, ryBot: 0.06, superExp: 2.3 },
+          { z: -0.25, yCenter: 0.03, rx: 0.24, ryTop: 0.13, ryBot: 0.08, superExp: 2.4, chineSharpness: 0.7 },
+          { z: 0.42, yCenter: 0.04, rx: 0.2, ryTop: 0.14, ryBot: 0.08, superExp: 2.2, chineSharpness: 0.5 },
+          { z: 0.92, yCenter: -0.02, rx: 0.04, ryTop: 0.04, ryBot: 0.04, superExp: 2.0 },
+        ],
       32,
       2
     );
     const wingR = createSweptWingGeometry(
       isDelta
         ? [
-            { x: 0.14, y: 0.0, zFront: 0.65, zBack: -0.76, thicknessRatio: 0.045, camber: 0.01 },
-            { x: 0.96, y: 0.01, zFront: -0.35, zBack: -0.76, thicknessRatio: 0.035, camber: 0.005 },
-          ]
+          { x: 0.14, y: 0.0, zFront: 0.65, zBack: -0.76, thicknessRatio: 0.045, camber: 0.01 },
+          { x: 0.96, y: 0.01, zFront: -0.35, zBack: -0.76, thicknessRatio: 0.035, camber: 0.005 },
+        ]
         : [
-            { x: 0.18, y: 0.02, zFront: 0.28, zBack: -0.42, thicknessRatio: 0.06, camber: 0.015 },
-            { x: 1.38, y: 0.04, zFront: -0.35, zBack: -0.62, thicknessRatio: 0.045, camber: 0.01 },
-          ],
+          { x: 0.18, y: 0.02, zFront: 0.28, zBack: -0.42, thicknessRatio: 0.06, camber: 0.015 },
+          { x: 1.38, y: 0.04, zFront: -0.35, zBack: -0.62, thicknessRatio: 0.045, camber: 0.01 },
+        ],
       false,
       16
     );
     const wingL = createSweptWingGeometry(
       isDelta
         ? [
-            { x: 0.14, y: 0.0, zFront: 0.65, zBack: -0.76, thicknessRatio: 0.045, camber: 0.01 },
-            { x: 0.96, y: 0.01, zFront: -0.35, zBack: -0.76, thicknessRatio: 0.035, camber: 0.005 },
-          ]
+          { x: 0.14, y: 0.0, zFront: 0.65, zBack: -0.76, thicknessRatio: 0.045, camber: 0.01 },
+          { x: 0.96, y: 0.01, zFront: -0.35, zBack: -0.76, thicknessRatio: 0.035, camber: 0.005 },
+        ]
         : [
-            { x: 0.18, y: 0.02, zFront: 0.28, zBack: -0.42, thicknessRatio: 0.06, camber: 0.015 },
-            { x: 1.38, y: 0.04, zFront: -0.35, zBack: -0.62, thicknessRatio: 0.045, camber: 0.01 },
-          ],
+          { x: 0.18, y: 0.02, zFront: 0.28, zBack: -0.42, thicknessRatio: 0.06, camber: 0.015 },
+          { x: 1.38, y: 0.04, zFront: -0.35, zBack: -0.62, thicknessRatio: 0.045, camber: 0.01 },
+        ],
       true,
       16
     );
@@ -1661,8 +1661,8 @@ export function AirDefenceLauncherModel({
   const darkSteel = isDestroyed ? '#1c1917' : '#27272a';
   const tubeAccent = isDestroyed ? '#7f1d1d' : color === '#38bdf8' || color === '#0ea5e9' ? '#22c55e' : color;
 
-  // 1) Akash / SA-6 Tracked Triple-Rail SAM Launcher
-  if (n.includes('AKASH') || n.includes('TRISHUL') || n.includes('KUB') || n.includes('BUK')) {
+  // 1) Akash (Legacy Triple-Rail) / SA-6 Tracked SAM Launcher
+  if ((n.includes('AKASH') && !n.includes('AKASH-NG')) || n.includes('TRISHUL') || n.includes('KUB') || n.includes('BUK')) {
     return (
       <group>
         {/* Tracked Armored Carrier Hull */}
@@ -1738,14 +1738,19 @@ export function AirDefenceLauncherModel({
     );
   }
 
-  // 2) Pantsir / L-70 / Tunguska SPAAG Gun-Missile Turret
+  // 2) Pantsir / L-70 / Tunguska / PGZ SPAAG Gun-Missile Turret & VSHORAD Teams
   if (
     n.includes('PANTSIR') ||
     n.includes('SHORAD') ||
     n.includes('L-70') ||
     n.includes('ZSU') ||
+    n.includes('PGZ') ||
+    n.includes('SKYRANGER') ||
     n.includes('TUNGUSKA') ||
     n.includes('IGLA') ||
+    n.includes('ANZA') ||
+    n.includes('STINGER') ||
+    n.includes('MISTRAL') ||
     n.includes('VSHORAD')
   ) {
     return (
@@ -1815,14 +1820,24 @@ export function AirDefenceLauncherModel({
     );
   }
 
-  // 3) Barak-8 / MRSAM / QRSAM / Patriot / Iron Dome / THAAD 8-Cell Rectangular VLS Launcher
+  // 3) Modern Chamfered Rectangular VLS / Canister Bank Launchers (Barak-8, Akash-NG, Patriot, THAAD, Aster 30, David's Sling, Arrow 2, HQ-16)
   if (
     n.includes('BARAK') ||
     n.includes('MRSAM') ||
     n.includes('QRSAM') ||
+    n.includes('AKASH-NG') ||
     n.includes('IRON DOME') ||
+    n.includes('DAVID') ||
+    n.includes('STUNNER') ||
+    n.includes('ARROW 2') ||
+    n.includes('ASTER') ||
+    n.includes('SAMP') ||
     n.includes('PATRIOT') ||
     n.includes('THAAD') ||
+    n.includes('HQ-16') ||
+    n.includes('FM-90') ||
+    n.includes('LY-80') ||
+    n.includes('SPADA') ||
     n.includes('IRIS') ||
     n.includes('NASAMS') ||
     n.includes('SPYDER') ||

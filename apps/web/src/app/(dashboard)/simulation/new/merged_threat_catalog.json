@@ -9459,5 +9459,142 @@
     "cost": 20,
     "color": "#00b4d8",
     "country": "india"
+  },
+  {
+    "id": "pakistan_f16_blk52",
+    "name": "F-16C/D Block 52+ (PAF)",
+    "type": "FIGHTER",
+    "speed": 2.05,
+    "altitude": 15240,
+    "rcs": 1.2,
+    "threatScore": 76,
+    "cost": 52,
+    "color": "#ef4444",
+    "country": "pakistan",
+    "maxSlots": 8,
+    "weaponsCatalog": [
+      {
+        "name": "AIM-120C-5 AMRAAM",
+        "type": "CRUISE",
+        "speed": 4,
+        "range": 105,
+        "rcs": 0.05,
+        "altitude": 100,
+        "cost": 1.2,
+        "maxQty": 4,
+        "weightSlots": 1,
+        "set": 2,
+        "accuracy": 0.85
+      },
+      {
+        "name": "AIM-9M Sidewinder",
+        "type": "CRUISE",
+        "speed": 2.5,
+        "range": 18,
+        "rcs": 0.03,
+        "altitude": 100,
+        "cost": 0.3,
+        "maxQty": 2,
+        "weightSlots": 1,
+        "set": 2,
+        "accuracy": 0.88
+      },
+      {
+        "name": "AGM-88 HARM",
+        "type": "CRUISE",
+        "speed": 2,
+        "range": 150,
+        "rcs": 0.08,
+        "altitude": 50,
+        "cost": 0.8,
+        "maxQty": 4,
+        "weightSlots": 1,
+        "set": 1
+      },
+      {
+        "name": "AGM-154 JSOW",
+        "type": "GLIDE_BOMB",
+        "speed": 0.9,
+        "range": 130,
+        "rcs": 0.05,
+        "altitude": 100,
+        "cost": 0.8,
+        "maxQty": 4,
+        "weightSlots": 1,
+        "set": 1
+      },
+      {
+        "name": "AGM-65 Maverick",
+        "type": "CRUISE",
+        "speed": 0.9,
+        "range": 22,
+        "rcs": 0.05,
+        "altitude": 100,
+        "cost": 0.3,
+        "maxQty": 4,
+        "weightSlots": 1,
+        "set": 1
+      },
+      {
+        "name": "H-4 SOW",
+        "type": "GLIDE_BOMB",
+        "speed": 0.85,
+        "range": 120,
+        "rcs": 0.07,
+        "altitude": 100,
+        "cost": 0.8,
+        "maxQty": 4,
+        "weightSlots": 1,
+        "set": 1
+      },
+      {
+        "name": "JDAM GPS Guided Bombs",
+        "type": "GLIDE_BOMB",
+        "speed": 0.9,
+        "range": 28,
+        "rcs": 0.12,
+        "altitude": 150,
+        "cost": 0.25,
+        "maxQty": 6,
+        "weightSlots": 1,
+        "set": 1
+      },
+      {
+        "name": "GBU-39 SDB",
+        "type": "GLIDE_BOMB",
+        "speed": 0.9,
+        "range": 110,
+        "rcs": 0.02,
+        "altitude": 150,
+        "cost": 0.2,
+        "maxQty": 6,
+        "weightSlots": 1,
+        "set": 1
+      }
+    ]
+  },
+  {
+    "id": "pakistan_fateh3",
+    "name": "Fateh-3",
+    "type": "TACTICAL_MISSILE",
+    "speed": 3.5,
+    "altitude": 100,
+    "rcs": 0.12,
+    "threatScore": 85,
+    "cost": 1.5,
+    "color": "#ef4444",
+    "country": "pakistan"
+  },
+  {
+    "id": "pakistan_fateh4",
+    "name": "Fateh-4",
+    "type": "CRUISE",
+    "speed": 0.78,
+    "altitude": 60,
+    "rcs": 0.04,
+    "threatScore": 87,
+    "cost": 1.8,
+    "color": "#ef4444",
+    "country": "pakistan"
   }
 ]

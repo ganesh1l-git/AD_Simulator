@@ -216,18 +216,6 @@ export const SYSTEM_THREAT_MULTIPLIERS: Record<string, Record<string, number>> =
     TACTICAL_MISSILE: 0.00,
     HYPERSONIC: 0.00,
   },
-  'HQ-9P': {
-    BALLISTIC_MISSILE: 0.40,
-    CRUISE_MISSILE: 0.85,
-    UAV: 0.90,
-    DRONE_SWARM: 0.65,
-    FIGHTER_AIRCRAFT: 0.95,
-    BOMBER_AIRCRAFT: 0.95,
-    ATTACK_HELICOPTER: 0.90,
-    LOITERING_MUNITION: 0.85,
-    TACTICAL_MISSILE: 0.75,
-    HYPERSONIC: 0.05,
-  },
   'LY-80': {
     BALLISTIC_MISSILE: 0.10,
     CRUISE_MISSILE: 0.80,
@@ -311,18 +299,6 @@ export const SYSTEM_THREAT_MULTIPLIERS: Record<string, Record<string, number>> =
     LOITERING_MUNITION: 0.90,
     TACTICAL_MISSILE: 0.10,
     HYPERSONIC: 0.00,
-  },
-  'HQ-19': {
-    BALLISTIC_MISSILE: 0.95,
-    CRUISE_MISSILE: 0.00,
-    UAV: 0.00,
-    DRONE_SWARM: 0.00,
-    FIGHTER_AIRCRAFT: 0.10,
-    BOMBER_AIRCRAFT: 0.15,
-    ATTACK_HELICOPTER: 0.00,
-    LOITERING_MUNITION: 0.00,
-    TACTICAL_MISSILE: 0.80,
-    HYPERSONIC: 0.80,
   },
   'LD-2000': {
     BALLISTIC_MISSILE: 0.00,
@@ -433,7 +409,7 @@ export const SYSTEM_THREAT_MULTIPLIERS: Record<string, Record<string, number>> =
     HYPERSONIC: 0.05,
   },
   'Arrow 3': {
-    BALLISTIC_MISSILE: 0.97,
+    BALLISTIC_MISSILE: 0.96,
     CRUISE_MISSILE: 0.00,
     UAV: 0.00,
     DRONE_SWARM: 0.00,
@@ -442,7 +418,79 @@ export const SYSTEM_THREAT_MULTIPLIERS: Record<string, Record<string, number>> =
     ATTACK_HELICOPTER: 0.00,
     LOITERING_MUNITION: 0.00,
     TACTICAL_MISSILE: 0.88,
-    HYPERSONIC: 0.88,
+    HYPERSONIC: 0.84,
+  },
+  'Arrow 2': {
+    BALLISTIC_MISSILE: 0.92, // Upper-endoatmospheric IAI/Boeing theater ABM
+    CRUISE_MISSILE: 0.45,
+    UAV: 0.25,
+    DRONE_SWARM: 0.15,
+    FIGHTER_AIRCRAFT: 0.65,
+    BOMBER_AIRCRAFT: 0.70,
+    ATTACK_HELICOPTER: 0.25,
+    LOITERING_MUNITION: 0.20,
+    TACTICAL_MISSILE: 0.90,
+    HYPERSONIC: 0.65,
+  },
+  "David's Sling": {
+    BALLISTIC_MISSILE: 0.89, // Stunner dual-seeker hit-to-kill SRBM/MRBM & cruise interceptor
+    CRUISE_MISSILE: 0.96,
+    UAV: 0.94,
+    DRONE_SWARM: 0.78,
+    FIGHTER_AIRCRAFT: 0.96,
+    BOMBER_AIRCRAFT: 0.96,
+    ATTACK_HELICOPTER: 0.92,
+    LOITERING_MUNITION: 0.90,
+    TACTICAL_MISSILE: 0.95,
+    HYPERSONIC: 0.48,
+  },
+  'THAAD': {
+    BALLISTIC_MISSILE: 0.95, // Hit-to-kill high-altitude terminal ABM (real-world test record >90%)
+    CRUISE_MISSILE: 0.10,
+    UAV: 0.00,
+    DRONE_SWARM: 0.00,
+    FIGHTER_AIRCRAFT: 0.15,
+    BOMBER_AIRCRAFT: 0.15,
+    ATTACK_HELICOPTER: 0.00,
+    LOITERING_MUNITION: 0.00,
+    TACTICAL_MISSILE: 0.92,
+    HYPERSONIC: 0.78,
+  },
+  'S-500': {
+    BALLISTIC_MISSILE: 0.96, // 77N6-N kinetic upper-tier ABM / ASAT / hypersonic interceptor
+    CRUISE_MISSILE: 0.92,
+    UAV: 0.85,
+    DRONE_SWARM: 0.60,
+    FIGHTER_AIRCRAFT: 0.96,
+    BOMBER_AIRCRAFT: 0.98,
+    ATTACK_HELICOPTER: 0.90,
+    LOITERING_MUNITION: 0.80,
+    TACTICAL_MISSILE: 0.95,
+    HYPERSONIC: 0.85,
+  },
+  'HQ-19': {
+    BALLISTIC_MISSILE: 0.94, // Upper-tier kinetic kill vehicle (THAAD-class)
+    CRUISE_MISSILE: 0.15,
+    UAV: 0.00,
+    DRONE_SWARM: 0.00,
+    FIGHTER_AIRCRAFT: 0.15,
+    BOMBER_AIRCRAFT: 0.15,
+    ATTACK_HELICOPTER: 0.00,
+    LOITERING_MUNITION: 0.00,
+    TACTICAL_MISSILE: 0.90,
+    HYPERSONIC: 0.78,
+  },
+  'Aster 30': {
+    BALLISTIC_MISSILE: 0.86, // SAMP/T Block 1 / 1NT combat-proven TBM & ASBM interceptor
+    CRUISE_MISSILE: 0.94,
+    UAV: 0.92,
+    DRONE_SWARM: 0.78,
+    FIGHTER_AIRCRAFT: 0.96,
+    BOMBER_AIRCRAFT: 0.96,
+    ATTACK_HELICOPTER: 0.92,
+    LOITERING_MUNITION: 0.90,
+    TACTICAL_MISSILE: 0.90,
+    HYPERSONIC: 0.45,
   },
   'Mantis': {
     BALLISTIC_MISSILE: 0.00,
@@ -507,16 +555,40 @@ export const SYSTEM_THREAT_MULTIPLIERS: Record<string, Record<string, number>> =
   },
   // ---- China ----
   'HQ-9C': {
-    BALLISTIC_MISSILE: 0.50,
-    CRUISE_MISSILE: 0.90,
+    BALLISTIC_MISSILE: 0.84, // Upgraded dual-pulse active homing TBM/LRAD interceptor
+    CRUISE_MISSILE: 0.92,
     UAV: 0.92,
     DRONE_SWARM: 0.68,
     FIGHTER_AIRCRAFT: 0.97,
     BOMBER_AIRCRAFT: 0.97,
     ATTACK_HELICOPTER: 0.92,
     LOITERING_MUNITION: 0.86,
-    TACTICAL_MISSILE: 0.80,
-    HYPERSONIC: 0.10,
+    TACTICAL_MISSILE: 0.86,
+    HYPERSONIC: 0.42,
+  },
+  'HQ-9B': {
+    BALLISTIC_MISSILE: 0.72,
+    CRUISE_MISSILE: 0.90,
+    UAV: 0.90,
+    DRONE_SWARM: 0.65,
+    FIGHTER_AIRCRAFT: 0.96,
+    BOMBER_AIRCRAFT: 0.96,
+    ATTACK_HELICOPTER: 0.90,
+    LOITERING_MUNITION: 0.85,
+    TACTICAL_MISSILE: 0.82,
+    HYPERSONIC: 0.30,
+  },
+  'HQ-9P': {
+    BALLISTIC_MISSILE: 0.58,
+    CRUISE_MISSILE: 0.88,
+    UAV: 0.90,
+    DRONE_SWARM: 0.65,
+    FIGHTER_AIRCRAFT: 0.95,
+    BOMBER_AIRCRAFT: 0.95,
+    ATTACK_HELICOPTER: 0.90,
+    LOITERING_MUNITION: 0.82,
+    TACTICAL_MISSILE: 0.78,
+    HYPERSONIC: 0.20,
   },
   'HQ-11': {
     BALLISTIC_MISSILE: 0.00,
@@ -544,16 +616,16 @@ export const SYSTEM_THREAT_MULTIPLIERS: Record<string, Record<string, number>> =
   },
   // ---- USA ----
   'Patriot PAC-3': {
-    BALLISTIC_MISSILE: 0.85,
-    CRUISE_MISSILE: 0.92,
+    BALLISTIC_MISSILE: 0.91, // PAC-3 MSE hit-to-kill theater ABM & Kinzhal/hypersonic intercepts
+    CRUISE_MISSILE: 0.94,
     UAV: 0.90,
     DRONE_SWARM: 0.72,
     FIGHTER_AIRCRAFT: 0.95,
     BOMBER_AIRCRAFT: 0.95,
     ATTACK_HELICOPTER: 0.90,
     LOITERING_MUNITION: 0.85,
-    TACTICAL_MISSILE: 0.90,
-    HYPERSONIC: 0.45,
+    TACTICAL_MISSILE: 0.92,
+    HYPERSONIC: 0.58,
   },
   'NASAMS 3': {
     BALLISTIC_MISSILE: 0.00,
@@ -622,9 +694,19 @@ export const SYSTEM_THREAT_MULTIPLIERS: Record<string, Record<string, number>> =
 
 export function findSystemKey(systemName: string): string | undefined {
   const name = systemName.toLowerCase();
-  // S-400 / S-300 must be checked before generic 's-3' check
+  // S-500 / S-400 / S-300 must be checked before generic patterns
+  if (name.includes('s-500') || name.includes('s500') || name.includes('prometey')) return 'S-500';
   if (name.includes('s-400') || name.includes('s400')) return 'S-400';
   if (name.includes('s-300pmu2') || name.includes('s300pmu2') || name.includes('favorit')) return 'S-300PMU2';
+  if (name.includes('thaad')) return 'THAAD';
+  if (name.includes('arrow-2') || name.includes('arrow 2')) return 'Arrow 2';
+  if (name.includes('arrow-3') || name.includes('arrow 3')) return 'Arrow 3';
+  if (name.includes('david') || name.includes('stunner')) return "David's Sling";
+  if (name.includes('aster 30') || name.includes('samp/t') || name.includes('samp-t')) return 'Aster 30';
+  if (name.includes('hq-19') || name.includes('hq19')) return 'HQ-19';
+  if (name.includes('hq-9c') || name.includes('hq9c') || name.includes('hhq-9c')) return 'HQ-9C';
+  if (name.includes('hq-9b') || name.includes('hq9b')) return 'HQ-9B';
+  if (name.includes('hq-9p') || name.includes('hq9p')) return 'HQ-9P';
   if (name.includes('barak 8 er') || name.includes('barak-8 er')) return 'Barak 8 ER';
   if (name.includes('barak-8') || name.includes('barak 8') || name.includes('mrsam')) return 'Barak 8';
   if (name.includes('spyder') || name.includes('syder')) return 'SPYDER';
@@ -678,7 +760,7 @@ export function findSystemKey(systemName: string): string | undefined {
 export function getMissileThreatMultiplier(missileName: string, threatType: string): number | undefined {
   const name = missileName.toLowerCase();
   const type = threatType.toUpperCase();
-  
+
   let normalizedType = type;
   if (type.startsWith('BALLISTIC')) normalizedType = 'BALLISTIC';
   else if (type.startsWith('CRUISE')) normalizedType = 'CRUISE';
@@ -689,7 +771,7 @@ export function getMissileThreatMultiplier(missileName: string, threatType: stri
   else if (type.startsWith('HYPERSONIC')) normalizedType = 'HYPERSONIC';
   else if (type.startsWith('GLIDE') || type.includes('GLIDE')) normalizedType = 'GLIDE_BOMB';
   else if (type.startsWith('ROCKET') || type.startsWith('TACTICAL') || type.startsWith('TACTICAL_MISSILE')) normalizedType = 'ROCKET';
-  
+
   if (name.includes('40n6e')) {
     const table: Record<string, number> = { BALLISTIC: 0.92, HYPERSONIC: 0.50, FIGHTER: 0.96, UAV: 0.60, SWARM: 0.30, CRUISE: 0.65, GLIDE_BOMB: 0.40, ROCKET: 0.40 };
     return table[normalizedType] ?? 0.5;
@@ -730,9 +812,41 @@ export function getMissileThreatMultiplier(missileName: string, threatType: stri
     const table: Record<string, number> = { BALLISTIC: 0.00, HYPERSONIC: 0.00, FIGHTER: 0.82, UAV: 0.88, SWARM: 0.72, CRUISE: 0.72, GLIDE_BOMB: 0.78, ROCKET: 0.78 };
     return table[normalizedType] ?? 0.4;
   }
+  if (name.includes('hq-9c') || name.includes('hq9c') || name.includes('hhq-9c')) {
+    const table: Record<string, number> = { BALLISTIC: 0.84, HYPERSONIC: 0.42, FIGHTER: 0.97, UAV: 0.92, SWARM: 0.68, CRUISE: 0.92, GLIDE_BOMB: 0.86, ROCKET: 0.86 };
+    return table[normalizedType] ?? 0.8;
+  }
+  if (name.includes('hq-9b') || name.includes('hq9b')) {
+    const table: Record<string, number> = { BALLISTIC: 0.72, HYPERSONIC: 0.30, FIGHTER: 0.96, UAV: 0.90, SWARM: 0.65, CRUISE: 0.90, GLIDE_BOMB: 0.84, ROCKET: 0.82 };
+    return table[normalizedType] ?? 0.78;
+  }
   if (name.includes('hq-9p') || name.includes('hq9p')) {
-    const table: Record<string, number> = { BALLISTIC: 0.40, HYPERSONIC: 0.05, FIGHTER: 0.95, UAV: 0.90, SWARM: 0.65, CRUISE: 0.85, GLIDE_BOMB: 0.80, ROCKET: 0.80 };
+    const table: Record<string, number> = { BALLISTIC: 0.58, HYPERSONIC: 0.20, FIGHTER: 0.95, UAV: 0.90, SWARM: 0.65, CRUISE: 0.88, GLIDE_BOMB: 0.82, ROCKET: 0.80 };
     return table[normalizedType] ?? 0.75;
+  }
+  if (name.includes('77n6') || name.includes('s-500')) {
+    const table: Record<string, number> = { BALLISTIC: 0.96, HYPERSONIC: 0.85, FIGHTER: 0.96, UAV: 0.85, SWARM: 0.60, CRUISE: 0.92, GLIDE_BOMB: 0.85, ROCKET: 0.95 };
+    return table[normalizedType] ?? 0.85;
+  }
+  if (name.includes('thaad')) {
+    const table: Record<string, number> = { BALLISTIC: 0.95, HYPERSONIC: 0.78, FIGHTER: 0.15, UAV: 0.00, SWARM: 0.00, CRUISE: 0.10, GLIDE_BOMB: 0.10, ROCKET: 0.92 };
+    return table[normalizedType] ?? 0.2;
+  }
+  if (name.includes('pac-3') || name.includes('mse')) {
+    const table: Record<string, number> = { BALLISTIC: 0.91, HYPERSONIC: 0.58, FIGHTER: 0.95, UAV: 0.90, SWARM: 0.72, CRUISE: 0.94, GLIDE_BOMB: 0.88, ROCKET: 0.92 };
+    return table[normalizedType] ?? 0.85;
+  }
+  if (name.includes('aster 30') || name.includes('samp/t')) {
+    const table: Record<string, number> = { BALLISTIC: 0.86, HYPERSONIC: 0.45, FIGHTER: 0.96, UAV: 0.92, SWARM: 0.78, CRUISE: 0.94, GLIDE_BOMB: 0.88, ROCKET: 0.90 };
+    return table[normalizedType] ?? 0.85;
+  }
+  if (name.includes('arrow 2') || name.includes('arrow-2')) {
+    const table: Record<string, number> = { BALLISTIC: 0.92, HYPERSONIC: 0.65, FIGHTER: 0.65, UAV: 0.25, SWARM: 0.15, CRUISE: 0.45, GLIDE_BOMB: 0.45, ROCKET: 0.90 };
+    return table[normalizedType] ?? 0.5;
+  }
+  if (name.includes('stunner') || name.includes('david')) {
+    const table: Record<string, number> = { BALLISTIC: 0.89, HYPERSONIC: 0.48, FIGHTER: 0.96, UAV: 0.94, SWARM: 0.78, CRUISE: 0.96, GLIDE_BOMB: 0.92, ROCKET: 0.95 };
+    return table[normalizedType] ?? 0.85;
   }
   if (name.includes('hq-16') || name.includes('ly-80') || name.includes('ly80')) {
     const table: Record<string, number> = { BALLISTIC: 0.10, HYPERSONIC: 0.00, FIGHTER: 0.90, UAV: 0.85, SWARM: 0.55, CRUISE: 0.80, GLIDE_BOMB: 0.75, ROCKET: 0.75 };
@@ -833,11 +947,16 @@ export function calculateInterceptionProbability(params: {
     systemName.includes('S-300PMU2') ||
     systemName.includes('THAAD') ||
     systemName.includes('Arrow 3') ||
+    systemName.includes('Arrow 2') ||
+    systemName.includes("David's Sling") ||
+    systemName.includes('SAMP/T') ||
+    systemName.includes('Aster 30') ||
     systemName.includes('SM-3') ||
     systemName.includes('SM-6') ||
     systemName.includes('L-SAM') ||
     systemName.includes('HQ-19') ||
     systemName.includes('HQ-9C') ||
+    systemName.includes('HQ-9B') ||
     systemName.includes('Patriot PAC-3') ||
     systemName.includes('Cheongung-II') ||
     systemName.includes('IRIS-T SLM') ||
@@ -845,16 +964,23 @@ export function calculateInterceptionProbability(params: {
     systemName.includes('Barak 8') ||
     systemName.includes('Akash-NG')
   )) || (missileName && (
+    missileName.includes('77N6') ||
     missileName.includes('40N6') ||
     missileName.includes('48N6') ||
     missileName.includes('48N6E2') ||
     missileName.includes('9M317M') ||
-    missileName.includes('PAC-3 MSE') ||
-    missileName.includes('sm-3') ||
-    missileName.includes('sm-6') ||
-    missileName.includes('arrow-3') ||
-    missileName.includes('l-sam') ||
-    missileName.includes('hq-19') ||
+    missileName.includes('PAC-3') ||
+    missileName.includes('THAAD') ||
+    missileName.includes('Aster 30') ||
+    missileName.includes('Stunner') ||
+    missileName.includes('SM-3') ||
+    missileName.includes('SM-6') ||
+    missileName.includes('Arrow 3') ||
+    missileName.includes('Arrow 2') ||
+    missileName.includes('L-SAM') ||
+    missileName.includes('HQ-19') ||
+    missileName.includes('HHQ-9C') ||
+    missileName.includes('HQ-9B') ||
     missileName.includes('Barak-8') ||
     missileName.includes('Barak 8') ||
     missileName.includes('Akash-NG')
@@ -865,7 +991,10 @@ export function calculateInterceptionProbability(params: {
     systemName.includes('S-400') ||
     systemName.includes('S-300PMU2') ||
     systemName.includes('THAAD') ||
+    systemName.includes('David') ||
     systemName.includes('Arrow') ||
+    systemName.includes('Aster 30') ||
+    systemName.includes('HQ-9') ||
     systemName.includes('SM-3') ||
     systemName.includes('SM-6') ||
     systemName.includes('L-SAM') ||
@@ -889,6 +1018,13 @@ export function calculateInterceptionProbability(params: {
     missileName.includes('48N6') ||
     missileName.includes('48N6E2') ||
     missileName.includes('9M317M') ||
+    missileName.includes('77N6') ||
+    missileName.includes('THAAD') ||
+    missileName.includes('Stunner') ||
+    missileName.includes('Aster 30') ||
+    missileName.includes('Arrow') ||
+    missileName.includes('HHQ-9C') ||
+    missileName.includes('HQ-9') ||
     missileName.includes('9M96') ||
     missileName.includes('PAC-3 MSE') ||
     missileName.includes('AIM-120D') ||
@@ -937,21 +1073,21 @@ export function calculateInterceptionProbability(params: {
     // Advanced systems are designed to track and hit hypersonic / high-speed targets.
     speedFactor = speedRatio <= 1.5 ? 1.0
       : speedRatio <= 3.0 ? 0.95
-      : speedRatio <= 6.0 ? 0.85
-      : 0.70;
+        : speedRatio <= 6.0 ? 0.85
+          : 0.70;
   } else {
     speedFactor = speedRatio <= 0.5 ? 1.0
       : speedRatio <= 1.0 ? 0.85
-      : speedRatio <= 2.0 ? 0.6
-      : speedRatio <= 5.0 ? 0.3
-      : 0.1;
+        : speedRatio <= 2.0 ? 0.6
+          : speedRatio <= 5.0 ? 0.3
+            : 0.1;
   }
 
   // 3. Range factor: accuracy drops at extreme range
   const rangeFactor = range <= systemMaxRange * 0.7 ? 1.0
     : range <= systemMaxRange * 0.9 ? 0.92
-    : range <= systemMaxRange ? 0.85
-    : 0.1;
+      : range <= systemMaxRange ? 0.85
+        : 0.1;
 
   // 4. Target type difficulty factor / system-specific multiplier
   const typeDifficulty: Record<string, number> = {
@@ -993,13 +1129,13 @@ export function calculateInterceptionProbability(params: {
     // Advanced systems with active/AESA seekers are highly optimized for low-RCS threats.
     rcsFactor = targetRCS >= 0.1 ? 1.0
       : targetRCS >= 0.01 ? 0.90
-      : 0.80;
+        : 0.80;
   } else {
     rcsFactor = targetRCS >= 5 ? 1.0
       : targetRCS >= 1 ? 0.9
-      : targetRCS >= 0.1 ? 0.75
-      : targetRCS >= 0.01 ? 0.5
-      : 0.3;
+        : targetRCS >= 0.1 ? 0.75
+          : targetRCS >= 0.01 ? 0.5
+            : 0.3;
   }
 
   // 6. Weather & ECM

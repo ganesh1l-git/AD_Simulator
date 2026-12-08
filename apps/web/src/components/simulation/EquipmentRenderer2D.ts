@@ -630,44 +630,48 @@ export function drawExplosion(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
-  progress: number // 0 to 1
+  progress: number, // 0 to 1
+  kind: 'kinetic' | 'self_destruct' = 'kinetic'
 ) {
   ctx.save();
   ctx.translate(x, y);
 
+  const isSD = kind === 'self_destruct';
   const easeOut = 1 - Math.pow(1 - progress, 3); // Apple cubic spring ease-out
-  const maxRadius = 32;
+  const maxRadius = isSD ? 22 : 32;
   const currentRadius = maxRadius * easeOut;
   const alpha = Math.max(0, 1 - progress);
 
   // High-Mach Detonation Flash (First 25% of progress)
   if (progress < 0.25) {
     const flashAlpha = (1 - progress / 0.25) * 0.9;
-    ctx.fillStyle = `rgba(255, 255, 255, ${flashAlpha})`;
+    ctx.fillStyle = isSD ? `rgba(226, 232, 240, ${flashAlpha})` : `rgba(255, 255, 255, ${flashAlpha})`;
     ctx.beginPath();
-    ctx.arc(0, 0, 14 * (1 - progress), 0, Math.PI * 2);
+    ctx.arc(0, 0, (isSD ? 10 : 14) * (1 - progress), 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // Primary Kinetic Shockwave Ring (Clean expanding hairline)
-  ctx.strokeStyle = `rgba(255, 255, 255, ${alpha * 0.85})`;
+  // Primary Kinetic Shockwave Ring
+  ctx.strokeStyle = isSD ? `rgba(226, 232, 240, ${alpha * 0.78})` : `rgba(255, 255, 255, ${alpha * 0.85})`;
+  if (isSD) ctx.setLineDash([3, 3]);
   ctx.lineWidth = 1.5 * (1 - progress);
   ctx.beginPath();
   ctx.arc(0, 0, currentRadius * 1.3, 0, Math.PI * 2);
   ctx.stroke();
+  ctx.setLineDash([]);
 
-  // Secondary Thermal Ring (Cyan / Ionized orange plasma)
-  ctx.strokeStyle = `rgba(56, 189, 248, ${alpha * 0.6})`;
+  // Secondary Ring
+  ctx.strokeStyle = isSD ? `rgba(148, 163, 184, ${alpha * 0.55})` : `rgba(56, 189, 248, ${alpha * 0.6})`;
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.arc(0, 0, currentRadius * 0.9, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Core Plasma Glow
+  // Core Plasma / Flak Glow
   const fireGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, currentRadius);
   fireGrad.addColorStop(0, `rgba(255, 255, 255, ${alpha * 0.95})`);
-  fireGrad.addColorStop(0.25, `rgba(254, 240, 138, ${alpha * 0.8})`);
-  fireGrad.addColorStop(0.6, `rgba(244, 63, 94, ${alpha * 0.4})`);
+  fireGrad.addColorStop(0.25, isSD ? `rgba(203, 213, 225, ${alpha * 0.75})` : `rgba(254, 240, 138, ${alpha * 0.8})`);
+  fireGrad.addColorStop(0.6, isSD ? `rgba(100, 116, 139, ${alpha * 0.35})` : `rgba(244, 63, 94, ${alpha * 0.4})`);
   fireGrad.addColorStop(1, 'transparent');
 
   ctx.fillStyle = fireGrad;

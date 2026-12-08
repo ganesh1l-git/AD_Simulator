@@ -178,6 +178,7 @@ export interface Explosion3DData {
   y: number;
   alt?: number;
   progress: number;
+  kind?: 'kinetic' | 'self_destruct';
 }
 
 // -------------------------------------------------------------
@@ -734,33 +735,36 @@ function Explosion3D({
   y,
   alt = 2000,
   startTime,
+  kind = 'kinetic',
 }: {
   x: number;
   y: number;
   alt?: number;
   startTime: number;
+  kind?: 'kinetic' | 'self_destruct';
 }) {
   const [worldX, worldY, worldZ] = toWorldCoords(x, y, alt);
   const ringRef = useRef<THREE.Mesh>(null);
   const flashRef = useRef<THREE.Mesh>(null);
   const coreRef = useRef<THREE.Mesh>(null);
   const groupRef = useRef<THREE.Group>(null);
+  const isSelfDestruct = kind === 'self_destruct';
 
   useFrame(() => {
-    const progress = Math.min(1, (performance.now() - startTime) / 1200);
+    const progress = Math.min(1, (performance.now() - startTime) / (isSelfDestruct ? 950 : 1200));
     if (progress >= 1) {
       if (groupRef.current) groupRef.current.visible = false;
       return;
     }
-    const scale = 0.6 + progress * 6.5;
+    const scale = (isSelfDestruct ? 0.45 : 0.6) + progress * (isSelfDestruct ? 4.2 : 6.5);
     const opacity = Math.max(0, 1 - progress);
     if (ringRef.current) {
       ringRef.current.scale.setScalar(scale);
-      (ringRef.current.material as THREE.MeshBasicMaterial).opacity = opacity * 0.95;
+      (ringRef.current.material as THREE.MeshBasicMaterial).opacity = opacity * (isSelfDestruct ? 0.8 : 0.95);
     }
     if (flashRef.current) {
       flashRef.current.scale.setScalar(scale * 0.75);
-      (flashRef.current.material as THREE.MeshBasicMaterial).opacity = opacity * 0.9;
+      (flashRef.current.material as THREE.MeshBasicMaterial).opacity = opacity * (isSelfDestruct ? 0.6 : 0.9);
     }
     if (coreRef.current) {
       coreRef.current.scale.setScalar(scale * 0.4);
@@ -772,15 +776,15 @@ function Explosion3D({
     <group ref={groupRef} position={[worldX, worldY, worldZ]}>
       <mesh ref={ringRef} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[0.8, 1.1, 24]} />
-        <meshBasicMaterial color="#f59e0b" transparent opacity={0.95} side={THREE.DoubleSide} />
+        <meshBasicMaterial color={isSelfDestruct ? '#e2e8f0' : '#f59e0b'} transparent opacity={0.95} side={THREE.DoubleSide} />
       </mesh>
       <mesh ref={flashRef}>
         <sphereGeometry args={[0.9, 12, 12]} />
-        <meshBasicMaterial color="#ffffff" transparent opacity={0.9} />
+        <meshBasicMaterial color={isSelfDestruct ? '#cbd5e1' : '#ffffff'} transparent opacity={0.9} />
       </mesh>
       <mesh ref={coreRef}>
         <sphereGeometry args={[0.8, 12, 12]} />
-        <meshBasicMaterial color="#f97316" transparent opacity={1} />
+        <meshBasicMaterial color={isSelfDestruct ? '#94a3b8' : '#f97316'} transparent opacity={1} />
       </mesh>
     </group>
   );
@@ -791,7 +795,7 @@ function Explosion3D({
 // -------------------------------------------------------------
 function ExplosionsManager({ explosions }: { explosions: Explosion3DData[] }) {
   const [activeList, setActiveList] = useState<
-    { id: string; x: number; y: number; alt?: number; startTime: number }[]
+    { id: string; x: number; y: number; alt?: number; kind?: 'kinetic' | 'self_destruct'; startTime: number }[]
   >([]);
 
   useEffect(() => {
@@ -799,7 +803,7 @@ function ExplosionsManager({ explosions }: { explosions: Explosion3DData[] }) {
     setActiveList((prev) => {
       const stillAlive = prev.filter((e) => now - e.startTime < 1400);
       const existingIds = new Set(stillAlive.map((e) => e.id));
-      const newlyAdded: { id: string; x: number; y: number; alt?: number; startTime: number }[] = [];
+      const newlyAdded: { id: string; x: number; y: number; alt?: number; kind?: 'kinetic' | 'self_destruct'; startTime: number }[] = [];
 
       explosions.forEach((exp, idx) => {
         const id = exp.id || `exp-${exp.x}-${exp.y}-${idx}`;
@@ -809,6 +813,7 @@ function ExplosionsManager({ explosions }: { explosions: Explosion3DData[] }) {
             x: exp.x,
             y: exp.y,
             alt: exp.alt,
+            kind: exp.kind,
             startTime: now,
           });
         }
@@ -827,6 +832,7 @@ function ExplosionsManager({ explosions }: { explosions: Explosion3DData[] }) {
           x={exp.x}
           y={exp.y}
           alt={exp.alt}
+          kind={exp.kind}
           startTime={exp.startTime}
         />
       ))}

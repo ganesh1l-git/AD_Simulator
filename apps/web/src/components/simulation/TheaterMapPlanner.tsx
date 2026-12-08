@@ -3,11 +3,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { STRATEGIC_AIRBASES, StrategicAirbase } from '../map/IndiaGeoData';
-import { FOREIGN_FORWARD_AIRBASES } from '../map/OpenSourceTacticalFeed';
 import {
+  TheaterNation,
+  TheaterAirbase,
+  NATION_META,
+  INDIA_TERRITORY_POLYGON,
   PAKISTAN_TERRITORY_POLYGON,
-  isPointInPakistan,
+  CHINA_TERRITORY_POLYGON,
+  getAirbasesForNation,
+  isPointInNation,
+  getMatchupTheaterView,
   computeMaxReachLatLng,
 } from './TheaterGeoUtils';
 
@@ -40,6 +45,8 @@ export interface PlannerDefenderUnit {
 
 interface TheaterMapPlannerProps {
   mode: 'attacker' | 'defender';
+  attackerNation?: TheaterNation;
+  defenderNation?: TheaterNation;
   attackerUnits: PlannerAttackerUnit[];
   defenderUnits: PlannerDefenderUnit[];
   activeAttackerId?: string | null;
@@ -50,15 +57,22 @@ interface TheaterMapPlannerProps {
   } | null;
   onSelectAttackerUnit?: (id: string) => void;
   onPlaceOrMoveAttacker?: (coords: { lat: number; lng: number; label: string }) => void;
-  onAssignAttackerTarget?: (base: StrategicAirbase) => void;
+  onAssignAttackerTarget?: (base: TheaterAirbase) => void;
   onSelectDefenderUnit?: (id: string) => void;
-  onDeployDefenderOnBase?: (base: StrategicAirbase) => void;
+  onDeployDefenderOnBase?: (base: TheaterAirbase) => void;
+  onDeployDefenderAtCoord?: (coords: { lat: number; lng: number; label: string }) => void;
 }
 
-const PAKISTAN_AIRBASES = FOREIGN_FORWARD_AIRBASES.filter(b => b.country === 'PK');
+function getNationPolygon(nation: TheaterNation): [number, number][] {
+  if (nation === 'pakistan') return PAKISTAN_TERRITORY_POLYGON;
+  if (nation === 'china') return CHINA_TERRITORY_POLYGON;
+  return INDIA_TERRITORY_POLYGON;
+}
 
 export default function TheaterMapPlanner({
   mode,
+  attackerNation = 'pakistan',
+  defenderNation = 'india',
   attackerUnits,
   defenderUnits,
   activeAttackerId,
@@ -68,6 +82,7 @@ export default function TheaterMapPlanner({
   onAssignAttackerTarget,
   onSelectDefenderUnit,
   onDeployDefenderOnBase,
+  onDeployDefenderAtCoord,
 }: TheaterMapPlannerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -88,9 +103,10 @@ export default function TheaterMapPlanner({
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
+    const initialView = getMatchupTheaterView(attackerNation, defenderNation);
     const map = L.map(containerRef.current, {
-      center: mode === 'attacker' ? [29.8, 72.2] : [29.8, 74.2],
-      zoom: 5,
+      center: initialView.center,
+      zoom: initialView.zoom,
       minZoom: 4,
       maxZoom: 14,
       zoomControl: false,
@@ -152,32 +168,56 @@ export default function TheaterMapPlanner({
     tileRef.current = nextTile;
   }, [tileMode]);
 
-  // Background geo-fence check inside Pakistan (silent unless user clicks outside Pakistan)
+  // Re-center theater view smoothly when selected attacker or defender nation changes
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const view = getMatchupTheaterView(attackerNation, defenderNation);
+    map.setView(view.center, view.zoom, { animate: true });
+  }, [attackerNation, defenderNation]);
+
+  // Background geo-fence check enforcing attacker placement inside attackerNation and AD placement inside defenderNation
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
 
     const handleClick = (e: L.LeafletMouseEvent) => {
-      if (mode !== 'attacker') return;
       const { lat, lng } = e.latlng;
-      if (!isPointInPakistan(lat, lng)) {
-        setAlertBanner('RESTRICTED: PLACE LAUNCH ORIGIN INSIDE PAKISTAN');
-        setTimeout(() => setAlertBanner(null), 2600);
-        return;
+      const attMeta = NATION_META[attackerNation];
+      const defMeta = NATION_META[defenderNation];
+
+      if (mode === 'attacker') {
+        if (!isPointInNation(lat, lng, attackerNation)) {
+          setAlertBanner(`RESTRICTED: PLACE LAUNCH ORIGIN INSIDE ${attMeta.name.toUpperCase()}`);
+          setTimeout(() => setAlertBanner(null), 2600);
+          return;
+        }
+        setAlertBanner(null);
+        onPlaceOrMoveAttacker?.({
+          lat: Number(lat.toFixed(4)),
+          lng: Number(lng.toFixed(4)),
+          label: `${attMeta.shortCode} ${lat.toFixed(2)}°N, ${lng.toFixed(2)}°E`,
+        });
+      } else {
+        if (!isPointInNation(lat, lng, defenderNation)) {
+          setAlertBanner(`RESTRICTED: DEPLOY AIR DEFENCE INSIDE ${defMeta.name.toUpperCase()}`);
+          setTimeout(() => setAlertBanner(null), 2600);
+          return;
+        }
+        setAlertBanner(null);
+        onDeployDefenderAtCoord?.({
+          lat: Number(lat.toFixed(4)),
+          lng: Number(lng.toFixed(4)),
+          label: `${defMeta.shortCode} ${lat.toFixed(2)}°N, ${lng.toFixed(2)}°E`,
+        });
       }
-      setAlertBanner(null);
-      onPlaceOrMoveAttacker?.({
-        lat: Number(lat.toFixed(4)),
-        lng: Number(lng.toFixed(4)),
-        label: `PAK ${lat.toFixed(2)}°N, ${lng.toFixed(2)}°E`,
-      });
     };
 
     map.on('click', handleClick);
     return () => {
       map.off('click', handleClick);
     };
-  }, [mode, onPlaceOrMoveAttacker]);
+  }, [mode, attackerNation, defenderNation, onPlaceOrMoveAttacker, onDeployDefenderAtCoord]);
 
   // Render subtle background geofence, airbases, active highlight, & blended prior placements
   useEffect(() => {
@@ -189,36 +229,54 @@ export default function TheaterMapPlanner({
     groups.activeVectors.clearLayers();
     groups.units.clearLayers();
 
-    // 1) Pakistan territory polygon kept invisible / blended into dark base map (NO visible red wash)
-    L.polygon(PAKISTAN_TERRITORY_POLYGON, {
-      stroke: false,
-      fillOpacity: 0,
+    const attMeta = NATION_META[attackerNation];
+    const defMeta = NATION_META[defenderNation];
+    const attackerBases = getAirbasesForNation(attackerNation);
+    const defenderBases = getAirbasesForNation(defenderNation);
+
+    // 1) Subtle sovereign geofence borders indicating allowed Attacker & Defender deployment territories
+    L.polygon(getNationPolygon(attackerNation), {
+      color: '#ef4444',
+      weight: mode === 'attacker' ? 1.1 : 0.6,
+      opacity: mode === 'attacker' ? 0.32 : 0.14,
+      dashArray: '4, 6',
+      fillColor: '#ef4444',
+      fillOpacity: mode === 'attacker' ? 0.03 : 0.01,
       interactive: false,
     }).addTo(groups.zone);
 
-    // 2) Pakistan Forward Airbases (Subtle clickable pins blended quietly with tooltip on hover)
+    L.polygon(getNationPolygon(defenderNation), {
+      color: '#22c55e',
+      weight: mode === 'defender' ? 1.2 : 0.7,
+      opacity: mode === 'defender' ? 0.36 : 0.18,
+      fillColor: '#22c55e',
+      fillOpacity: mode === 'defender' ? 0.04 : 0.015,
+      interactive: false,
+    }).addTo(groups.zone);
+
+    // 2) Attacker Country Airbases (Subtle clickable launch origins when planning attack)
     if (mode === 'attacker') {
-      PAKISTAN_AIRBASES.forEach(paf => {
-        const shortPaf = paf.name.replace(/^PAF Base\s+/i, '').split(' ')[0];
-        const html = `<div style="width:7px;height:7px;transform:rotate(45deg);background:rgba(127,29,29,0.55);border:1px solid rgba(239,68,68,0.45);cursor:pointer;"></div>`;
-        const marker = L.marker([paf.lat, paf.lng], {
+      attackerBases.forEach(abase => {
+        const shortName = abase.name.replace(/^(PAF Base|PLAAF)\s+/i, '').split(' ')[0];
+        const html = `<div style="width:7px;height:7px;transform:rotate(45deg);background:rgba(127,29,29,0.62);border:1px solid rgba(248,113,113,0.58);cursor:pointer;"></div>`;
+        const marker = L.marker([abase.lat, abase.lng], {
           icon: L.divIcon({ className: 'custom-leaflet-marker', html, iconSize: [10, 10], iconAnchor: [5, 5] }),
         }).addTo(groups.bases);
 
-        marker.bindTooltip(`PAK Launch Site: ${shortPaf}`, { direction: 'top' });
+        marker.bindTooltip(`${attMeta.shortCode} Launch Site: ${abase.name}`, { direction: 'top' });
         marker.on('click', (ev) => {
           L.DomEvent.stopPropagation(ev);
           setAlertBanner(null);
-          onPlaceOrMoveAttacker?.({ lat: paf.lat, lng: paf.lng, label: paf.name });
+          onPlaceOrMoveAttacker?.({ lat: abase.lat, lng: abase.lng, label: abase.name });
         });
       });
     }
 
-    // 3) Indian Strategic Airbases (Clean compact dots; show badge only on active target or active defender base)
+    // 3) Defender Country Strategic Airbases (Clean compact dots; targets in attacker mode, AD sites in defender mode)
     const activeAttacker = attackerUnits.find(u => u.id === activeAttackerId);
     const activeDefender = defenderUnits.find(d => d.id === activeDefenderId);
 
-    STRATEGIC_AIRBASES.forEach(ab => {
+    defenderBases.forEach(ab => {
       const stationedCount = defenderUnits.filter(d => d.stationedBaseId === ab.id).length;
       const isTargetedActive = mode === 'attacker' && activeAttacker?.targetBaseId === ab.id;
       const isStationedActive = mode === 'defender' && activeDefender?.stationedBaseId === ab.id;
@@ -237,7 +295,7 @@ export default function TheaterMapPlanner({
           "></div>
           ${
             showCompactBadge
-              ? `<span style="margin-top:2px;font-family:monospace;font-size:8px;font-weight:700;color:${dotColor};background:rgba(11,12,14,0.9);padding:0 3px;border-radius:2px;white-space:nowrap;">${ab.name.replace(' AFS', '')}</span>`
+              ? `<span style="margin-top:2px;font-family:monospace;font-size:8px;font-weight:700;color:${dotColor};background:rgba(11,12,14,0.9);padding:0 3px;border-radius:2px;white-space:nowrap;">${ab.name.replace(/^(PAF Base|PLAAF)\s+/i, '').replace(' AFS', '')}</span>`
               : ''
           }
         </div>
@@ -252,8 +310,8 @@ export default function TheaterMapPlanner({
       );
       marker.on('click', (ev) => {
         L.DomEvent.stopPropagation(ev);
+        setAlertBanner(null);
         if (mode === 'attacker') {
-          setAlertBanner(null);
           onAssignAttackerTarget?.(ab);
         } else {
           onDeployDefenderOnBase?.(ab);
@@ -419,6 +477,8 @@ export default function TheaterMapPlanner({
     }
   }, [
     mode,
+    attackerNation,
+    defenderNation,
     attackerUnits,
     defenderUnits,
     activeAttackerId,
@@ -429,6 +489,9 @@ export default function TheaterMapPlanner({
     onSelectDefenderUnit,
     onDeployDefenderOnBase,
   ]);
+
+  const attMeta = NATION_META[attackerNation];
+  const defMeta = NATION_META[defenderNation];
 
   return (
     <div
@@ -447,7 +510,9 @@ export default function TheaterMapPlanner({
             }`}
           />
           <span className="font-bold text-zinc-100 uppercase tracking-wide">
-            {mode === 'attacker' ? 'PAK ORIGIN → IND TARGET' : 'RED DOT RECON • IAF DEPLOY'}
+            {mode === 'attacker'
+              ? `${attMeta.shortCode} ORIGIN → ${defMeta.shortCode} TARGET`
+              : `RED DOT RECON • ${defMeta.shortCode} DEPLOY`}
           </span>
         </div>
 
@@ -480,8 +545,8 @@ export default function TheaterMapPlanner({
       {/* Ultra-compact Bottom Helper */}
       <div className="absolute bottom-1.5 left-2 z-[1000] pointer-events-none bg-zinc-950/85 border border-white/10 px-2 py-0.5 rounded font-mono text-[8.5px] text-zinc-300">
         {mode === 'attacker'
-          ? 'Click PAK = Launch • Click Green Base = Target'
-          : 'Click Green Airbase to station AD • Red Dots = Hostile'}
+          ? `Click ${attMeta.name} = Launch • Click Green ${defMeta.shortCode} Base = Target`
+          : `Click ${defMeta.name} or Green Base = Deploy AD • Red Dots = ${attMeta.shortCode} Hostile`}
       </div>
     </div>
   );

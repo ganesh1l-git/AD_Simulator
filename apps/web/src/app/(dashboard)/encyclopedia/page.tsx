@@ -21,6 +21,7 @@ const getCountryName = (c: string): string => {
     'uk': 'UK',
     'france': 'France',
     'germany': 'Germany',
+    'israel': 'Israel',
     'generic': 'Generic'
   };
   return mapping[c.toLowerCase()] || c.charAt(0).toUpperCase() + c.slice(1);

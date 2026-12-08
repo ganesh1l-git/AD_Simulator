@@ -21,18 +21,50 @@ import {
 } from '@/components/simulation/EquipmentRenderer2D';
 import EquipmentInspector, { InspectorTarget } from '@/components/simulation/EquipmentInspector';
 import { STRATEGIC_AIRBASES, StrategicAirbase } from '@/components/map/IndiaGeoData';
-import { FOREIGN_FORWARD_AIRBASES } from '@/components/map/OpenSourceTacticalFeed';
 import { getThreatRealRangeKm } from '@/app/(dashboard)/encyclopedia/threatCatalogData';
 import {
+  TheaterNation,
+  TheaterAirbase,
+  NATION_META,
+  getAirbasesForNation,
+  findTheaterAirbaseById,
   haversineKm,
   interpolateLatLng,
   latLngToLocalSim,
 } from '@/components/simulation/TheaterGeoUtils';
 
-const PAKISTAN_LAUNCH_BASES = FOREIGN_FORWARD_AIRBASES.filter(b => b.country === 'PK');
-const DEFAULT_INDIAN_TARGETS = STRATEGIC_AIRBASES.filter(ab =>
-  ab.lat >= 25 && ab.lat <= 35 && ab.lng >= 70 && ab.lng <= 80
-);
+const isABMCapableSystem = (name: string): boolean => {
+  const n = (name || '').toUpperCase();
+  return (
+    n.includes('S-400') || n.includes('S-500') || n.includes('S-300') ||
+    n.includes('THAAD') || n.includes('PATRIOT') || n.includes('PAC-3') ||
+    n.includes('ARROW') || n.includes('DAVID') || n.includes('SLING') ||
+    n.includes('ASTER') || n.includes('SAMP') ||
+    n.includes('HQ-9') || n.includes('HQ-19') || n.includes('FD-2000') ||
+    n.includes('SM-3') || n.includes('SM-6') || n.includes('L-SAM') ||
+    n.includes('PRITHVI') || n.includes('BMD') ||
+    n.includes('BARAK 8') || n.includes('BARAK-8') || n.includes('CHEONGUNG') || n.includes('KM-SAM')
+  );
+};
+
+const isModernIntegratedSAM = (name: string): boolean => {
+  const n = (name || '').toUpperCase();
+  return (
+    isABMCapableSystem(n) ||
+    n.includes('AKASH-NG') || n.includes('QRSAM') || n.includes('SPYDER') ||
+    n.includes('NASAMS') || n.includes('IRIS-T') || n.includes('SKY SABRE') ||
+    n.includes('HQ-16') || n.includes('MRSAM') || n.includes('SAMAR')
+  );
+};
+
+const computeCourseBearingDeg = (fromLat: number, fromLng: number, toLat: number, toLng: number): number => {
+  const lat1 = (fromLat * Math.PI) / 180;
+  const lat2 = (toLat * Math.PI) / 180;
+  const dLng = ((toLng - fromLng) * Math.PI) / 180;
+  const y = Math.sin(dLng) * Math.cos(lat2);
+  const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+};
 
 const TheaterMapPlanner = dynamic(
   () => import('@/components/simulation/TheaterMapPlanner'),
@@ -396,6 +428,8 @@ interface VisualThreat {
 interface VisualInterceptor {
   id: string;
   batteryId?: string;
+  missileName?: string;
+  maxRangeKm?: number;
   startX: number;
   startY: number;
   startAlt?: number;
@@ -408,6 +442,10 @@ interface VisualInterceptor {
   alt?: number; // Current 3D altitude in meters
   initialSlantDist?: number; // Initial 3D distance in km
   flightTime?: number; // Flight time in seconds
+  flownKm?: number;
+  prevDist3DKm?: number;
+  minDist3DKm?: number;
+  headingDeg?: number;
   targetId: string;
   progress: number;
   accuracy: number;
@@ -485,6 +523,12 @@ const COUNTRY_META = {
     "color": "#facc15",
     "defColor": "#facc15"
   },
+  "israel": {
+    "label": "Israel",
+    "flag": "🇮🇱",
+    "color": "#38bdf8",
+    "defColor": "#38bdf8"
+  },
   "generic": {
     "label": "Generic",
     "flag": "🌐",
@@ -547,6 +591,8 @@ const renderEquipmentSilhouette = (type: string, color: string = '#f59e0b') => {
 
 export default function SimulationPage() {
   const [phase, setPhase] = useState<SimPhase>('config');
+  const [attackerNation, setAttackerNation] = useState<TheaterNation>('pakistan');
+  const [defenderNation, setDefenderNation] = useState<TheaterNation>('india');
   const [defCountryTab, setDefCountryTab] = useState<string>('india');
   const [attCountryTab, setAttCountryTab] = useState<string>('pakistan');
   const [collapsedThreats, setCollapsedThreats] = useState<Record<string, boolean>>({});
@@ -576,11 +622,11 @@ export default function SimulationPage() {
   const [selectedAttackerInstanceId, setSelectedAttackerInstanceId] = useState<string | null>(null);
   const [selectedDefenderInstanceId, setSelectedDefenderInstanceId] = useState<string | null>(null);
   const [pendingLaunchCoord, setPendingLaunchCoord] = useState<{ lat: number; lng: number; label: string }>(() => {
-    const base = PAKISTAN_LAUNCH_BASES[0] || { lat: 32.048, lng: 72.665, name: 'PAF Base Mushaf (Sargodha)' };
+    const base = getAirbasesForNation('pakistan')[0] || { lat: 32.048, lng: 72.665, name: 'PAF Base Mushaf (Sargodha)' };
     return { lat: base.lat, lng: base.lng, label: base.name };
   });
-  const [pendingTargetBase, setPendingTargetBase] = useState<StrategicAirbase>(() => {
-    return DEFAULT_INDIAN_TARGETS[0] || STRATEGIC_AIRBASES[0];
+  const [pendingTargetBase, setPendingTargetBase] = useState<TheaterAirbase>(() => {
+    return getAirbasesForNation('india')[0];
   });
 
   // Validation warning state
@@ -616,10 +662,10 @@ export default function SimulationPage() {
   const [simViewMode, setSimViewMode] = useState<'map' | '3d' | 'cockpit' | '2d'>('map');
   const [activeScenario, setActiveScenario] = useState<'iron_shield' | 'hypersonic' | 'drone_swarm' | 'custom'>('iron_shield');
   const [inspectedTarget, setInspectedTarget] = useState<InspectorTarget | null>(null);
-  const [targetAirbase, setTargetAirbase] = useState<StrategicAirbase | null>(null);
-  const targetAirbaseRef = useRef<StrategicAirbase | null>(null);
+  const [targetAirbase, setTargetAirbase] = useState<TheaterAirbase | null>(null);
+  const targetAirbaseRef = useRef<TheaterAirbase | null>(null);
   const targetCoordsRef = useRef<{ x: number; y: number }>({ x: 50, y: 80 });
-  const explosionsRef = useRef<{ id: string; x: number; y: number; lat?: number; lng?: number; alt?: number; progress: number; createdAt?: number }[]>([]);
+  const explosionsRef = useRef<{ id: string; x: number; y: number; lat?: number; lng?: number; alt?: number; progress: number; createdAt?: number; kind?: 'kinetic' | 'self_destruct' }[]>([]);
 
   // Attacker Procurement Cost Calculation (Base + Loadout)
   const attackerTotalSpent = attackerProcured.reduce((sum, item) => {
@@ -713,7 +759,71 @@ export default function SimulationPage() {
     }
   };
 
-  const handleAssignAttackerTarget = (base: StrategicAirbase) => {
+  // Nation Switching Handler: swaps conflicting pairs cleanly & re-anchors all launch/defender sites inside sovereign polygons
+  const handleSelectNations = (nextAttacker: TheaterNation, nextDefender: TheaterNation) => {
+    let resolvedAtt = nextAttacker;
+    let resolvedDef = nextDefender;
+    if (resolvedAtt === resolvedDef) {
+      if (nextAttacker !== attackerNation) {
+        resolvedDef = attackerNation;
+      } else {
+        resolvedAtt = defenderNation;
+      }
+    }
+
+    setAttackerNation(resolvedAtt);
+    setDefenderNation(resolvedDef);
+
+    const attBases = getAirbasesForNation(resolvedAtt);
+    const defBases = getAirbasesForNation(resolvedDef);
+    const firstAtt = attBases[0];
+    const firstDef = defBases[0];
+
+    if (firstAtt) {
+      setPendingLaunchCoord({ lat: firstAtt.lat, lng: firstAtt.lng, label: firstAtt.name });
+    }
+    if (firstDef) {
+      setPendingTargetBase(firstDef);
+    }
+
+    // Migrate already-procured threats so launch coordinates are valid inside resolvedAtt and targets valid inside resolvedDef
+    setAttackerProcured(prev =>
+      prev.map((item, idx) => {
+        const launch = attBases[idx % Math.max(1, attBases.length)] || firstAtt;
+        const target = defBases[idx % Math.max(1, defBases.length)] || firstDef;
+        return {
+          ...item,
+          launchLat: launch ? launch.lat : item.launchLat,
+          launchLng: launch ? launch.lng : item.launchLng,
+          launchLabel: launch ? launch.name : item.launchLabel,
+          targetBaseId: target ? target.id : item.targetBaseId,
+          targetBaseName: target ? target.name : item.targetBaseName,
+          targetLat: target ? target.lat : item.targetLat,
+          targetLng: target ? target.lng : item.targetLng,
+        };
+      })
+    );
+
+    // Migrate already-procured defender batteries onto resolvedDef bases
+    setDefenderProcured(prev =>
+      prev.map((bat, idx) => {
+        const base = defBases[idx % Math.max(1, defBases.length)] || firstDef;
+        if (!base) return bat;
+        return {
+          ...bat,
+          lat: base.lat,
+          lng: base.lng,
+          stationedBaseId: base.id,
+          stationedBaseName: base.name,
+        };
+      })
+    );
+
+    setAttCountryTab(resolvedAtt === 'india' ? 'india' : resolvedAtt === 'china' ? 'china' : 'pakistan');
+    setDefCountryTab(resolvedDef === 'india' ? 'india' : resolvedDef === 'china' ? 'china' : 'pakistan');
+  };
+
+  const handleAssignAttackerTarget = (base: TheaterAirbase) => {
     setPendingTargetBase(base);
     if (selectedAttackerInstanceId) {
       setAttackerProcured(prev =>
@@ -878,8 +988,15 @@ export default function SimulationPage() {
           if (tempSpent + unitCost > defenderBudget) break;
 
           tempSpent += unitCost;
+          const nationBases = getAirbasesForNation(defenderNation);
+          const preferredBaseId = attackerProcured[0]?.targetBaseId || pendingTargetBase?.id;
           const baseChoice =
-            DEFAULT_INDIAN_TARGETS[newItems.length % DEFAULT_INDIAN_TARGETS.length] || STRATEGIC_AIRBASES[0];
+            nationBases.find(b => b.id === preferredBaseId) ||
+            nationBases[newItems.length % Math.max(1, nationBases.length)];
+          const ringIdx = newItems.length;
+          const angle = ringIdx * 1.9;
+          const offLat = ringIdx === 0 ? 0.032 : Math.sin(angle) * 0.045;
+          const offLng = ringIdx === 0 ? -0.04 : Math.cos(angle) * 0.05;
           const newId = `sys-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`;
           newItems.push({
             id: newId,
@@ -888,10 +1005,10 @@ export default function SimulationPage() {
             missilesPurchased: initialAmmo,
             x: 35 + Math.random() * 30,
             y: 55 + Math.random() * 25,
-            lat: baseChoice.lat,
-            lng: baseChoice.lng,
-            stationedBaseId: baseChoice.id,
-            stationedBaseName: baseChoice.name,
+            lat: baseChoice ? Number((baseChoice.lat + offLat).toFixed(4)) : undefined,
+            lng: baseChoice ? Number((baseChoice.lng + offLng).toFixed(4)) : undefined,
+            stationedBaseId: baseChoice?.id,
+            stationedBaseName: baseChoice?.name,
           });
         }
         
@@ -926,8 +1043,15 @@ export default function SimulationPage() {
     const unitCost = system.batteryCost + (system.category === 'RADAR' ? 0 : Math.max(0, initialAmmo - (system.defaultAmmo ?? 8)) * selectedMissile.cost);
     if (defenderTotalSpent + unitCost > defenderBudget) return;
 
+    const nationBases = getAirbasesForNation(defenderNation);
+    const preferredBaseId = attackerProcured[0]?.targetBaseId || pendingTargetBase?.id;
     const baseChoice =
-      DEFAULT_INDIAN_TARGETS[defenderProcured.length % DEFAULT_INDIAN_TARGETS.length] || STRATEGIC_AIRBASES[0];
+      nationBases.find(b => b.id === preferredBaseId) ||
+      nationBases[defenderProcured.length % Math.max(1, nationBases.length)];
+    const ringIdx = defenderProcured.length;
+    const angle = ringIdx * 1.9;
+    const offLat = ringIdx === 0 ? 0.032 : Math.sin(angle) * 0.045;
+    const offLng = ringIdx === 0 ? -0.04 : Math.cos(angle) * 0.05;
     const newId = `sys-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`;
     const newBattery: SelectedDefence = {
       id: newId,
@@ -936,17 +1060,17 @@ export default function SimulationPage() {
       missilesPurchased: initialAmmo,
       x: 42 + Math.random() * 16,
       y: 66 + Math.random() * 14,
-      lat: baseChoice.lat,
-      lng: baseChoice.lng,
-      stationedBaseId: baseChoice.id,
-      stationedBaseName: baseChoice.name,
+      lat: baseChoice ? Number((baseChoice.lat + offLat).toFixed(4)) : undefined,
+      lng: baseChoice ? Number((baseChoice.lng + offLng).toFixed(4)) : undefined,
+      stationedBaseId: baseChoice?.id,
+      stationedBaseName: baseChoice?.name,
     };
     setDefenderProcured(prev => [...prev, newBattery]);
     setSelectedDefenderInstanceId(newId);
     setGroupQuantities(g => ({ ...g, [system.id]: 1 }));
   };
 
-  const handleDeployDefenderOnBase = (base: StrategicAirbase) => {
+  const handleDeployDefenderOnBase = (base: TheaterAirbase) => {
     setDefenderProcured(prev => {
       if (prev.length === 0) return prev;
       const targetId =
@@ -961,6 +1085,27 @@ export default function SimulationPage() {
               lng: base.lng,
               stationedBaseId: base.id,
               stationedBaseName: base.name,
+            }
+          : b
+      );
+    });
+  };
+
+  const handleDeployDefenderAtCoord = (coords: { lat: number; lng: number; label: string }) => {
+    setDefenderProcured(prev => {
+      if (prev.length === 0) return prev;
+      const targetId =
+        selectedDefenderInstanceId && prev.some(b => b.id === selectedDefenderInstanceId)
+          ? selectedDefenderInstanceId
+          : prev[prev.length - 1].id;
+      return prev.map(b =>
+        b.id === targetId
+          ? {
+              ...b,
+              lat: coords.lat,
+              lng: coords.lng,
+              stationedBaseId: `custom-${coords.lat.toFixed(2)}-${coords.lng.toFixed(2)}`,
+              stationedBaseName: coords.label,
             }
           : b
       );
@@ -1128,10 +1273,12 @@ export default function SimulationPage() {
 
     // Determine primary defended hub: priority to base chosen by attacker targets or stationed defenders
     const primaryTargetId = attackerListToUse[0]?.targetBaseId || rawDefenders[0]?.stationedBaseId;
+    const defNationBases = getAirbasesForNation(defenderNation);
+    const attNationBases = getAirbasesForNation(attackerNation);
     const selectedAirbase =
-      STRATEGIC_AIRBASES.find(ab => ab.id === primaryTargetId) ||
-      DEFAULT_INDIAN_TARGETS[0] ||
-      STRATEGIC_AIRBASES[0];
+      findTheaterAirbaseById(primaryTargetId) ||
+      defNationBases[0] ||
+      getAirbasesForNation('india')[0];
 
     setTargetAirbase(selectedAirbase);
     targetAirbaseRef.current = selectedAirbase;
@@ -1142,7 +1289,7 @@ export default function SimulationPage() {
     setSimTime(0);
     simTimeRef.current = 0;
     setSimLogs([
-      { time: 0, message: `[SYS] Air Defense Kinetic Engine engaged. Primary Sector: ${selectedAirbase.name} (${selectedAirbase.command}).`, type: 'INFO' },
+      { time: 0, message: `[SYS] Air Defense Kinetic Engine engaged (${NATION_META[attackerNation].shortCode} vs ${NATION_META[defenderNation].shortCode}). Primary Sector: ${selectedAirbase.name}.`, type: 'INFO' },
       { time: 0, message: '[RADAR] Active AESA Surveillance radars operational.', type: 'INFO' }
     ]);
     setLeakerCount(0);
@@ -1174,15 +1321,15 @@ export default function SimulationPage() {
     });
     defenderProcuredRef.current = defenderListToUse;
 
-    // Populate visual threats with exact Pakistan launch coordinates -> Assigned Indian Target Base & Max Range cutoff
+    // Populate visual threats with exact attacker launch coordinates -> Assigned Defender Target Base & Max Range cutoff
     const threatList: VisualThreat[] = [];
     let tIndex = 0;
     attackerListToUse.forEach((item, idx) => {
       const itemCount = Number(item.count) || 0;
-      const fallbackLaunch = PAKISTAN_LAUNCH_BASES[idx % PAKISTAN_LAUNCH_BASES.length] || {
+      const fallbackLaunch = attNationBases[idx % Math.max(1, attNationBases.length)] || {
         lat: 32.048,
         lng: 72.665,
-        name: 'PAF Base Mushaf (Sargodha)',
+        name: 'Forward Launch Sector',
       };
       const launchLat = item.launchLat ?? fallbackLaunch.lat;
       const launchLng = item.launchLng ?? fallbackLaunch.lng;
@@ -1272,24 +1419,47 @@ export default function SimulationPage() {
     let presetAttackers: SelectedThreat[] = [];
     let presetDefenders: SelectedDefence[] = [];
 
-    const pak1 = PAKISTAN_LAUNCH_BASES[0] || { lat: 32.048, lng: 72.665, name: 'PAF Base Mushaf (Sargodha)' };
-    const pak2 = PAKISTAN_LAUNCH_BASES[1] || { lat: 30.758, lng: 72.282, name: 'PAF Base Rafiqui (Shorkot)' };
-    const ind1 = DEFAULT_INDIAN_TARGETS[0] || STRATEGIC_AIRBASES[0];
+    const attBases = getAirbasesForNation(attackerNation);
+    const defBases = getAirbasesForNation(defenderNation);
+    const src1 = attBases[0] || { lat: 32.048, lng: 72.665, name: 'Forward Launch Origin 1' };
+    const src2 = attBases[1] || src1;
+    const dst1 = defBases[0];
 
-    const mkPresetThreat = (id: string, threat: ThreatItem, count: number, pakBase = pak1): SelectedThreat => ({
+    const mkPresetThreat = (id: string, threat: ThreatItem, count: number, srcBase = src1): SelectedThreat => ({
       id,
       threat,
       count,
       loadout: {},
       maxRangeKm: getThreatRealRangeKm(threat.name, threat.type),
-      launchLat: pakBase.lat,
-      launchLng: pakBase.lng,
-      launchLabel: pakBase.name,
-      targetBaseId: ind1.id,
-      targetBaseName: ind1.name,
-      targetLat: ind1.lat,
-      targetLng: ind1.lng,
+      launchLat: srcBase.lat,
+      launchLng: srcBase.lng,
+      launchLabel: srcBase.name,
+      targetBaseId: dst1.id,
+      targetBaseName: dst1.name,
+      targetLat: dst1.lat,
+      targetLng: dst1.lng,
     });
+
+    const mkPresetDefender = (id: string, system: DefenceItem, missilesPurchased: number, x: number, y: number, baseIdx = 0): SelectedDefence => {
+      const b = defBases[baseIdx % Math.max(1, defBases.length)] || dst1;
+      // Dispersal perimeter offset (~4-6km around base so multi-battery shields don't stack on top of center beacon)
+      const angle = baseIdx * 2.1;
+      const offsetLat = baseIdx === 0 ? 0.035 : Math.sin(angle) * 0.045;
+      const offsetLng = baseIdx === 0 ? -0.045 : Math.cos(angle) * 0.05;
+      return {
+        id,
+        system,
+        missilesPurchased,
+        x,
+        y,
+        lat: Number((b.lat + offsetLat).toFixed(4)),
+        lng: Number((b.lng + offsetLng).toFixed(4)),
+        stationedBaseId: b.id,
+        stationedBaseName: b.name,
+        isDestroyed: false,
+        selectedMissile: getBatteryDefaultMissile(system),
+      };
+    };
 
     if (presetKey === 'iron_shield') {
       const fighter = THREAT_CATALOG.find(t => t.type === 'FIGHTER') || THREAT_CATALOG[0];
@@ -1297,102 +1467,57 @@ export default function SimulationPage() {
       const uav = THREAT_CATALOG.find(t => t.type === 'UAV') || THREAT_CATALOG[2];
 
       presetAttackers = [
-        mkPresetThreat(`threat-p1-${Date.now()}`, fighter, 2, pak1),
-        mkPresetThreat(`threat-p2-${Date.now()}`, cruise, 4, pak2),
-        mkPresetThreat(`threat-p3-${Date.now()}`, uav, 3, pak1),
+        mkPresetThreat(`threat-p1-${Date.now()}`, fighter, 2, src1),
+        mkPresetThreat(`threat-p2-${Date.now()}`, cruise, 4, src2),
+        mkPresetThreat(`threat-p3-${Date.now()}`, uav, 3, src1),
       ];
 
-      const s400 = DEFENCE_CATALOG.find(d => d.id === 'india_s400' || d.category === 'LONG_RANGE') || DEFENCE_CATALOG[0];
-      const akash = DEFENCE_CATALOG.find(d => d.id === 'india_akash' || d.category === 'MEDIUM_RANGE') || DEFENCE_CATALOG[1];
+      const primarySam =
+        defenderNation === 'pakistan'
+          ? DEFENCE_CATALOG.find(d => d.name.includes('HQ-9')) || DEFENCE_CATALOG.find(d => d.category === 'LONG_RANGE') || DEFENCE_CATALOG[0]
+          : defenderNation === 'china'
+            ? DEFENCE_CATALOG.find(d => d.name.includes('HQ-9C') || d.name.includes('HQ-9B')) || DEFENCE_CATALOG.find(d => d.category === 'LONG_RANGE') || DEFENCE_CATALOG[0]
+            : DEFENCE_CATALOG.find(d => d.id === 'india_s400' || d.category === 'LONG_RANGE') || DEFENCE_CATALOG[0];
+      const mrsam =
+        defenderNation === 'pakistan'
+          ? DEFENCE_CATALOG.find(d => d.name.includes('HQ-16')) || DEFENCE_CATALOG.find(d => d.category === 'MEDIUM_RANGE') || DEFENCE_CATALOG[1]
+          : DEFENCE_CATALOG.find(d => d.id === 'india_akash' || d.category === 'MEDIUM_RANGE') || DEFENCE_CATALOG[1];
       const radar = DEFENCE_CATALOG.find(d => d.category === 'RADAR') || DEFENCE_CATALOG[DEFENCE_CATALOG.length - 1];
 
       presetDefenders = [
-        {
-          id: `def-p1-${Date.now()}`,
-          system: s400,
-          missilesPurchased: 16,
-          x: 48,
-          y: 65,
-          isDestroyed: false,
-          selectedMissile: getBatteryDefaultMissile(s400)
-        },
-        {
-          id: `def-p2-${Date.now()}`,
-          system: akash,
-          missilesPurchased: 12,
-          x: 38,
-          y: 72,
-          isDestroyed: false,
-          selectedMissile: getBatteryDefaultMissile(akash)
-        },
-        {
-          id: `def-p3-${Date.now()}`,
-          system: akash,
-          missilesPurchased: 12,
-          x: 62,
-          y: 72,
-          isDestroyed: false,
-          selectedMissile: getBatteryDefaultMissile(akash)
-        },
-        {
-          id: `def-p4-${Date.now()}`,
-          system: radar,
-          missilesPurchased: 0,
-          x: 50,
-          y: 60,
-          isDestroyed: false,
-          selectedMissile: getBatteryDefaultMissile(radar)
-        }
+        mkPresetDefender(`def-p1-${Date.now()}`, primarySam, 16, 48, 65, 0),
+        mkPresetDefender(`def-p2-${Date.now()}`, mrsam, 12, 38, 72, 0),
+        mkPresetDefender(`def-p3-${Date.now()}`, mrsam, 12, 62, 72, 1),
+        mkPresetDefender(`def-p4-${Date.now()}`, radar, 0, 50, 60, 0),
       ];
     } else if (presetKey === 'hypersonic') {
       const ballistic = THREAT_CATALOG.find(t => t.type === 'BALLISTIC') || THREAT_CATALOG[0];
       const hypersonic = THREAT_CATALOG.find(t => t.type === 'HYPERSONIC' || t.speed > 5) || THREAT_CATALOG[0];
 
       presetAttackers = [
-        mkPresetThreat(`threat-h1-${Date.now()}`, ballistic, 3, pak2),
-        mkPresetThreat(`threat-h2-${Date.now()}`, hypersonic, 2, pak1),
+        mkPresetThreat(`threat-h1-${Date.now()}`, ballistic, 3, src2),
+        mkPresetThreat(`threat-h2-${Date.now()}`, hypersonic, 2, src1),
       ];
 
-      const bmd = DEFENCE_CATALOG.find(d => d.name.toLowerCase().includes('prithvi') || d.category === 'LONG_RANGE') || DEFENCE_CATALOG[0];
-      const s400 = DEFENCE_CATALOG.find(d => d.id === 'india_s400' || d.category === 'LONG_RANGE') || DEFENCE_CATALOG[0];
+      const abm =
+        defenderNation === 'china'
+          ? DEFENCE_CATALOG.find(d => d.name.includes('HQ-19')) || DEFENCE_CATALOG.find(d => d.name.includes('HQ-9C')) || DEFENCE_CATALOG[0]
+          : DEFENCE_CATALOG.find(d => d.name.includes('THAAD') || d.name.includes('S-500') || d.name.toLowerCase().includes('prithvi')) || DEFENCE_CATALOG[0];
+      const longSam = DEFENCE_CATALOG.find(d => d.name.includes('S-400') || d.name.includes('HQ-9C') || d.name.includes('Patriot PAC-3')) || DEFENCE_CATALOG[0];
       const radar = DEFENCE_CATALOG.find(d => d.category === 'RADAR') || DEFENCE_CATALOG[DEFENCE_CATALOG.length - 1];
 
       presetDefenders = [
-        {
-          id: `def-h1-${Date.now()}`,
-          system: bmd,
-          missilesPurchased: 8,
-          x: 50,
-          y: 70,
-          isDestroyed: false,
-          selectedMissile: getBatteryDefaultMissile(bmd)
-        },
-        {
-          id: `def-h2-${Date.now()}`,
-          system: s400,
-          missilesPurchased: 16,
-          x: 42,
-          y: 64,
-          isDestroyed: false,
-          selectedMissile: getBatteryDefaultMissile(s400)
-        },
-        {
-          id: `def-h3-${Date.now()}`,
-          system: radar,
-          missilesPurchased: 0,
-          x: 50,
-          y: 58,
-          isDestroyed: false,
-          selectedMissile: getBatteryDefaultMissile(radar)
-        }
+        mkPresetDefender(`def-h1-${Date.now()}`, abm, 12, 50, 70, 0),
+        mkPresetDefender(`def-h2-${Date.now()}`, longSam, 16, 42, 64, 0),
+        mkPresetDefender(`def-h3-${Date.now()}`, radar, 0, 50, 58, 0),
       ];
     } else {
       const uav = THREAT_CATALOG.find(t => t.type === 'UAV') || THREAT_CATALOG[0];
       const cruise = THREAT_CATALOG.find(t => t.type === 'CRUISE') || THREAT_CATALOG[1];
 
       presetAttackers = [
-        mkPresetThreat(`threat-d1-${Date.now()}`, uav, 8, pak1),
-        mkPresetThreat(`threat-d2-${Date.now()}`, cruise, 2, pak2),
+        mkPresetThreat(`threat-d1-${Date.now()}`, uav, 8, src1),
+        mkPresetThreat(`threat-d2-${Date.now()}`, cruise, 2, src2),
       ];
 
       const qrsam = DEFENCE_CATALOG.find(d => d.name.toLowerCase().includes('qrsam') || d.category === 'SHORT_RANGE') || DEFENCE_CATALOG[1];
@@ -1400,33 +1525,9 @@ export default function SimulationPage() {
       const radar = DEFENCE_CATALOG.find(d => d.category === 'RADAR') || DEFENCE_CATALOG[DEFENCE_CATALOG.length - 1];
 
       presetDefenders = [
-        {
-          id: `def-d1-${Date.now()}`,
-          system: qrsam,
-          missilesPurchased: 16,
-          x: 45,
-          y: 68,
-          isDestroyed: false,
-          selectedMissile: getBatteryDefaultMissile(qrsam)
-        },
-        {
-          id: `def-d2-${Date.now()}`,
-          system: vshorad,
-          missilesPurchased: 20,
-          x: 55,
-          y: 70,
-          isDestroyed: false,
-          selectedMissile: getBatteryDefaultMissile(vshorad)
-        },
-        {
-          id: `def-d3-${Date.now()}`,
-          system: radar,
-          missilesPurchased: 0,
-          x: 50,
-          y: 62,
-          isDestroyed: false,
-          selectedMissile: getBatteryDefaultMissile(radar)
-        }
+        mkPresetDefender(`def-d1-${Date.now()}`, qrsam, 16, 45, 68, 0),
+        mkPresetDefender(`def-d2-${Date.now()}`, vshorad, 20, 55, 70, 0),
+        mkPresetDefender(`def-d3-${Date.now()}`, radar, 0, 50, 62, 0),
       ];
     }
 
@@ -1508,34 +1609,35 @@ export default function SimulationPage() {
     if (!isPlaying || phase !== 'simulate') return;
 
     const interval = setInterval(() => {
-      simTimeRef.current += simSpeed;
-      setSimTime(simTimeRef.current);
-
       const activeThreats = visualThreatsRef.current;
       const activeInterceptors = visualInterceptorsRef.current;
       const currentPlacements = defenderProcuredRef.current;
+      const subSteps = Math.max(1, Math.round(simSpeed));
 
-      // Advance radar sweep angles each tick (6 RPM = full rotation every 10 sim-seconds)
-      const rotPeriodSec = 10;
-      currentPlacements.forEach(p => {
-        if (p.system.category === 'RADAR' && !p.isDestroyed) {
-          const prev = radarSweepAnglesRef.current[p.id] ?? 0;
-          radarSweepAnglesRef.current[p.id] = (prev + (2 * Math.PI / rotPeriodSec) * simSpeed) % (2 * Math.PI);
-        }
-      });
+      for (let sub = 0; sub < subSteps; sub++) {
+        simTimeRef.current += 1;
 
-      // Attacker speed multipliers
-      let speedModifier = 1.0;
-      if (weather === 'CLOUDY') speedModifier = 0.9;
-      if (weather === 'STORMY') speedModifier = 0.75;
+        // Advance radar sweep angles each tick (6 RPM = full rotation every 10 sim-seconds)
+        const rotPeriodSec = 10;
+        currentPlacements.forEach(p => {
+          if (p.system.category === 'RADAR' && !p.isDestroyed) {
+            const prev = radarSweepAnglesRef.current[p.id] ?? 0;
+            radarSweepAnglesRef.current[p.id] = (prev + (2 * Math.PI / rotPeriodSec)) % (2 * Math.PI);
+          }
+        });
 
-      // 1. Move threats
-      activeThreats.forEach(t => {
-        if (t.isDead || t.isLeaked) return;
+        // Attacker speed multipliers
+        let speedModifier = 1.0;
+        if (weather === 'CLOUDY') speedModifier = 0.9;
+        if (weather === 'STORMY') speedModifier = 0.75;
 
-        // Speed in km/s: Mach * 0.34
-        const speedInKmS = t.threat.speed * 0.34 * speedModifier;
-        const distStep = speedInKmS * simSpeed; // since 1 tick = 1s * simSpeed
+        // 1. Move threats
+        activeThreats.forEach(t => {
+          if (t.isDead || t.isLeaked) return;
+
+          // Speed in km/s: Mach * 0.34 (1s substep ensures zero fast-missile tunneling at 5x/10x)
+          const speedInKmS = t.threat.speed * 0.34 * speedModifier;
+          const distStep = speedInKmS;
 
         if (t.isReturning) {
           // Returning to base: distance to target increases
@@ -1864,9 +1966,17 @@ export default function SimulationPage() {
             if (placed.isDestroyed) return false;
             const jammingFactor = ecm === 'HIGH' ? 0.5 : ecm === 'LOW' ? 0.8 : 1.0;
             const rcs = Math.max(0.001, t.threat.rcs ?? 1.0);
-            // Classical Radar Equation: detection range scales with 4th-root of RCS
-            const rcsFactor = Math.pow(rcs, 0.25);
-            const radarInstrumentedRange = placed.system.radarRange || placed.system.range;
+            const isABMBattery = isABMCapableSystem(placed.system.name) || placed.system.category === 'RADAR';
+            const isBallisticOrHypersonic = t.threat.type === 'BALLISTIC' || t.threat.type === 'HYPERSONIC';
+            // Classical Radar Equation + IR/boost-plume ABM early warning cues
+            const rcsFactor =
+              isABMBattery && isBallisticOrHypersonic
+                ? Math.max(0.92, Math.pow(rcs, 0.25))
+                : Math.pow(rcs, 0.25);
+            const radarInstrumentedRange = Math.max(
+              placed.system.radarRange || placed.system.range,
+              isABMBattery && isBallisticOrHypersonic ? (placed.selectedMissile?.range || placed.system.range) * 1.4 : 0
+            );
             const maxDetectRangeKm = radarInstrumentedRange * rcsFactor * jammingFactor;
 
             // Earth Curvature Radar Horizon (Mast height ~30m)
@@ -1903,208 +2013,199 @@ export default function SimulationPage() {
         }
       });
 
-      // 3. Defender firing logical tick (1-per-second staggered ripple launch, 2-3 missiles on isolated targets)
+      // 3. Defender firing logical tick (Shoot-Shoot 2-missile salvos & Shoot-Look-Shoot re-engagement)
       currentPlacements.forEach(placed => {
         if (placed.system.category === 'RADAR' || placed.missilesPurchased <= 0 || placed.isDestroyed) return;
         if (simTimeRef.current < (batteryNextFireTimeRef.current[placed.id] ?? 0)) return;
 
-        const isModern = placed.system.name.includes('S-400') ||
-                         placed.system.name.includes('Barak') ||
-                         placed.system.name.includes('Akash-NG') ||
-                         placed.system.name.includes('SPYDER') ||
-                         placed.system.name.includes('QRSAM') ||
-                         placed.system.name.includes('Patriot') ||
-                         placed.system.name.includes('NASAMS') ||
-                         placed.system.name.includes('IRIS-T') ||
-                         placed.system.name.includes('Sky Sabre');
-        
+        const isModern = isModernIntegratedSAM(placed.system.name);
         const hasStandAloneRadarsInScenario = currentPlacements.some(p => p.system.category === 'RADAR');
         const activeExternalRadars = currentPlacements.filter(p => p.system.category === 'RADAR' && !p.isDestroyed).length;
-        const activeModernADSystems = currentPlacements.filter(p => p.id !== placed.id && !p.isDestroyed && p.system.category !== 'RADAR' && (
-          p.system.name.includes('S-400') || p.system.name.includes('Barak') || p.system.name.includes('Akash-NG') || p.system.name.includes('SPYDER') || p.system.name.includes('QRSAM') || p.system.name.includes('Patriot') || p.system.name.includes('NASAMS') || p.system.name.includes('IRIS-T') || p.system.name.includes('Sky Sabre')
-        )).length;
+        const activeModernADSystems = currentPlacements.filter(
+          p => p.id !== placed.id && !p.isDestroyed && p.system.category !== 'RADAR' && isModernIntegratedSAM(p.system.name)
+        ).length;
 
-        // If radar systems got attacked (destroyed), the air defence systems should not work if they are alone
+        // If external radar systems were destroyed, legacy non-autonomous SAMs cannot engage alone
         if (hasStandAloneRadarsInScenario && activeExternalRadars === 0) {
           if (!isModern || activeModernADSystems === 0) {
-            return; // Doesn't work!
+            return;
           }
         }
 
         let targetThreat: VisualThreat | null = null;
-        let minDistancePct = placed.selectedMissile.range + 1;
+        let bestTargetScore = Infinity;
 
-          // ── Shared engagement rule: doctrine salvo + maxSAMs by threat class ────────
-          const isModernSAM = placed.system.name.includes('S-400') ||
-                              placed.system.name.includes('Barak 8 ER') ||
-                              placed.system.name.includes('Barak 8') ||
-                              placed.system.name.includes('Barak-8') ||
-                              placed.system.name.includes('Akash-NG') ||
-                              placed.system.name.includes('QRSAM') ||
-                              placed.system.name.includes('SPYDER');
+        const isModernSAM = isModernIntegratedSAM(placed.system.name);
+        const isABM = isABMCapableSystem(placed.system.name);
 
-          const getDoctrineSalvo = (threatType: string, threatSpeed: number): { salvoPerSAM: number; maxSAMs: number } => {
-            if (!isModernSAM) return { salvoPerSAM: 1, maxSAMs: 2 };
-            switch (threatType) {
-              case 'UAV': case 'SWARM': case 'ROCKET':
-              case 'LOITERING_MUNITION': case 'GLIDE_BOMB':
-                return { salvoPerSAM: 1, maxSAMs: 2 };
-              case 'FIGHTER': case 'BOMBER': case 'ATTACK_HELICOPTER':
-                return { salvoPerSAM: 2, maxSAMs: 2 };
-              case 'CRUISE': case 'TACTICAL':
-                return threatSpeed >= 3.0
-                  ? { salvoPerSAM: 2, maxSAMs: 3 }  // supersonic
-                  : { salvoPerSAM: 2, maxSAMs: 2 };  // subsonic
-              case 'BALLISTIC':
-                // User cap: max 2 per SAM. Large MRBMs still get 2 but from 3 SAMs.
-                return threatSpeed >= 7.0
-                  ? { salvoPerSAM: 2, maxSAMs: 3 }
-                  : { salvoPerSAM: 2, maxSAMs: 2 };
-              case 'HYPERSONIC':
-                return { salvoPerSAM: threatSpeed >= 12 ? 4 : 3, maxSAMs: 3 };
-              default:
-                return { salvoPerSAM: 1, maxSAMs: 2 };
+        // Shared engagement rule: Shoot-Shoot (2 missiles/target on inbound threats to airbases)
+        const getDoctrineSalvo = (threatType: string, threatSpeed: number): { salvoPerSAM: number; maxSAMs: number } => {
+          if (!isModernSAM) return { salvoPerSAM: 2, maxSAMs: 2 };
+          switch (threatType) {
+            case 'UAV':
+            case 'SWARM':
+            case 'ROCKET':
+            case 'LOITERING_MUNITION':
+            case 'GLIDE_BOMB':
+              return { salvoPerSAM: 1, maxSAMs: 2 };
+            case 'FIGHTER':
+            case 'BOMBER':
+            case 'ATTACK_HELICOPTER':
+              return { salvoPerSAM: 2, maxSAMs: 2 };
+            case 'CRUISE':
+            case 'TACTICAL':
+            case 'TACTICAL_MISSILE':
+              return threatSpeed >= 3.0
+                ? { salvoPerSAM: 2, maxSAMs: 3 }
+                : { salvoPerSAM: 2, maxSAMs: 2 };
+            case 'BALLISTIC':
+              return threatSpeed >= 7.0
+                ? { salvoPerSAM: 2, maxSAMs: 4 }
+                : { salvoPerSAM: 2, maxSAMs: 3 };
+            case 'HYPERSONIC':
+              return { salvoPerSAM: threatSpeed >= 10 ? 3 : 2, maxSAMs: 4 };
+            default:
+              return { salvoPerSAM: 2, maxSAMs: 2 };
+          }
+        };
+
+        const _totalMissiles = currentPlacements
+          .filter(p => !p.isDestroyed && p.system.category !== 'RADAR')
+          .reduce((sum, p) => sum + (Number(p.missilesPurchased) || 0), 0);
+        const _activeThreats = activeThreats.filter(t => !t.isDead && !t.isLeaked && t.detected).length;
+        const _ammoRatio = _activeThreats > 0 ? _totalMissiles / _activeThreats : 99;
+
+        // Only conserve if ammo reserve drops near empty (<1.8 missiles per inbound target)
+        const _consLevel = _ammoRatio <= 1.0 ? 2 : _ammoRatio <= 1.8 ? 1 : 0;
+
+        const getEffectiveSalvo = (threatType: string, threatSpeed: number): number => {
+          const { salvoPerSAM } = getDoctrineSalvo(threatType, threatSpeed);
+          if (_consLevel === 2) {
+            const hiPri = threatType === 'BALLISTIC' || threatType === 'HYPERSONIC' || (threatType === 'CRUISE' && threatSpeed >= 3.0);
+            return hiPri ? Math.min(2, salvoPerSAM) : 1;
+          }
+          if (_consLevel === 1) return Math.min(2, salvoPerSAM);
+          return salvoPerSAM;
+        };
+
+        for (const t of activeThreats) {
+          if (!t.detected || t.isDead || t.isLeaked || t.fellShort) continue;
+
+          let capability = getMissileThreatMultiplier(placed.selectedMissile.name, t.threat.type);
+          if (capability === undefined) {
+            const sysKey = findSystemKey(placed.system.name);
+            if (sysKey && SYSTEM_THREAT_MULTIPLIERS[sysKey]) {
+              const sharedThreatType = mapLocalThreatToShared(t.threat.type);
+              capability = SYSTEM_THREAT_MULTIPLIERS[sysKey][sharedThreatType];
             }
-          };
+          }
+          if (capability === 0.0) continue;
 
-          // ── Ammo Conservation (computed once per battery, before the target loop) ───
-          // Same metrics used in both gate-check and fire-block so they always agree.
-          const _activeSAMCount = currentPlacements.filter(p =>
-            !p.isDestroyed && p.missilesPurchased > 0 && p.system.category !== 'RADAR'
-          ).length;
-          const _totalMissiles = currentPlacements
-            .filter(p => !p.isDestroyed && p.system.category !== 'RADAR')
-            .reduce((sum, p) => sum + (Number(p.missilesPurchased) || 0), 0);
-          const _activeThreats = activeThreats.filter(t =>
-            !t.isDead && !t.isLeaked && t.detected
-          ).length;
-          const _ammoRatio = _activeThreats > 0 ? _totalMissiles / _activeThreats : 99;
-
-          // 0=Normal, 1=Cautious (≤3 SAMs or ratio≤3), 2=Critical (ratio≤1.5)
-          const _consLevel = _ammoRatio <= 1.5 ? 2 : (_activeSAMCount <= 3 || _ammoRatio <= 3.0 ? 1 : 0);
-
-          const getEffectiveSalvo = (threatType: string, threatSpeed: number): number => {
-            const { salvoPerSAM } = getDoctrineSalvo(threatType, threatSpeed);
-            if (_consLevel === 2) {
-              // Critical: 1 for easy, 2 max for high-priority
-              const hiPri = threatType === 'BALLISTIC' || threatType === 'HYPERSONIC' ||
-                            (threatType === 'CRUISE' && threatSpeed >= 3.0);
-              return hiPri ? Math.min(2, salvoPerSAM) : 1;
-            }
-            if (_consLevel === 1) return Math.max(1, salvoPerSAM - 1); // trim by 1
-            return salvoPerSAM; // normal
-          };
-
-          for (const t of activeThreats) {
-            if (!t.detected || t.isDead || t.isLeaked) continue;
-
-            let capability = getMissileThreatMultiplier(placed.selectedMissile.name, t.threat.type);
-            if (capability === undefined) {
-              const sysKey = findSystemKey(placed.system.name);
-              if (sysKey && SYSTEM_THREAT_MULTIPLIERS[sysKey]) {
-                const sharedThreatType = mapLocalThreatToShared(t.threat.type);
-                capability = SYSTEM_THREAT_MULTIPLIERS[sysKey][sharedThreatType];
-              }
-            }
-            if (capability === 0.0) continue;
-
-            const isS400OrBarak8ER = placed.system.name.includes('S-400') || placed.system.name.includes('Barak 8 ER') || placed.system.name.includes('Barak-8 ER');
-            const isDroneSwarm = t.threat.type === 'SWARM';
-            if (isS400OrBarak8ER && isDroneSwarm) {
-              const otherSAMsActive = currentPlacements.some(p => {
-                if (p.id === placed.id) return false;
-                const name = p.system.name;
-                const isOtherS400OrBarak8ER = name.includes('S-400') || name.includes('Barak 8 ER') || name.includes('Barak-8 ER');
-                return !isOtherS400OrBarak8ER && p.system.category !== 'RADAR' && !p.isDestroyed && p.missilesPurchased > 0;
-              });
-              if (otherSAMsActive) {
-                const isFinalStage = t.distanceToTarget !== undefined && t.distanceToTarget <= 45;
-                const noOneFiring = !activeInterceptors.some(i => !i.isDead && i.targetId === t.id);
-                if (!(isFinalStage && noOneFiring)) continue;
-              }
-            }
-
-            if (t.threat.type === 'BALLISTIC') {
-              const isAkashOrPechora = placed.system.name.includes('Akash') || placed.system.name.includes('Pechora');
-              if (isAkashOrPechora) {
-                const teamedWithABM = currentPlacements.some(p => {
-                  if (p.id === placed.id) return false;
-                  const name = p.system.name;
-                  const isABMSystem = name.includes('S-400') || name.includes('Barak 8') || name.includes('Barak-8');
-                  return isABMSystem && !p.isDestroyed && p.missilesPurchased > 0;
-                });
-                if (teamedWithABM) {
-                  const limit = Math.ceil((placed.initialMissilesPurchased ?? 0) * 0.1);
-                  if ((placed.ballisticFiredCount ?? 0) >= limit) continue;
-                }
-              }
-            }
-
-            const targetAltMeters = t.currentAlt ?? t.threat.altitude ?? 1000;
-
-            // Weapon Engagement Zone (WEZ): 3D Altitude Envelope Verification
-            if (targetAltMeters < placed.selectedMissile.minAlt || targetAltMeters > placed.selectedMissile.maxAlt) {
-              continue; // Target is above ceiling or below floor of this interceptor
-            }
-
-            // Weapon Engagement Zone (WEZ): 3D Slant Range Verification (Haversine GPS in theater mode)
-            const groundDistKm =
-              placed.lat !== undefined && placed.lng !== undefined && t.lat !== undefined && t.lng !== undefined
-                ? haversineKm(placed.lat, placed.lng, t.lat, t.lng)
-                : Math.hypot((placed.x - t.x) * 2.5, (placed.y - t.y) * 2.5);
-            const altKm = targetAltMeters / 1000;
-            const slantRangeKm = Math.hypot(groundDistKm, altKm);
-
-            if (slantRangeKm > placed.selectedMissile.range) {
-              continue; // Target is beyond maximum kinematic slant range
-            }
-
-            // Gate: if no other threats are pressing, fire 2-3 sequential interceptors (1 per second) to maximize hit rate
-            const otherActiveThreatsCount = activeThreats.filter(oth => !oth.isDead && !oth.isLeaked && oth.id !== t.id).length;
-            const baseSalvoForGate = getEffectiveSalvo(t.threat.type, t.threat.speed);
-            const effectiveSalvoForGate = otherActiveThreatsCount === 0
-              ? Math.min(3, Math.max(2, baseSalvoForGate))
-              : baseSalvoForGate;
-            const activeSalvoCount = activeInterceptors.filter(i => !i.isDead && i.targetId === t.id && i.batteryId === placed.id).length;
-            if (activeSalvoCount >= effectiveSalvoForGate) continue;
-
-            const { maxSAMs } = getDoctrineSalvo(t.threat.type, t.threat.speed);
-            const activeBatteryEngagements = new Set(
-              activeInterceptors.filter(i => !i.isDead && i.targetId === t.id).map(i => i.batteryId)
-            ).size;
-            if (activeBatteryEngagements >= maxSAMs) continue;
-
-            if (slantRangeKm <= minDistancePct) {
-              minDistancePct = slantRangeKm;
-              targetThreat = t;
+          // Keep strategic long-range ABMs from wasting interceptors on slow UAV swarms when SHORAD exists
+          if (isABM && t.threat.type === 'SWARM') {
+            const otherSAMsActive = currentPlacements.some(
+              p => p.id !== placed.id && !isABMCapableSystem(p.system.name) && p.system.category !== 'RADAR' && !p.isDestroyed && p.missilesPurchased > 0
+            );
+            if (otherSAMsActive) {
+              const isFinalStage = t.distanceToTarget !== undefined && t.distanceToTarget <= 45;
+              const noOneFiring = !activeInterceptors.some(i => !i.isDead && i.targetId === t.id);
+              if (!(isFinalStage && noOneFiring)) continue;
             }
           }
 
+          if (t.threat.type === 'BALLISTIC') {
+            const isLegacyNonABM =
+              (placed.system.name.includes('Akash') && !placed.system.name.includes('Akash-NG')) ||
+              placed.system.name.includes('Pechora');
+            if (isLegacyNonABM) {
+              const teamedWithABM = currentPlacements.some(
+                p => p.id !== placed.id && isABMCapableSystem(p.system.name) && !p.isDestroyed && p.missilesPurchased > 0
+              );
+              if (teamedWithABM) {
+                const limit = Math.ceil((placed.initialMissilesPurchased ?? 0) * 0.1);
+                if ((placed.ballisticFiredCount ?? 0) >= limit) continue;
+              }
+            }
+          }
+
+          const targetAltMeters = t.currentAlt ?? t.threat.altitude ?? 1000;
+
+          // Weapon Engagement Zone (WEZ): 3D Slant Range Verification (Haversine GPS in theater mode)
+          const groundDistKm =
+            placed.lat !== undefined && placed.lng !== undefined && t.lat !== undefined && t.lng !== undefined
+              ? haversineKm(placed.lat, placed.lng, t.lat, t.lng)
+              : Math.hypot((placed.x - t.x) * 2.5, (placed.y - t.y) * 2.5);
+          const altKm = targetAltMeters / 1000;
+          const slantRangeKm = Math.hypot(groundDistKm, altKm);
+
+          if (slantRangeKm > placed.selectedMissile.range) {
+            continue;
+          }
+
+          // Weapon Engagement Zone (WEZ): 3D Altitude Envelope (with predictive terminal dive gate for endo-ABMs)
+          let altPermitted =
+            targetAltMeters >= placed.selectedMissile.minAlt && targetAltMeters <= placed.selectedMissile.maxAlt;
+          if (!altPermitted && (t.threat.type === 'BALLISTIC' || t.threat.type === 'HYPERSONIC') && !t.isReturning) {
+            const closingSpeedKmS = Math.max(0.5, (placed.selectedMissile.speed + t.threat.speed * 0.5) * 0.34);
+            const tEstSec = Math.min(35, Math.max(6, groundDistKm / closingSpeedKmS));
+            const projProgress = Math.min(
+              0.98,
+              t.progress + (t.threat.speed * 0.34 * tEstSec) / Math.max(20, t.initialDistance ?? 200)
+            );
+            const predictedAlt = calculatePhysicalAltitude(t.threat, projProgress, false);
+            if (predictedAlt >= placed.selectedMissile.minAlt && predictedAlt <= placed.selectedMissile.maxAlt) {
+              altPermitted = true;
+            }
+          }
+          if (!altPermitted) continue;
+
+          // Shoot-Shoot salvo gating: enforce at least 2 interceptors per threat when threats <= 3
+          const activeThreatsCount = activeThreats.filter(oth => !oth.isDead && !oth.isLeaked && !oth.fellShort).length;
+          const baseSalvoForGate = getEffectiveSalvo(t.threat.type, t.threat.speed);
+          const effectiveSalvoForGate =
+            activeThreatsCount <= 3 && t.threat.type !== 'UAV'
+              ? Math.max(2, baseSalvoForGate)
+              : baseSalvoForGate;
+          const activeSalvoCount = activeInterceptors.filter(
+            i => !i.isDead && !i.isA2A && i.targetId === t.id && i.batteryId === placed.id
+          ).length;
+          if (activeSalvoCount >= effectiveSalvoForGate) continue;
+
+          const { maxSAMs } = getDoctrineSalvo(t.threat.type, t.threat.speed);
+          const totalActiveOnTarget = activeInterceptors.filter(i => !i.isDead && !i.isA2A && i.targetId === t.id).length;
+          const activeBatteryEngagements = new Set(
+            activeInterceptors.filter(i => !i.isDead && !i.isA2A && i.targetId === t.id).map(i => i.batteryId)
+          ).size;
+          if (activeBatteryEngagements >= maxSAMs) continue;
+
+          // Priority Score: Unengaged threats first (0 chasing -> +0, 1 chasing -> +120, >=2 -> +400), then closest/urgent
+          const urgencyKm = t.distanceToTarget ?? slantRangeKm;
+          const priorityScore = totalActiveOnTarget * 150 + urgencyKm * 0.6 + slantRangeKm * 0.4;
+          if (priorityScore < bestTargetScore) {
+            bestTargetScore = priorityScore;
+            targetThreat = t;
+          }
+        }
+
         if (targetThreat) {
-          const otherActiveThreatsCount = activeThreats.filter(oth => !oth.isDead && !oth.isLeaked && oth.id !== targetThreat!.id).length;
-          const baseSalvoCount = getEffectiveSalvo(targetThreat.threat.type, targetThreat.threat.speed);
-          const desiredSalvoTotal = otherActiveThreatsCount === 0
-            ? Math.min(3, Math.max(2, baseSalvoCount))
-            : baseSalvoCount;
-          const currentChasingCount = activeInterceptors.filter(i => !i.isDead && i.targetId === targetThreat!.id && i.batteryId === placed.id).length;
-          // Staggered sequential launch: 1 missile per sim-second until 2-3 missiles are chasing the target
-          const missilesToFire = placed.missilesPurchased > 0 && currentChasingCount < desiredSalvoTotal ? 1 : 0;
+          const lockedTarget = targetThreat;
+          const activeThreatsCount = activeThreats.filter(oth => !oth.isDead && !oth.isLeaked && !oth.fellShort).length;
+          const baseSalvoCount = getEffectiveSalvo(lockedTarget.threat.type, lockedTarget.threat.speed);
+          const desiredSalvoTotal =
+            activeThreatsCount <= 3 && lockedTarget.threat.type !== 'UAV'
+              ? Math.max(2, baseSalvoCount)
+              : baseSalvoCount;
+          const currentChasingCount = activeInterceptors.filter(
+            i => !i.isDead && !i.isA2A && i.targetId === lockedTarget.id && i.batteryId === placed.id
+          ).length;
+          const neededForTarget = Math.max(0, desiredSalvoTotal - currentChasingCount);
+          // Modern multi-channel phased-array batteries ripple-fire twin 2-missile salvo cleanly when threats arrive
+          const maxBatchPerTick = isModernSAM && activeThreatsCount <= 3 ? 2 : 1;
+          const missilesToFire = Math.min(placed.missilesPurchased, neededForTarget, maxBatchPerTick);
           if (missilesToFire <= 0) return;
           batteryNextFireTimeRef.current[placed.id] = simTimeRef.current + 1;
 
-          const isAdvanced = placed.system.name.includes('S-400') ||
-                             placed.system.name.includes('Barak') ||
-                             placed.system.name.includes('Akash-NG') ||
-                             placed.system.name.includes('SPYDER') ||
-                             placed.system.name.includes('QRSAM') ||
-                             placed.selectedMissile.name.includes('40N6') ||
-                             placed.selectedMissile.name.includes('48N6') ||
-                             placed.selectedMissile.name.includes('9M96') ||
-                             placed.selectedMissile.name.includes('Barak') ||
-                             placed.selectedMissile.name.includes('Akash-NG') ||
-                             placed.selectedMissile.name.includes('Derby') ||
-                             placed.selectedMissile.name.includes('Python') ||
-                             placed.selectedMissile.name.includes('QRSAM');
+          const isAdvanced = isModernIntegratedSAM(placed.system.name) || isABMCapableSystem(placed.selectedMissile.name);
 
           // --- Radar Cueing Bonus ---
           let radarBonus = 0;
@@ -2127,14 +2228,14 @@ export default function SimulationPage() {
           placed.missilesPurchased -= missilesToFire;
           setSpentDefenderMissilesCost(prev => prev + placed.selectedMissile.cost * missilesToFire);
 
-          if (targetThreat.threat.type === 'BALLISTIC' && placed.ballisticFiredCount !== undefined) {
+          if (lockedTarget.threat.type === 'BALLISTIC' && placed.ballisticFiredCount !== undefined) {
             placed.ballisticFiredCount += missilesToFire;
           }
 
-          const targetAlt = Math.round(targetThreat.currentAlt ?? targetThreat.threat.altitude);
+          const targetAlt = Math.round(lockedTarget.currentAlt ?? lockedTarget.threat.altitude);
           const initialSlantDist = Math.hypot(
-            (targetThreat.x - placed.x) * 2.5,
-            (targetThreat.y - placed.y) * 2.5,
+            (lockedTarget.x - placed.x) * 2.5,
+            (lockedTarget.y - placed.y) * 2.5,
             (targetAlt - 50) / 1000
           );
 
@@ -2152,11 +2253,11 @@ export default function SimulationPage() {
             let interceptAccuracy = placed.selectedMissile.accuracy;
 
             // Apply system/missile threat capability coefficient
-            let coefficient = getMissileThreatMultiplier(placed.selectedMissile.name, targetThreat.threat.type);
+            let coefficient = getMissileThreatMultiplier(placed.selectedMissile.name, lockedTarget.threat.type);
             if (coefficient === undefined) {
               const sysKey = findSystemKey(placed.system.name);
               if (sysKey && SYSTEM_THREAT_MULTIPLIERS[sysKey]) {
-                const sharedThreatType = mapLocalThreatToShared(targetThreat.threat.type);
+                const sharedThreatType = mapLocalThreatToShared(lockedTarget.threat.type);
                 coefficient = SYSTEM_THREAT_MULTIPLIERS[sysKey][sharedThreatType];
               }
             }
@@ -2171,10 +2272,8 @@ export default function SimulationPage() {
             // Apply ARM radar attacked penalty
             if (hasStandAloneRadarsInScenario && currentPlacements.some(p => p.system.category === 'RADAR' && p.isDestroyed)) {
               if (activeExternalRadars > 0) {
-                // uses that external radar, but hit rate drops by 30%
                 interceptAccuracy = interceptAccuracy * 0.70;
               } else if (activeModernADSystems > 0) {
-                // uses peer modern AD system radar, but hit rate drops by 60%
                 interceptAccuracy = interceptAccuracy * 0.40;
               }
             }
@@ -2183,14 +2282,20 @@ export default function SimulationPage() {
             interceptAccuracy = Math.min(0.99, Math.max(0, interceptAccuracy + (Math.random() - 0.5) * 0.04));
 
             const intId = `int-${Date.now()}-${s}-${Math.random().toString(36).substr(2, 4)}`;
-            // Tag interceptor with active radar cue if bonus > 0
             if (radarBonus > 0) {
               const cuingRadarId = Object.keys(radarCuedKillsRef.current)[0];
               if (cuingRadarId) interceptorRadarCueRef.current[intId] = cuingRadarId;
             }
+            const initBearingDeg =
+              placed.lat !== undefined && placed.lng !== undefined && lockedTarget.lat !== undefined && lockedTarget.lng !== undefined
+                ? computeCourseBearingDeg(placed.lat, placed.lng, lockedTarget.lat, lockedTarget.lng)
+                : 0;
+
             activeInterceptors.push({
               id: intId,
               batteryId: placed.id,
+              missileName: placed.selectedMissile.name,
+              maxRangeKm: placed.selectedMissile.range,
               startX: placed.x,
               startY: placed.y,
               startAlt: 50,
@@ -2202,8 +2307,11 @@ export default function SimulationPage() {
               startLng: placed.lng,
               alt: 50,
               initialSlantDist,
-              flightTime: 0,
-              targetId: targetThreat.id,
+              flightTime: -s * 0.45,
+              flownKm: 0,
+              minDist3DKm: initialSlantDist,
+              headingDeg: initBearingDeg,
+              targetId: lockedTarget.id,
               progress: 0,
               accuracy: interceptAccuracy,
               isDead: false,
@@ -2214,7 +2322,7 @@ export default function SimulationPage() {
 
           setSimLogs(prev => [...prev, {
             time: simTimeRef.current,
-            message: `[RIPPLE ${currentChasingCount + 1}/${desiredSalvoTotal}] ${placed.system.name} fired ${placed.selectedMissile.name} — Target Range: ${Math.round(targetThreat.flownKm ?? 0)}/${targetThreat.maxRangeKm ?? '--'}km, Slant: ${initialSlantDist.toFixed(0)}km${radarBonus > 0 ? ` [Radar +${(radarBonus * 100).toFixed(0)}%]` : ''}`,
+            message: `[SALVO ${currentChasingCount + missilesToFire}/${desiredSalvoTotal}] ${placed.system.name} fired ${missilesToFire}x ${placed.selectedMissile.name} — Target: ${lockedTarget.threat.name} (${Math.round(lockedTarget.flownKm ?? 0)}km), Slant: ${initialSlantDist.toFixed(0)}km${radarBonus > 0 ? ` [Radar +${(radarBonus * 100).toFixed(0)}%]` : ''}`,
             type: 'LAUNCH'
           }]);
         }
@@ -2235,7 +2343,7 @@ export default function SimulationPage() {
           const dx = targetSAM.x - interceptor.x;
           const dy = targetSAM.y - interceptor.y;
           const distPct = Math.sqrt(dx * dx + dy * dy);
-          const stepPct = ((interceptor.speed * 0.34) / 2.5) * simSpeed;
+          const stepPct = (interceptor.speed * 0.34) / 2.5;
 
           if (stepPct >= distPct) {
             interceptor.x = targetSAM.x;
@@ -2432,25 +2540,29 @@ export default function SimulationPage() {
         const dzKm = (targetAltMeters - intAltMeters) / 1000;
         const dist3DKm = Math.hypot(groundDistKm, dzKm);
 
-        // Rocket booster acceleration curve: starts at 45% speed, reaches max Mach speed in 2.2 seconds
-        interceptor.flightTime = (interceptor.flightTime ?? 0) + simSpeed;
-        const accelFactor = Math.min(1.0, 0.45 + 0.55 * (interceptor.flightTime / 2.2));
-        const currentSpeedMach = interceptor.speed * accelFactor;
-        const speedKmS = currentSpeedMach * 0.34; // 1 Mach = 0.34 km/s
-        const stepKm = speedKmS * simSpeed;
+        // Rocket booster acceleration curve: starts at 55% speed, reaches max Mach in 1.8 seconds (negative flightTime = twin ripple stagger)
+        interceptor.flightTime = (interceptor.flightTime ?? 0) + 1;
+        if (interceptor.flightTime < 0) return;
 
-        if (stepKm >= dist3DKm || dist3DKm < 0.25) {
-          interceptor.x = target.x;
-          interceptor.y = target.y;
-          if (hasGeo) {
-            interceptor.lat = target.lat;
-            interceptor.lng = target.lng;
-          }
-          interceptor.alt = targetAltMeters;
+        const accelFactor = Math.min(1.0, 0.55 + 0.45 * (interceptor.flightTime / 1.8));
+        const currentSpeedMach = interceptor.speed * accelFactor;
+        const speedKmS = currentSpeedMach * 0.34;
+        const stepKm = speedKmS;
+        interceptor.flownKm = (interceptor.flownKm ?? 0) + stepKm;
+
+        const triggerSelfDestruct = (reason: string) => {
           interceptor.isDead = true;
-          
-          const hits = Math.random() < interceptor.accuracy;
-          
+          explosionsRef.current.push({
+            id: `sd-${Date.now()}-${Math.random()}`,
+            x: interceptor.x,
+            y: interceptor.y,
+            lat: interceptor.lat,
+            lng: interceptor.lng,
+            alt: intAltMeters,
+            progress: 0,
+            createdAt: Date.now(),
+            kind: 'self_destruct',
+          });
           const battery = currentPlacements.find(b => b.id === interceptor.batteryId);
           if (battery) {
             setEngagements(prev => [
@@ -2459,8 +2571,71 @@ export default function SimulationPage() {
                 systemId: battery.system.id,
                 systemName: battery.system.name,
                 threatType: target.threat.type,
-                success: hits
-              }
+                success: false,
+              },
+            ]);
+          }
+          setSimLogs(prev => [
+            ...prev,
+            {
+              time: simTimeRef.current,
+              message: `[SELF-DESTRUCT] ${interceptor.missileName || 'SAM'} (${reason}) against ${target.threat.name} — auto-detonated mid-air; AD re-engaging!`,
+              type: 'INTERCEPT_FAIL',
+            },
+          ]);
+        };
+
+        // 1. Mid-Air Self-Destruct if target overtook/passed CPA, exceeded kinematic fuel range, or would force reverse chase
+        if (interceptor.maxRangeKm && interceptor.flownKm > interceptor.maxRangeKm * 1.15) {
+          triggerSelfDestruct('fuel / max range exhausted');
+          return;
+        }
+        const prevMin = interceptor.minDist3DKm ?? dist3DKm;
+        if (dist3DKm < prevMin) {
+          interceptor.minDist3DKm = dist3DKm;
+        } else if ((interceptor.flownKm ?? 0) > 2.5 && prevMin < 15 && dist3DKm > prevMin + Math.max(1.2, stepKm * 0.5)) {
+          triggerSelfDestruct('target overshot CPA — no reverse pursuit');
+          return;
+        }
+        // Only trigger reverse-chase aspect self-destruct when target is genuinely fleeing (RTB) or behind horizontal interceptor plane
+        if ((interceptor.flownKm ?? 0) > 4.0 && interceptor.headingDeg !== undefined && hasGeo && groundDistKm > 15.0 && Math.abs(dzKm) < 35) {
+          const bearingToTarget = computeCourseBearingDeg(interceptor.lat!, interceptor.lng!, target.lat!, target.lng!);
+          const angDiff = Math.abs(((bearingToTarget - interceptor.headingDeg + 540) % 360) - 180);
+          if (angDiff > 110) {
+            triggerSelfDestruct(`aspect ${angDiff.toFixed(0)}° behind flight vector`);
+            return;
+          }
+        }
+        if (target.isReturning && (interceptor.prevDist3DKm ?? dist3DKm) < dist3DKm - 0.6 && (interceptor.flownKm ?? 0) > 3.0) {
+          triggerSelfDestruct('target RTB / retreating — aborting reverse chase');
+          return;
+        }
+        interceptor.prevDist3DKm = dist3DKm;
+
+        // 2. Terminal Intercept & Fuze Check (wide sweep bubble covers relative target + interceptor closing distance per 1s step)
+        const closingPerStepKm = target.threat.speed * 0.34 * speedModifier;
+        const hitBubbleKm = Math.max(0.8, stepKm + closingPerStepKm * 0.55);
+        if (stepKm >= dist3DKm || dist3DKm <= hitBubbleKm) {
+          interceptor.x = target.x;
+          interceptor.y = target.y;
+          if (hasGeo) {
+            interceptor.lat = target.lat;
+            interceptor.lng = target.lng;
+          }
+          interceptor.alt = targetAltMeters;
+          interceptor.isDead = true;
+
+          const hits = Math.random() < interceptor.accuracy;
+          const battery = currentPlacements.find(b => b.id === interceptor.batteryId);
+          if (battery) {
+            setEngagements(prev => [
+              ...prev,
+              {
+                systemId: battery.system.id,
+                systemName: battery.system.name,
+                threatType: target.threat.type,
+                success: hits,
+              },
             ]);
           }
 
@@ -2476,49 +2651,110 @@ export default function SimulationPage() {
               alt: targetAltMeters,
               progress: 0,
               createdAt: Date.now(),
+              kind: 'kinetic',
             });
-            // Credit cued kill to the radar that assisted this interceptor
             const cuingRadarId = interceptorRadarCueRef.current[interceptor.id];
             if (cuingRadarId && radarCuedKillsRef.current[cuingRadarId]) {
               radarCuedKillsRef.current[cuingRadarId].cuedKills++;
             }
             delete interceptorRadarCueRef.current[interceptor.id];
-            setSimLogs(prev => [...prev, {
-              time: simTimeRef.current,
-              message: `[KILL] Target ${target.threat.name} neutralized at ${Math.round(target.flownKm ?? 0)}km flown — Intercept Slant: ${dist3DKm.toFixed(1)}km`,
-              type: 'INTERCEPT_SUCCESS'
-            }]);
+            setSimLogs(prev => [
+              ...prev,
+              {
+                time: simTimeRef.current,
+                message: `[KILL] ${interceptor.missileName || 'SAM'} intercepted ${target.threat.name} at ${Math.round(target.flownKm ?? 0)}km flown — Slant: ${dist3DKm.toFixed(1)}km`,
+                type: 'INTERCEPT_SUCCESS',
+              },
+            ]);
           } else {
-            setSimLogs(prev => [...prev, {
-              time: simTimeRef.current,
-              message: `[MISS] Interceptor passed ${target.threat.name} at ${Math.round(target.flownKm ?? 0)}km flight distance`,
-              type: 'INTERCEPT_FAIL'
-            }]);
+            // Proximity miss -> warhead auto-self-destructs in mid-air rather than continuing tail chase
+            explosionsRef.current.push({
+              id: `sd-${Date.now()}-${Math.random()}`,
+              x: target.x,
+              y: target.y,
+              lat: target.lat,
+              lng: target.lng,
+              alt: intAltMeters,
+              progress: 0,
+              createdAt: Date.now(),
+              kind: 'self_destruct',
+            });
+            setSimLogs(prev => [
+              ...prev,
+              {
+                time: simTimeRef.current,
+                message: `[MISS • SELF-DESTRUCT] ${interceptor.missileName || 'SAM'} passed ${target.threat.name} & auto-detonated mid-air — battery launching follow-up!`,
+                type: 'INTERCEPT_FAIL',
+              },
+            ]);
           }
         } else {
-          // Advance interceptor along 3D flight direction vector (both GPS and local sim grid)
-          if (hasGeo && groundDistKm > 0.05) {
-            const frac = Math.min(1, stepKm / dist3DKm);
-            const [nextLat, nextLng] = interpolateLatLng(
-              interceptor.lat!,
-              interceptor.lng!,
-              target.lat!,
-              target.lng!,
-              frac
-            );
+          // 3. Safe Horizontal-Clamped Lead-Pursuit Guidance (never leads past the interceptor-target midpoint)
+          const threatSpeedKmS = target.threat.speed * 0.34 * speedModifier;
+          const horizClosingKmS = Math.max(0.8, speedKmS + threatSpeedKmS);
+          const tLeadSec = groundDistKm > 12 ? Math.min(2.2, (groundDistKm * 0.4) / horizClosingKmS) : 0;
+          const projStepFrac =
+            ((threatSpeedKmS * tLeadSec) / Math.max(20, target.initialDistance ?? 200)) * (target.isReturning ? -1 : 1);
+          const leadProgress = Math.max(0, Math.min(0.99, (target.progress ?? 0) + projStepFrac));
+
+          let aimLat = target.lat;
+          let aimLng = target.lng;
+          if (
+            hasGeo &&
+            target.startLat !== undefined &&
+            target.startLng !== undefined &&
+            target.targetLat !== undefined &&
+            target.targetLng !== undefined
+          ) {
+            const [lLat, lLng] = interpolateLatLng(target.startLat, target.startLng, target.targetLat, target.targetLng, leadProgress);
+            aimLat = lLat;
+            aimLng = lLng;
+          }
+          const aimAlt = calculatePhysicalAltitude(target.threat, leadProgress, !!target.isReturning);
+          const leadGroundDistKm =
+            hasGeo && aimLat !== undefined && aimLng !== undefined
+              ? haversineKm(interceptor.lat!, interceptor.lng!, aimLat, aimLng)
+              : groundDistKm;
+          const altDiffKm = (aimAlt - intAltMeters) / 1000;
+          const leadDist3DKm = Math.max(0.05, Math.hypot(leadGroundDistKm, altDiffKm));
+
+          if (hasGeo && aimLat !== undefined && aimLng !== undefined && leadGroundDistKm > 0.05) {
+            interceptor.headingDeg = computeCourseBearingDeg(interceptor.lat!, interceptor.lng!, aimLat, aimLng);
+            const frac = Math.min(1, stepKm / leadDist3DKm);
+            const [nextLat, nextLng] = interpolateLatLng(interceptor.lat!, interceptor.lng!, aimLat, aimLng, frac);
             interceptor.lat = nextLat;
             interceptor.lng = nextLng;
           }
           if (dist3DKm > 0.01) {
-            interceptor.x += (dxKm / dist3DKm) * (stepKm / 2.5);
-            interceptor.y += (dyKm / dist3DKm) * (stepKm / 2.5);
+            const targetAimX =
+              target.startX !== undefined && target.targetX !== undefined
+                ? target.startX + (target.targetX - target.startX) * leadProgress
+                : target.x;
+            const targetAimY =
+              target.startY !== undefined && target.targetY !== undefined
+                ? target.startY + (target.targetY - target.startY) * leadProgress
+                : target.y;
+            const ldx = (targetAimX - interceptor.x) * 2.5;
+            const ldy = (targetAimY - interceptor.y) * 2.5;
+            const l3d = Math.max(0.05, Math.hypot(ldx, ldy, altDiffKm));
+            interceptor.x += (ldx / l3d) * (stepKm / 2.5);
+            interceptor.y += (ldy / l3d) * (stepKm / 2.5);
           }
-          interceptor.alt = intAltMeters + (dzKm / Math.max(0.01, dist3DKm)) * (stepKm * 1000);
+          // High-G vertical loft boost for high-altitude ABM climbs so vertical apogee closes cleanly alongside horizontal range
+          const loftBoost = altDiffKm > 8 ? Math.min(1.8, 1 + altDiffKm / 60) : 1.0;
+          const nextAlt = intAltMeters + (altDiffKm / leadDist3DKm) * (stepKm * 1000) * loftBoost;
+          interceptor.alt = altDiffKm >= 0 ? Math.min(aimAlt, nextAlt) : Math.max(aimAlt, nextAlt);
           if (interceptor.initialSlantDist) {
-            interceptor.progress = Math.min(1, Math.max(0, 1 - (dist3DKm / interceptor.initialSlantDist)));
+            interceptor.progress = Math.min(1, Math.max(0, 1 - dist3DKm / interceptor.initialSlantDist));
           }
         }
       });
+
+        if (activeThreats.every(t => t.isDead || t.isLeaked) && activeInterceptors.every(i => i.isDead)) {
+          break;
+        }
+      } // end subSteps loop
+      setSimTime(simTimeRef.current);
 
       // Prune expired kinetic explosions so stale detonations never linger across views
       const expNow = Date.now();
@@ -2854,11 +3090,11 @@ export default function SimulationPage() {
         drawInterceptorMissile(ctx, intX, intY, heading, startX, startY, 1, i.color, i.isA2A);
       });
 
-      // Draw kinetic intercept explosions
+      // Draw kinetic intercept & mid-air self-destruct flak explosions
       explosionsRef.current = explosionsRef.current.filter(exp => {
         const expPixelX = (exp.x / 100) * logicalW;
         const expPixelY = (exp.y / 100) * logicalH;
-        drawExplosion(ctx, expPixelX, expPixelY, exp.progress);
+        drawExplosion(ctx, expPixelX, expPixelY, exp.progress, exp.kind || 'kinetic');
         exp.progress += 0.04;
         return exp.progress < 1;
       });
@@ -3238,6 +3474,89 @@ export default function SimulationPage() {
             </div>
           </div>
 
+          {/* Theater Nation Pair Selector Card */}
+          <div className="card p-6 border border-white/10 bg-[#111317]/95 shadow-[0_16px_40px_rgba(0,0,0,0.5)] space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-white/[0.06] border border-white/10 flex items-center justify-center text-emerald-400">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <circle cx="12" cy="12" r="10" />
+                    <path d="M2 12h20M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z" />
+                  </svg>
+                </div>
+                <div>
+                  <h3 className="text-sm font-semibold text-white tracking-tight">Theater Conflict Sides & Sovereign Placement</h3>
+                  <p className="text-[11px] text-neutral-400 font-sans">
+                    Enforces realistic sovereign geofencing — strike launches inside attacker nation, air defense inside defender nation
+                  </p>
+                </div>
+              </div>
+              <span className="text-[11px] font-mono px-3 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 font-semibold self-start sm:self-auto">
+                {NATION_META[attackerNation].flag} {NATION_META[attackerNation].name} → {NATION_META[defenderNation].flag} {NATION_META[defenderNation].name}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Attacking Nation Selector */}
+              <div className="p-4 rounded-2xl bg-rose-500/[0.05] border border-rose-500/20 space-y-2.5">
+                <span className="text-xs font-semibold text-rose-300 block">Attacking Nation (Strike Launch Origin)</span>
+                <div className="grid grid-cols-3 gap-2">
+                  {(['pakistan', 'china', 'india'] as TheaterNation[]).map(nat => {
+                    const meta = NATION_META[nat];
+                    const selected = attackerNation === nat;
+                    return (
+                      <button
+                        key={`att-${nat}`}
+                        type="button"
+                        onClick={() => handleSelectNations(nat, defenderNation)}
+                        className={`py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95 ${
+                          selected
+                            ? 'bg-rose-500/25 border-rose-400 text-white shadow-sm'
+                            : 'bg-white/[0.03] border-white/10 text-neutral-400 hover:text-white'
+                        }`}
+                      >
+                        <span>{meta.flag}</span>
+                        <span>{meta.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <span className="text-[10px] text-neutral-400 block font-mono">
+                  Allowed Strike Origins: {getAirbasesForNation(attackerNation).length} {NATION_META[attackerNation].airbasesLabel} & sovereign airspace
+                </span>
+              </div>
+
+              {/* Defending Nation Selector */}
+              <div className="p-4 rounded-2xl bg-emerald-500/[0.05] border border-emerald-500/20 space-y-2.5">
+                <span className="text-xs font-semibold text-emerald-300 block">Defending Nation (Air Defense Deployment)</span>
+                <div className="grid grid-cols-3 gap-2">
+                  {(['india', 'pakistan', 'china'] as TheaterNation[]).map(nat => {
+                    const meta = NATION_META[nat];
+                    const selected = defenderNation === nat;
+                    return (
+                      <button
+                        key={`def-${nat}`}
+                        type="button"
+                        onClick={() => handleSelectNations(attackerNation, nat)}
+                        className={`py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95 ${
+                          selected
+                            ? 'bg-emerald-500/25 border-emerald-400 text-white shadow-sm'
+                            : 'bg-white/[0.03] border-white/10 text-neutral-400 hover:text-white'
+                        }`}
+                      >
+                        <span>{meta.flag}</span>
+                        <span>{meta.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <span className="text-[10px] text-neutral-400 block font-mono">
+                  Allowed AD Sites: {getAirbasesForNation(defenderNation).length} {NATION_META[defenderNation].airbasesLabel} & territory
+                </span>
+              </div>
+            </div>
+          </div>
+
           {/* Action Row */}
           <div className="flex justify-between items-center p-4 rounded-2xl bg-white/[0.03] border border-white/10 backdrop-blur-xl">
             <span className="text-xs text-neutral-400 font-sans">
@@ -3378,18 +3697,18 @@ export default function SimulationPage() {
                         </div>
                       </div>
 
-                      {/* Pakistan Launch Site & Assigned Indian Target Airbase */}
+                      {/* Attacker Launch Site & Assigned Defender Target Airbase */}
                       <div className="bg-black/35 p-2.5 rounded-xl border border-white/5 space-y-1.5 font-mono text-[10px]" onClick={e => e.stopPropagation()}>
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-neutral-400">Launch (PAK):</span>
+                          <span className="text-neutral-400">Launch ({NATION_META[attackerNation].shortCode}):</span>
                           <span className="text-red-300 font-semibold truncate max-w-[165px]">{item.launchLabel}</span>
                         </div>
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-neutral-400">Target (IND):</span>
+                          <span className="text-neutral-400">Target ({NATION_META[defenderNation].shortCode}):</span>
                           <select
                             value={item.targetBaseId}
                             onChange={(e) => {
-                              const ab = STRATEGIC_AIRBASES.find(b => b.id === e.target.value);
+                              const ab = getAirbasesForNation(defenderNation).find(b => b.id === e.target.value);
                               if (ab) {
                                 setAttackerProcured(prev =>
                                   prev.map(x =>
@@ -3402,7 +3721,7 @@ export default function SimulationPage() {
                             }}
                             className="bg-zinc-900 border border-white/10 rounded px-1.5 py-0.5 text-[10px] text-emerald-300 font-mono outline-none max-w-[165px]"
                           >
-                            {STRATEGIC_AIRBASES.map(ab => (
+                            {getAirbasesForNation(defenderNation).map(ab => (
                               <option key={ab.id} value={ab.id}>
                                 {ab.name}
                               </option>
@@ -3668,10 +3987,10 @@ export default function SimulationPage() {
             <div className="flex items-center justify-between gap-2 pb-1 border-b border-white/[0.06]">
               <div>
                 <h3 className="text-[11px] font-semibold text-rose-400 tracking-tight uppercase font-mono">
-                  Strike Planner
+                  Strike Planner ({NATION_META[attackerNation].shortCode} → {NATION_META[defenderNation].shortCode})
                 </h3>
-                <span className="text-[9.5px] font-mono text-amber-300 truncate block max-w-[160px]">
-                  {pendingLaunchCoord.label.replace(/^PAK Base\s+/i, '').split(' ')[0]} → {pendingTargetBase.name.replace(' AFS', '')}
+                <span className="text-[9.5px] font-mono text-amber-300 truncate block max-w-[175px]">
+                  {pendingLaunchCoord.label.replace(/^(PAF Base|PLAAF)\s+/i, '').split(' ')[0]} → {pendingTargetBase.name.replace(/^(PAF Base|PLAAF)\s+/i, '').replace(' AFS', '')}
                 </span>
               </div>
               <button
@@ -3685,8 +4004,40 @@ export default function SimulationPage() {
               </button>
             </div>
 
+            {/* Quick Nation Side Switcher right on Planner */}
+            <div className="flex items-center justify-between gap-1.5 text-[9.5px] font-mono bg-black/35 px-2 py-1.5 rounded-lg border border-white/5">
+              <div className="flex items-center gap-1">
+                <span className="text-rose-400">ATT:</span>
+                {(['pakistan', 'china', 'india'] as TheaterNation[]).map(n => (
+                  <button
+                    key={`p-att-${n}`}
+                    type="button"
+                    onClick={() => handleSelectNations(n, defenderNation)}
+                    className={`px-1.5 py-0.5 rounded cursor-pointer ${attackerNation === n ? 'bg-rose-500/30 text-white border border-rose-400/60 font-bold' : 'text-neutral-400 hover:text-white'}`}
+                  >
+                    {NATION_META[n].shortCode}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-1">
+                <span className="text-emerald-400">DEF:</span>
+                {(['india', 'pakistan', 'china'] as TheaterNation[]).map(n => (
+                  <button
+                    key={`p-def-${n}`}
+                    type="button"
+                    onClick={() => handleSelectNations(attackerNation, n)}
+                    className={`px-1.5 py-0.5 rounded cursor-pointer ${defenderNation === n ? 'bg-emerald-500/30 text-white border border-emerald-400/60 font-bold' : 'text-neutral-400 hover:text-white'}`}
+                  >
+                    {NATION_META[n].shortCode}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <TheaterMapPlanner
               mode="attacker"
+              attackerNation={attackerNation}
+              defenderNation={defenderNation}
               attackerUnits={attackerProcured.map(item => ({
                 id: item.id,
                 name: item.threat.name,
@@ -3710,7 +4061,7 @@ export default function SimulationPage() {
             />
 
             <p className="text-[10px] text-neutral-400 font-sans leading-snug">
-              Previous weapon routes blend softly into the map. Click any salvo item to highlight its range ring and assign targets.
+              Strikes can only launch from inside {NATION_META[attackerNation].name}. Click inside {NATION_META[attackerNation].name} to set launch point, and click any green base inside {NATION_META[defenderNation].name} to target.
             </p>
           </div>
         </div>
@@ -3916,11 +4267,11 @@ export default function SimulationPage() {
                                   )}
                                 </div>
                                 <div className="flex items-center justify-between gap-2" onClick={e => e.stopPropagation()}>
-                                  <span className="text-neutral-400 font-mono text-[9px]">Stationed Base:</span>
+                                  <span className="text-neutral-400 font-mono text-[9px]">Stationed ({NATION_META[defenderNation].shortCode}):</span>
                                   <select
                                     value={battery.stationedBaseId || ''}
                                     onChange={(e) => {
-                                      const ab = STRATEGIC_AIRBASES.find(b => b.id === e.target.value);
+                                      const ab = getAirbasesForNation(defenderNation).find(b => b.id === e.target.value);
                                       if (ab) {
                                         setDefenderProcured(prev =>
                                           prev.map(b =>
@@ -3933,7 +4284,10 @@ export default function SimulationPage() {
                                     }}
                                     className="bg-zinc-900 border border-white/10 rounded px-1.5 py-0.5 text-[10px] text-emerald-300 font-mono outline-none max-w-[165px]"
                                   >
-                                    {STRATEGIC_AIRBASES.map(ab => (
+                                    {battery.stationedBaseId?.startsWith('custom-') && (
+                                      <option value={battery.stationedBaseId}>{battery.stationedBaseName}</option>
+                                    )}
+                                    {getAirbasesForNation(defenderNation).map(ab => (
                                       <option key={ab.id} value={ab.id}>
                                         {ab.name}
                                       </option>
@@ -4055,10 +4409,10 @@ export default function SimulationPage() {
             <div className="flex items-center justify-between gap-2 pb-1 border-b border-white/[0.06]">
               <div>
                 <h3 className="text-[11px] font-semibold text-emerald-400 tracking-tight uppercase font-mono">
-                  Defence Deployment
+                  Defence Deployment ({NATION_META[defenderNation].shortCode})
                 </h3>
                 <span className="text-[9.5px] font-mono text-red-300">
-                  {attackerProcured.length} Red Dots (Fog-of-War)
+                  {attackerProcured.length} {NATION_META[attackerNation].shortCode} Red Dots (Fog-of-War)
                 </span>
               </div>
               <button
@@ -4071,8 +4425,40 @@ export default function SimulationPage() {
               </button>
             </div>
 
+            {/* Quick Nation Side Switcher right on Defender Planner */}
+            <div className="flex items-center justify-between gap-1.5 text-[9.5px] font-mono bg-black/35 px-2 py-1.5 rounded-lg border border-white/5">
+              <div className="flex items-center gap-1">
+                <span className="text-rose-400">ATT:</span>
+                {(['pakistan', 'china', 'india'] as TheaterNation[]).map(n => (
+                  <button
+                    key={`d-att-${n}`}
+                    type="button"
+                    onClick={() => handleSelectNations(n, defenderNation)}
+                    className={`px-1.5 py-0.5 rounded cursor-pointer ${attackerNation === n ? 'bg-rose-500/30 text-white border border-rose-400/60 font-bold' : 'text-neutral-400 hover:text-white'}`}
+                  >
+                    {NATION_META[n].shortCode}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-1">
+                <span className="text-emerald-400">DEF:</span>
+                {(['india', 'pakistan', 'china'] as TheaterNation[]).map(n => (
+                  <button
+                    key={`d-def-${n}`}
+                    type="button"
+                    onClick={() => handleSelectNations(attackerNation, n)}
+                    className={`px-1.5 py-0.5 rounded cursor-pointer ${defenderNation === n ? 'bg-emerald-500/30 text-white border border-emerald-400/60 font-bold' : 'text-neutral-400 hover:text-white'}`}
+                  >
+                    {NATION_META[n].shortCode}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <TheaterMapPlanner
               mode="defender"
+              attackerNation={attackerNation}
+              defenderNation={defenderNation}
               attackerUnits={attackerProcured.map(item => ({
                 id: item.id,
                 name: item.threat.name,
@@ -4088,23 +4474,27 @@ export default function SimulationPage() {
                 targetLat: item.targetLat,
                 targetLng: item.targetLng,
               }))}
-              defenderUnits={defenderProcured.map(d => ({
-                id: d.id,
-                name: d.system.name,
-                category: d.system.category,
-                rangeKm: d.selectedMissile?.range || d.system.range,
-                lat: d.lat ?? (DEFAULT_INDIAN_TARGETS[0]?.lat || 31.43),
-                lng: d.lng ?? (DEFAULT_INDIAN_TARGETS[0]?.lng || 75.75),
-                stationedBaseId: d.stationedBaseId || (DEFAULT_INDIAN_TARGETS[0]?.id || 'adampur'),
-                stationedBaseName: d.stationedBaseName || (DEFAULT_INDIAN_TARGETS[0]?.name || 'Adampur AFS'),
-              }))}
+              defenderUnits={defenderProcured.map(d => {
+                const defDefault = getAirbasesForNation(defenderNation)[0];
+                return {
+                  id: d.id,
+                  name: d.system.name,
+                  category: d.system.category,
+                  rangeKm: d.selectedMissile?.range || d.system.range,
+                  lat: d.lat ?? (defDefault?.lat || 31.43),
+                  lng: d.lng ?? (defDefault?.lng || 75.75),
+                  stationedBaseId: d.stationedBaseId || (defDefault?.id || 'adampur'),
+                  stationedBaseName: d.stationedBaseName || (defDefault?.name || 'Adampur AFS'),
+                };
+              })}
               activeDefenderId={selectedDefenderInstanceId}
               onSelectDefenderUnit={(id) => setSelectedDefenderInstanceId(id)}
               onDeployDefenderOnBase={handleDeployDefenderOnBase}
+              onDeployDefenderAtCoord={handleDeployDefenderAtCoord}
             />
 
             <p className="text-[10px] text-neutral-400 font-sans leading-snug">
-              Red dots indicate unidentified enemy launch signatures inside Pakistan. Select a battery row and click any Indian airbase to deploy.
+              AD batteries can only be placed inside {NATION_META[defenderNation].name}. Select a battery and click any airbase or point inside {NATION_META[defenderNation].name}. Red dots show {NATION_META[attackerNation].name} launch signatures.
             </p>
           </div>
         </div>
@@ -4350,19 +4740,21 @@ export default function SimulationPage() {
               </div>
 
               {/* Display DCS Tactical Map, 3D Arena, Cockpit BVR/RWR, or 2D Tactical Canvas */}
-              <div className="relative w-full rounded-3xl overflow-hidden shadow-[0_24px_54px_rgba(0,0,0,0.7)]">
+              <div className="relative w-full rounded-2xl">
                 {simViewMode === 'map' ? (
                   <DCSSimulationMapView
                     threats={[...visualThreatsRef.current]}
                     defenders={[...defenderProcuredRef.current]}
                     interceptors={[...visualInterceptorsRef.current]}
-                    explosions={explosionsRef.current.map(e => ({ id: e.id, x: e.x, y: e.y, lat: e.lat, lng: e.lng, createdAt: e.createdAt ?? 0 }))}
+                    explosions={explosionsRef.current.map(e => ({ id: e.id, x: e.x, y: e.y, lat: e.lat, lng: e.lng, createdAt: e.createdAt ?? 0, kind: e.kind }))}
                     simTime={simTime}
                     isPlaying={isPlaying}
                     simSpeed={simSpeed}
                     weather={weather}
                     ecm={ecm}
                     targetAirbase={targetAirbase}
+                    attackerNation={attackerNation}
+                    defenderNation={defenderNation}
                     onSelectTarget={setInspectedTarget}
                   />
                 ) : simViewMode === '3d' ? (

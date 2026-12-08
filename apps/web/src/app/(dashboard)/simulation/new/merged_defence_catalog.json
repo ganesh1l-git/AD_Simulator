@@ -10,10 +10,10 @@
     "radarRange": 600,
     "defaultAmmo": 64,
     "minAlt": 10,
-    "maxAlt": 30000,
+    "maxAlt": 120000,
     "accuracy": 0.92,
     "color": "#ef4444",
-    "speed": 6,
+    "speed": 12,
     "missileOptions": [
       {
         "name": "40N6E Ultra Long-Range",
@@ -22,17 +22,17 @@
         "cost": 2.5,
         "accuracy": 0.92,
         "minAlt": 10,
-        "maxAlt": 30000,
+        "maxAlt": 120000,
         "description": "Interceptions up to 400km."
       },
       {
         "name": "48N6DM Long-Range",
         "range": 250,
-        "speed": 6,
+        "speed": 8,
         "cost": 1.5,
-        "accuracy": 0.88,
+        "accuracy": 0.89,
         "minAlt": 10,
-        "maxAlt": 25000,
+        "maxAlt": 45000,
         "description": "Standard high-altitude target missile."
       },
       {
@@ -81,10 +81,10 @@
     "radarRange": 200,
     "defaultAmmo": 96,
     "minAlt": 15,
-    "maxAlt": 30000,
+    "maxAlt": 35000,
     "accuracy": 0.88,
     "color": "#f59e0b",
-    "speed": 3,
+    "speed": 4.5,
     "composition": [
       {
         "name": "Mobile Command & Control (MCP)",
@@ -479,20 +479,20 @@
     "radarRange": 400,
     "defaultAmmo": 64,
     "minAlt": 10,
-    "maxAlt": 30000,
-    "accuracy": 0.88,
+    "maxAlt": 35000,
+    "accuracy": 0.86,
     "color": "#ef4444",
-    "speed": 4.2,
+    "speed": 5,
     "country": "pakistan",
     "missileOptions": [
       {
         "name": "HQ-9P",
         "range": 200,
-        "speed": 4.2,
+        "speed": 5,
         "cost": 1.2,
-        "accuracy": 0.88,
+        "accuracy": 0.86,
         "minAlt": 10,
-        "maxAlt": 30000,
+        "maxAlt": 35000,
         "description": "Standard interceptor munition for HQ-9P HIMADS Regiment."
       }
     ],
@@ -761,20 +761,20 @@
     "radarRange": 400,
     "defaultAmmo": 64,
     "minAlt": 10,
-    "maxAlt": 30000,
+    "maxAlt": 45000,
     "accuracy": 0.93,
     "color": "#ef4444",
-    "speed": 5,
+    "speed": 6,
     "country": "usa",
     "missileOptions": [
       {
         "name": "PAC-3 MSE (Ballistic)",
         "range": 160,
-        "speed": 5,
+        "speed": 6,
         "cost": 4,
         "accuracy": 0.93,
         "minAlt": 10,
-        "maxAlt": 30000,
+        "maxAlt": 45000,
         "description": "Hit-to-kill for TBMs and cruise."
       },
       {
@@ -782,7 +782,7 @@
         "range": 100,
         "speed": 5,
         "cost": 2,
-        "accuracy": 0.85,
+        "accuracy": 0.86,
         "minAlt": 10,
         "maxAlt": 30000,
         "description": "Blast-frag vs aircraft & cruise."
@@ -873,20 +873,20 @@
     "radarRange": 400,
     "defaultAmmo": 64,
     "minAlt": 10,
-    "maxAlt": 30000,
-    "accuracy": 0.97,
+    "maxAlt": 150000,
+    "accuracy": 0.96,
     "color": "#ef4444",
-    "speed": 8,
+    "speed": 8.2,
     "country": "usa",
     "missileOptions": [
       {
         "name": "THAAD Interceptor",
         "range": 200,
-        "speed": 8,
+        "speed": 8.2,
         "cost": 10,
-        "accuracy": 0.97,
+        "accuracy": 0.96,
         "minAlt": 10,
-        "maxAlt": 30000,
+        "maxAlt": 150000,
         "description": "Standard interceptor munition for THAAD Battery."
       }
     ],
@@ -1027,20 +1027,20 @@
     "radarRange": 400,
     "defaultAmmo": 64,
     "minAlt": 10,
-    "maxAlt": 30000,
-    "accuracy": 0.9,
+    "maxAlt": 45000,
+    "accuracy": 0.89,
     "color": "#ef4444",
-    "speed": 4.5,
+    "speed": 5.5,
     "country": "china",
     "missileOptions": [
       {
         "name": "HQ-9B",
         "range": 260,
-        "speed": 4.5,
+        "speed": 5.5,
         "cost": 1.5,
-        "accuracy": 0.9,
+        "accuracy": 0.89,
         "minAlt": 10,
-        "maxAlt": 30000,
+        "maxAlt": 45000,
         "description": "Standard interceptor munition for HQ-9B Regiment."
       }
     ],
@@ -1217,20 +1217,20 @@
     "radarRange": 400,
     "defaultAmmo": 64,
     "minAlt": 10,
-    "maxAlt": 30000,
+    "maxAlt": 50000,
     "accuracy": 0.9,
     "color": "#ef4444",
-    "speed": 4.2,
+    "speed": 6,
     "country": "china",
     "missileOptions": [
       {
         "name": "HHQ-9C Active Homing",
         "range": 260,
-        "speed": 4.2,
+        "speed": 6,
         "cost": 1.8,
         "accuracy": 0.9,
         "minAlt": 10,
-        "maxAlt": 30000,
+        "maxAlt": 50000,
         "description": "Active radar-seeker SAM providing autonomous terminal homing against all target types including stealth."
       }
     ],
@@ -1345,20 +1345,20 @@
     "radarRange": 400,
     "defaultAmmo": 64,
     "minAlt": 10,
-    "maxAlt": 30000,
-    "accuracy": 0.88,
+    "maxAlt": 120000,
+    "accuracy": 0.92,
     "color": "#ef4444",
-    "speed": 6,
+    "speed": 12,
     "country": "russia",
     "missileOptions": [
       {
         "name": "48N6DM",
         "range": 250,
-        "speed": 6,
+        "speed": 8,
         "cost": 1.5,
-        "accuracy": 0.88,
+        "accuracy": 0.89,
         "minAlt": 10,
-        "maxAlt": 30000,
+        "maxAlt": 45000,
         "description": "Standard interceptor munition for S-400 Triumf Regiment."
       }
     ],
@@ -1396,30 +1396,30 @@
     "radarRange": 400,
     "defaultAmmo": 64,
     "minAlt": 10,
-    "maxAlt": 30000,
+    "maxAlt": 200000,
     "accuracy": 0.95,
     "color": "#ef4444",
-    "speed": 7,
+    "speed": 14,
     "country": "russia",
     "missileOptions": [
       {
         "name": "77N6-N Hypersonic Kill Vehicle",
         "range": 600,
-        "speed": 7,
+        "speed": 14,
         "cost": 5,
         "accuracy": 0.95,
         "minAlt": 10,
-        "maxAlt": 30000,
+        "maxAlt": 200000,
         "description": "Anti-ICBM and HGV interceptor."
       },
       {
         "name": "40N6E Ultra Long-Range",
         "range": 400,
-        "speed": 6,
+        "speed": 12,
         "cost": 2.5,
         "accuracy": 0.92,
         "minAlt": 10,
-        "maxAlt": 30000,
+        "maxAlt": 120000,
         "description": "Conventional target engagement."
       }
     ],
@@ -1606,8 +1606,8 @@
     "radarRange": 400,
     "defaultAmmo": 64,
     "minAlt": 10,
-    "maxAlt": 30000,
-    "accuracy": 0.85,
+    "maxAlt": 35000,
+    "accuracy": 0.86,
     "color": "#ef4444",
     "speed": 6,
     "country": "russia",
@@ -1617,9 +1617,9 @@
         "range": 200,
         "speed": 6,
         "cost": 1.2,
-        "accuracy": 0.85,
+        "accuracy": 0.86,
         "minAlt": 10,
-        "maxAlt": 30000,
+        "maxAlt": 35000,
         "description": "Standard missile for the S-300PMU2, capable of engaging aircraft, cruise missiles, and shorter-range ballistic missiles."
       }
     ],
@@ -1754,20 +1754,20 @@
     "radarRange": 400,
     "defaultAmmo": 64,
     "minAlt": 10,
-    "maxAlt": 30000,
+    "maxAlt": 45000,
     "accuracy": 0.93,
     "color": "#ef4444",
-    "speed": 5,
+    "speed": 6,
     "country": "japan",
     "missileOptions": [
       {
         "name": "PAC-3 MSE",
         "range": 160,
-        "speed": 5,
+        "speed": 6,
         "cost": 4,
         "accuracy": 0.93,
         "minAlt": 10,
-        "maxAlt": 30000,
+        "maxAlt": 45000,
         "description": "Standard interceptor munition for Patriot PAC-3 MSE Battery (JASDF)."
       }
     ],
@@ -1908,20 +1908,20 @@
     "radarRange": 400,
     "defaultAmmo": 64,
     "minAlt": 10,
-    "maxAlt": 30000,
+    "maxAlt": 45000,
     "accuracy": 0.93,
     "color": "#ef4444",
-    "speed": 5,
+    "speed": 6,
     "country": "south_korea",
     "missileOptions": [
       {
         "name": "PAC-3 MSE",
         "range": 160,
-        "speed": 5,
+        "speed": 6,
         "cost": 4,
         "accuracy": 0.93,
         "minAlt": 10,
-        "maxAlt": 30000,
+        "maxAlt": 45000,
         "description": "Standard interceptor munition for Patriot PAC-3 Battery (ROKAF)."
       }
     ],
@@ -2185,20 +2185,20 @@
     "radarRange": 400,
     "defaultAmmo": 64,
     "minAlt": 10,
-    "maxAlt": 30000,
-    "accuracy": 0.9,
+    "maxAlt": 42000,
+    "accuracy": 0.91,
     "color": "#ef4444",
-    "speed": 4.5,
+    "speed": 5.2,
     "country": "france",
     "missileOptions": [
       {
         "name": "Aster 30 Block 1NT",
         "range": 120,
-        "speed": 4.5,
+        "speed": 5.2,
         "cost": 2,
-        "accuracy": 0.9,
+        "accuracy": 0.91,
         "minAlt": 10,
-        "maxAlt": 30000,
+        "maxAlt": 42000,
         "description": "Extended TBM kill capability."
       },
       {
@@ -2503,8 +2503,8 @@
     "radarRange": 400,
     "defaultAmmo": 64,
     "minAlt": 10,
-    "maxAlt": 30000,
-    "accuracy": 0.95,
+    "maxAlt": 200000,
+    "accuracy": 0.96,
     "color": "#ef4444",
     "speed": 15,
     "country": "usa",
@@ -2514,9 +2514,9 @@
         "range": 1200,
         "speed": 15,
         "cost": 15,
-        "accuracy": 0.95,
+        "accuracy": 0.96,
         "minAlt": 10,
-        "maxAlt": 30000,
+        "maxAlt": 200000,
         "description": "Exo-atmospheric hit-to-kill interceptor."
       }
     ],
@@ -2590,20 +2590,20 @@
     "radarRange": 400,
     "defaultAmmo": 64,
     "minAlt": 10,
-    "maxAlt": 30000,
-    "accuracy": 0.95,
+    "maxAlt": 180000,
+    "accuracy": 0.94,
     "color": "#ef4444",
-    "speed": 9,
+    "speed": 10,
     "country": "china",
     "missileOptions": [
       {
         "name": "HQ-19",
         "range": 400,
-        "speed": 9,
+        "speed": 10,
         "cost": 8,
-        "accuracy": 0.95,
+        "accuracy": 0.94,
         "minAlt": 10,
-        "maxAlt": 30000,
+        "maxAlt": 180000,
         "description": "Standard interceptor munition for HQ-19 ABM System."
       }
     ],
@@ -2831,20 +2831,20 @@
     "radarRange": 400,
     "defaultAmmo": 64,
     "minAlt": 10,
-    "maxAlt": 30000,
-    "accuracy": 0.9,
+    "maxAlt": 100000,
+    "accuracy": 0.91,
     "color": "#ef4444",
-    "speed": 7,
+    "speed": 7.5,
     "country": "south_korea",
     "missileOptions": [
       {
         "name": "L-SAM Interceptor",
         "range": 150,
-        "speed": 7,
+        "speed": 7.5,
         "cost": 3.5,
-        "accuracy": 0.9,
+        "accuracy": 0.91,
         "minAlt": 10,
-        "maxAlt": 30000,
+        "maxAlt": 100000,
         "description": "Standard interceptor munition for L-SAM ABM System."
       }
     ],
@@ -3072,20 +3072,20 @@
     "radarRange": 400,
     "defaultAmmo": 64,
     "minAlt": 10,
-    "maxAlt": 30000,
-    "accuracy": 0.97,
+    "maxAlt": 160000,
+    "accuracy": 0.96,
     "color": "#ef4444",
-    "speed": 9,
+    "speed": 10,
     "country": "germany",
     "missileOptions": [
       {
         "name": "Arrow 3",
         "range": 250,
-        "speed": 9,
+        "speed": 10,
         "cost": 3,
-        "accuracy": 0.97,
+        "accuracy": 0.96,
         "minAlt": 10,
-        "maxAlt": 30000,
+        "maxAlt": 160000,
         "description": "Standard interceptor munition for Arrow 3 ABM System (German-acquired)."
       }
     ],
@@ -3145,6 +3145,98 @@
         "name": "Radar and Optronic Sensor Unit",
         "type": "Sensor Unit",
         "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "il_d1",
+    "name": "Arrow 2 ABM System",
+    "category": "LONG_RANGE",
+    "batteryCost": 340,
+    "missileCost": 3,
+    "missileName": "Arrow 2 Block 4",
+    "range": 90,
+    "radarRange": 500,
+    "defaultAmmo": 12,
+    "minAlt": 1000,
+    "maxAlt": 65000,
+    "accuracy": 0.91,
+    "color": "#0ea5e9",
+    "speed": 9,
+    "country": "israel",
+    "missileOptions": [
+      {
+        "name": "Arrow 2 Block 4",
+        "range": 90,
+        "speed": 9,
+        "cost": 3,
+        "accuracy": 0.91,
+        "minAlt": 1000,
+        "maxAlt": 65000,
+        "description": "Endo/upper-atmospheric two-stage theater ABM interceptor for medium-range ballistic missiles."
+      }
+    ],
+    "composition": [
+      {
+        "name": "EL/M-2080S Super Green Pine Radar",
+        "type": "AESA Radar",
+        "qty": 1
+      },
+      {
+        "name": "Hazelnut Tree Fire Control Center",
+        "type": "C2 Station",
+        "qty": 1
+      },
+      {
+        "name": "Arrow 2 TEL Launcher (6 cells)",
+        "type": "TEL Launcher",
+        "qty": 4
+      }
+    ]
+  },
+  {
+    "id": "il_d2",
+    "name": "David's Sling Battery",
+    "category": "LONG_RANGE",
+    "batteryCost": 220,
+    "missileCost": 1,
+    "missileName": "Stunner Interceptor",
+    "range": 300,
+    "radarRange": 470,
+    "defaultAmmo": 12,
+    "minAlt": 50,
+    "maxAlt": 35000,
+    "accuracy": 0.93,
+    "color": "#22d3ee",
+    "speed": 7.5,
+    "country": "israel",
+    "missileOptions": [
+      {
+        "name": "Stunner Interceptor",
+        "range": 300,
+        "speed": 7.5,
+        "cost": 1,
+        "accuracy": 0.93,
+        "minAlt": 50,
+        "maxAlt": 35000,
+        "description": "Dual-seeker (IIR + active RF) hit-to-kill Stunner interceptor for TBMs, heavy rockets, and cruise threats."
+      }
+    ],
+    "composition": [
+      {
+        "name": "EL/M-2084 Multi-Mission AESA Radar",
+        "type": "AESA Radar",
+        "qty": 1
+      },
+      {
+        "name": "Golden Almond Battle Management C2",
+        "type": "C2 Station",
+        "qty": 1
+      },
+      {
+        "name": "David’s Sling VLS Launcher (12 cells)",
+        "type": "VLS Launcher",
+        "qty": 4
       }
     ]
   }
