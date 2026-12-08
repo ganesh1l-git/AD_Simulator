@@ -14,6 +14,7 @@ const COUNTRIES_LIST = [
   { code: 'uk', name: 'United Kingdom', flag: '🇬🇧' },
   { code: 'france', name: 'France', flag: '🇫🇷' },
   { code: 'germany', name: 'Germany', flag: '🇩🇪' },
+  { code: 'israel', name: 'Israel', flag: '🇮🇱' },
 ];
 
 const TECHNICAL_MANUAL_SECTIONS = [
@@ -76,7 +77,7 @@ export default function ForceStructurePanel({ search }: { search: string }) {
           </button>
         </div>
         <span className="text-[10px] font-mono text-[#64748b]">
-          Operational OrBat Fleet Audit • 10 Nations
+          Operational OrBat Fleet Audit • 11 Nations
         </span>
       </div>
 

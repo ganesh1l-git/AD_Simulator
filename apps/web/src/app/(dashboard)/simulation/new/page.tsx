@@ -39,9 +39,9 @@ const isABMCapableSystem = (name: string): boolean => {
     n.includes('S-400') || n.includes('S-500') || n.includes('S-300') ||
     n.includes('THAAD') || n.includes('PATRIOT') || n.includes('PAC-3') ||
     n.includes('ARROW') || n.includes('DAVID') || n.includes('SLING') ||
-    n.includes('ASTER') || n.includes('SAMP') ||
-    n.includes('HQ-9') || n.includes('HQ-19') || n.includes('FD-2000') ||
-    n.includes('SM-3') || n.includes('SM-6') || n.includes('L-SAM') ||
+    n.includes('ASTER') || n.includes('SAMP') || n.includes('SEA VIPER') ||
+    n.includes('HQ-9') || n.includes('HQ-19') || n.includes('FD-2000') || n.includes('FK-3') ||
+    n.includes('SM-3') || n.includes('SM-6') || n.includes('ASEV') || n.includes('L-SAM') ||
     n.includes('PRITHVI') || n.includes('BMD') ||
     n.includes('BARAK 8') || n.includes('BARAK-8') || n.includes('CHEONGUNG') || n.includes('KM-SAM')
   );
@@ -53,7 +53,10 @@ const isModernIntegratedSAM = (name: string): boolean => {
     isABMCapableSystem(n) ||
     n.includes('AKASH-NG') || n.includes('QRSAM') || n.includes('SPYDER') ||
     n.includes('NASAMS') || n.includes('IRIS-T') || n.includes('SKY SABRE') ||
-    n.includes('HQ-16') || n.includes('MRSAM') || n.includes('SAMAR')
+    n.includes('HQ-16') || n.includes('MRSAM') || n.includes('SAMAR') ||
+    n.includes('BUK') || n.includes('9M317') || n.includes('IRON DOME') ||
+    n.includes('FK-2000') || n.includes('FK-3000') || n.includes('FK-4000') ||
+    n.includes('SKYNEX') || n.includes('BIHO')
   );
 };
 

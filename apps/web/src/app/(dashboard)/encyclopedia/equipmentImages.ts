@@ -221,7 +221,29 @@ const SYSTEM_IMAGES: Record<string, string> = {
   "IAI Heron TP (India)": "/images/systems/iai-heron-tp-india.jpg",
   "IAI Harop (India)": "/images/systems/iai-harop-india.jpg",
   "Peacekeeper (Agniveg)": "/images/systems/peacekeeper-agniveg.jpg",
-  "Divyastra Mk-1": "/images/systems/divyastra-mk-1.jpg"
+  "Divyastra Mk-1": "/images/systems/divyastra-mk-1.jpg",
+  "Iron Dome Battery (IDF Tamir)": "/images/systems/iron-dome-battery-us-acquired.jpg",
+  "Arrow 3 Exo-Atmospheric ABM (IDF)": "/images/systems/arrow-3-abm-system-german-acquired.jpg",
+  "THAAD Battery (IDF / US Deployment)": "/images/systems/thaad-battery.jpg",
+  "Patriot PAC-3 MSE / Yahalom Battery (IDF)": "/images/systems/patriot-pac-3-mse-battery.jpg",
+  "Buk-M2EK / 9M317 SAM System": "/images/systems/buk-m3-viking-regiment.jpg",
+  "S-300V4 Antey-4000 ABM Regiment": "/images/systems/s-300pmu2-favorit-regiment.jpg",
+  "FK-3A SAM System": "/images/systems/hq-22-mrsam-regiment.jpg",
+  "FK-3B SAM System": "/images/systems/hq-22-mrsam-regiment.jpg",
+  "FK-2000A Road-Mobile SPAAG-SAM": "/images/systems/pantsir-s2-sa-22-battery.jpg",
+  "RBS-70 NG VSHORAD Battery (Pak Army)": "/images/systems/vshorad-manpads-team.jpg",
+  "Type 45 Sea Viper (Aster 30/15)": "/images/systems/aegis-destroyer-sm-6-type-45.jpg",
+  "SAMP/T NG (Aster 30 Block 1NT)": "/images/systems/samp-t-aster-30-battery.jpg",
+  "ASEV Aegis System Equipped (SM-3/SM-6)": "/images/systems/aegis-ashore-sm-3-battery.jpg",
+  "FC-1 Xiaolong": "/images/systems/jf-17-thunder-block-iii.jpg",
+  "F-35I Adir Stealth Strike (IAF)": "/images/systems/f-35a-lightning-ii-usa.jpg",
+  "F-15I Ra'am Strike Eagle (IAF)": "/images/systems/f-15e-strike-eagle.jpg",
+  "IAI Harop Loitering Munition (IDF)": "/images/systems/iai-harop-india.jpg",
+  "SCALP-EG Stealth Cruise Missile": "/images/systems/scalp-naval-mdcn.jpg",
+  "Taurus KEPD 350M (Luftwaffe)": "/images/systems/taurus-kepd-350-standalone.jpg",
+  "F-35A Lightning II (Luftwaffe)": "/images/systems/f-35a-lightning-ii-usa.jpg",
+  "Shaheen-II MRBM": "/images/systems/shaheen-iii.jpg",
+  "Shahpar-III MALE UCAV": "/images/systems/shahpar-2.jpg"
 };
 
 const CATEGORY_FALLBACKS: Record<string, string> = {

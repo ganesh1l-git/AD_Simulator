@@ -3239,5 +3239,697 @@
         "qty": 4
       }
     ]
+  },
+  {
+    "id": "cn_fk3a",
+    "name": "FK-3A SAM System",
+    "category": "LONG_RANGE",
+    "batteryCost": 180,
+    "missileCost": 1.1,
+    "missileName": "FK-3A Interceptor",
+    "range": 100,
+    "radarRange": 250,
+    "defaultAmmo": 16,
+    "minAlt": 50,
+    "maxAlt": 27000,
+    "accuracy": 0.86,
+    "color": "#f59e0b",
+    "speed": 6,
+    "country": "china",
+    "missileOptions": [
+      {
+        "name": "FK-3A Dual-Guidance Interceptor",
+        "range": 100,
+        "speed": 6,
+        "cost": 1.1,
+        "accuracy": 0.86,
+        "minAlt": 50,
+        "maxAlt": 27000,
+        "description": "Export HQ-22 semi-active/command medium-long range air defense interceptor."
+      }
+    ],
+    "composition": [
+      {
+        "name": "H-200 Phased-Array Radar",
+        "type": "Fire Control Radar",
+        "qty": 1
+      },
+      {
+        "name": "FK-3A 4-Canister TEL",
+        "type": "TEL Launcher",
+        "qty": 3
+      }
+    ]
+  },
+  {
+    "id": "cn_fk3b",
+    "name": "FK-3B SAM System",
+    "category": "LONG_RANGE",
+    "batteryCost": 220,
+    "missileCost": 1.3,
+    "missileName": "FK-3B Extended Interceptor",
+    "range": 120,
+    "radarRange": 300,
+    "defaultAmmo": 16,
+    "minAlt": 50,
+    "maxAlt": 30000,
+    "accuracy": 0.89,
+    "color": "#f59e0b",
+    "speed": 6.5,
+    "country": "china",
+    "missileOptions": [
+      {
+        "name": "FK-3B Active-Radar Interceptor",
+        "range": 120,
+        "speed": 6.5,
+        "cost": 1.3,
+        "accuracy": 0.89,
+        "minAlt": 50,
+        "maxAlt": 30000,
+        "description": "Upgraded export HQ-22B with extended 120 km aerodynamic reach & active terminal seeker."
+      }
+    ],
+    "composition": [
+      {
+        "name": "JSG-100 Search & Track AESA",
+        "type": "Surveillance Radar",
+        "qty": 1
+      },
+      {
+        "name": "FK-3B 4-Canister TEL",
+        "type": "TEL Launcher",
+        "qty": 4
+      }
+    ]
+  },
+  {
+    "id": "cn_fk2000a",
+    "name": "FK-2000A Road-Mobile SPAAG-SAM",
+    "category": "SHORT_RANGE",
+    "batteryCost": 55,
+    "missileCost": 0.25,
+    "missileName": "FK-2000 SHORAD Missile",
+    "range": 25,
+    "radarRange": 45,
+    "defaultAmmo": 24,
+    "minAlt": 10,
+    "maxAlt": 15000,
+    "accuracy": 0.85,
+    "color": "#eab308",
+    "speed": 3.2,
+    "country": "china",
+    "missileOptions": [
+      {
+        "name": "FK-2000 Hyper-Velocity SAM + 30mm",
+        "range": 25,
+        "speed": 3.2,
+        "cost": 0.25,
+        "accuracy": 0.85,
+        "minAlt": 10,
+        "maxAlt": 15000,
+        "description": "8x8 CASIC self-propelled gun-missile system with 12 SAMs + twin 30mm 6-barrel gatlings."
+      }
+    ],
+    "composition": [
+      {
+        "name": "FK-2000A Combat Turret TELAR",
+        "type": "Gun-Missile SPAAG",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "cn_fk3000",
+    "name": "FK-3000 Anti-Drone & Swarm System",
+    "category": "SHORT_RANGE",
+    "batteryCost": 48,
+    "missileCost": 0.08,
+    "missileName": "FK-3000 Micro-Interceptor",
+    "range": 15,
+    "radarRange": 30,
+    "defaultAmmo": 48,
+    "minAlt": 5,
+    "maxAlt": 10000,
+    "accuracy": 0.91,
+    "color": "#22c55e",
+    "speed": 3,
+    "country": "china",
+    "missileOptions": [
+      {
+        "name": "FK-3000 Multi-Tube Anti-Swarm Pod",
+        "range": 15,
+        "speed": 3,
+        "cost": 0.08,
+        "accuracy": 0.91,
+        "minAlt": 5,
+        "maxAlt": 10000,
+        "description": "CASIC 48/96-tube micro-missile & 30mm autocannon vehicle dedicated to saturation drone swarms."
+      }
+    ],
+    "composition": [
+      {
+        "name": "FK-3000 6x6 Swarm-Killer TELAR",
+        "type": "C-UAS Vehicle",
+        "qty": 2
+      },
+      {
+        "name": "Unmanned Wingman Drone Jammer",
+        "type": "UGV Node",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "cn_fk4000",
+    "name": "FK-4000 High-Power Microwave Shield",
+    "category": "VERY_SHORT_RANGE",
+    "batteryCost": 65,
+    "missileCost": 0.01,
+    "missileName": "FK-4000 HPM Directed Beam",
+    "range": 8,
+    "radarRange": 25,
+    "defaultAmmo": 96,
+    "minAlt": 5,
+    "maxAlt": 5000,
+    "accuracy": 0.94,
+    "color": "#38bdf8",
+    "speed": 12,
+    "country": "china",
+    "missileOptions": [
+      {
+        "name": "FK-4000 HPM Wide-Beam Pulse",
+        "range": 8,
+        "speed": 12,
+        "cost": 0.01,
+        "accuracy": 0.94,
+        "minAlt": 5,
+        "maxAlt": 5000,
+        "description": "CASIC 8x8 high-power microwave directed-energy system burning out swarm drone electronics mid-flight."
+      }
+    ],
+    "composition": [
+      {
+        "name": "FK-4000 Planar HPM Phased Array",
+        "type": "Directed Energy Vehicle",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "in_buk_9m317",
+    "name": "Buk-M2EK / 9M317 SAM System",
+    "category": "MEDIUM_RANGE",
+    "batteryCost": 220,
+    "missileCost": 0.7,
+    "missileName": "9M317 Active SAM",
+    "range": 50,
+    "radarRange": 140,
+    "defaultAmmo": 16,
+    "minAlt": 15,
+    "maxAlt": 25000,
+    "accuracy": 0.87,
+    "color": "#22c55e",
+    "speed": 4,
+    "country": "india",
+    "missileOptions": [
+      {
+        "name": "9M317 Medium-Range Interceptor",
+        "range": 50,
+        "speed": 4,
+        "cost": 0.7,
+        "accuracy": 0.87,
+        "minAlt": 15,
+        "maxAlt": 25000,
+        "description": "Tracked/wheeled 4-rail medium-range missile capable against fighters, cruise missiles, and tactical missiles."
+      }
+    ],
+    "composition": [
+      {
+        "name": "9S36 Illumination & Engagement Radar",
+        "type": "Track Radar",
+        "qty": 1
+      },
+      {
+        "name": "9A317 TELAR (4-rail)",
+        "type": "TELAR Launcher",
+        "qty": 4
+      }
+    ]
+  },
+  {
+    "id": "il_d3_iron_dome",
+    "name": "Iron Dome Battery (IDF Tamir)",
+    "category": "SHORT_RANGE",
+    "batteryCost": 100,
+    "missileCost": 0.1,
+    "missileName": "Tamir Interceptor",
+    "range": 70,
+    "radarRange": 120,
+    "defaultAmmo": 40,
+    "minAlt": 10,
+    "maxAlt": 15000,
+    "accuracy": 0.9,
+    "color": "#38bdf8",
+    "speed": 2.2,
+    "country": "israel",
+    "missileOptions": [
+      {
+        "name": "Tamir Dual-Mode C-RAM/CRUISE",
+        "range": 70,
+        "speed": 2.2,
+        "cost": 0.1,
+        "accuracy": 0.9,
+        "minAlt": 10,
+        "maxAlt": 15000,
+        "description": "Battle-proven Rafael all-weather interceptor against rockets, UAVs, mortars, and low-altitude cruise missiles."
+      }
+    ],
+    "composition": [
+      {
+        "name": "EL/M-2084 MMR AESA Radar",
+        "type": "Multi-Mission Radar",
+        "qty": 1
+      },
+      {
+        "name": "20-Cell Tamir Firing Unit",
+        "type": "VLS Launcher",
+        "qty": 4
+      }
+    ]
+  },
+  {
+    "id": "il_d4_arrow3",
+    "name": "Arrow 3 Exo-Atmospheric ABM (IDF)",
+    "category": "LONG_RANGE",
+    "batteryCost": 1200,
+    "missileCost": 3.5,
+    "missileName": "Arrow 3 Exo-Kinetic",
+    "range": 2400,
+    "radarRange": 1200,
+    "defaultAmmo": 12,
+    "minAlt": 15000,
+    "maxAlt": 160000,
+    "accuracy": 0.94,
+    "color": "#38bdf8",
+    "speed": 10,
+    "country": "israel",
+    "missileOptions": [
+      {
+        "name": "Arrow 3 Hit-to-Kill KKV",
+        "range": 2400,
+        "speed": 10,
+        "cost": 3.5,
+        "accuracy": 0.94,
+        "minAlt": 15000,
+        "maxAlt": 160000,
+        "description": "IAI exo-atmospheric upper-tier ballistic missile interceptor destroying ICBMs and IRBMs in space."
+      }
+    ],
+    "composition": [
+      {
+        "name": "EL/M-2080S Super Green Pine Radar",
+        "type": "ABM AESA Radar",
+        "qty": 1
+      },
+      {
+        "name": "Arrow 3 6-Canister TEL",
+        "type": "TEL Launcher",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "il_d5_thaad",
+    "name": "THAAD Battery (IDF / US Deployment)",
+    "category": "LONG_RANGE",
+    "batteryCost": 2800,
+    "missileCost": 12,
+    "missileName": "THAAD Kinetic Interceptor",
+    "range": 200,
+    "radarRange": 1000,
+    "defaultAmmo": 16,
+    "minAlt": 5000,
+    "maxAlt": 150000,
+    "accuracy": 0.94,
+    "color": "#38bdf8",
+    "speed": 8.2,
+    "country": "israel",
+    "missileOptions": [
+      {
+        "name": "THAAD Hit-to-Kill Endo/Exo",
+        "range": 200,
+        "speed": 8.2,
+        "cost": 12,
+        "accuracy": 0.94,
+        "minAlt": 5000,
+        "maxAlt": 150000,
+        "description": "Terminal High Altitude Area Defense deployed in Israel to reinforce Arrow-2/3 against MRBM/IRBM waves."
+      }
+    ],
+    "composition": [
+      {
+        "name": "AN/TPY-2 X-Band Radar",
+        "type": "X-Band ABM Radar",
+        "qty": 1
+      },
+      {
+        "name": "M1120 8-Tube THAAD Launcher",
+        "type": "TEL Launcher",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "il_d6_patriot",
+    "name": "Patriot PAC-3 MSE / Yahalom Battery (IDF)",
+    "category": "LONG_RANGE",
+    "batteryCost": 1050,
+    "missileCost": 4,
+    "missileName": "PAC-3 MSE / Yahalom",
+    "range": 160,
+    "radarRange": 180,
+    "defaultAmmo": 32,
+    "minAlt": 50,
+    "maxAlt": 45000,
+    "accuracy": 0.9,
+    "color": "#38bdf8",
+    "speed": 6,
+    "country": "israel",
+    "missileOptions": [
+      {
+        "name": "PAC-3 MSE Hit-to-Kill (IDF)",
+        "range": 160,
+        "speed": 6,
+        "cost": 4,
+        "accuracy": 0.9,
+        "minAlt": 50,
+        "maxAlt": 45000,
+        "description": "IDF Yahalom / Patriot air and ballistic missile defense battery guarding strategic airbases."
+      }
+    ],
+    "composition": [
+      {
+        "name": "AN/MPQ-65 Phased Array",
+        "type": "Radar Set",
+        "qty": 1
+      },
+      {
+        "name": "M903 12-Cell PAC-3 Launcher",
+        "type": "VLS Launcher",
+        "qty": 4
+      }
+    ]
+  },
+  {
+    "id": "ru_s300v4",
+    "name": "S-300V4 Antey-4000 ABM Regiment",
+    "category": "LONG_RANGE",
+    "batteryCost": 850,
+    "missileCost": 2.2,
+    "missileName": "9M82MD Ultra-High",
+    "range": 400,
+    "radarRange": 500,
+    "defaultAmmo": 24,
+    "minAlt": 25,
+    "maxAlt": 100000,
+    "accuracy": 0.91,
+    "color": "#dc2626",
+    "speed": 12,
+    "country": "russia",
+    "missileOptions": [
+      {
+        "name": "9M82MD ABM Interceptor",
+        "range": 400,
+        "speed": 12,
+        "cost": 2.2,
+        "accuracy": 0.91,
+        "minAlt": 25,
+        "maxAlt": 100000,
+        "description": "Tracked heavy ABM regiment designed to intercept intermediate-range ballistic & Mach 14 targets."
+      }
+    ],
+    "composition": [
+      {
+        "name": "9S19M2 High Screen ABM Radar",
+        "type": "Sector ABM Radar",
+        "qty": 1
+      },
+      {
+        "name": "9A82M2 Heavy TELAR",
+        "type": "Tracked Launcher",
+        "qty": 4
+      }
+    ]
+  },
+  {
+    "id": "pk_rbs70ng",
+    "name": "RBS-70 NG VSHORAD Battery (Pak Army)",
+    "category": "VERY_SHORT_RANGE",
+    "batteryCost": 12,
+    "missileCost": 0.12,
+    "missileName": "Bolide Mk2 Laser-Guided",
+    "range": 9,
+    "radarRange": 25,
+    "defaultAmmo": 16,
+    "minAlt": 10,
+    "maxAlt": 5000,
+    "accuracy": 0.88,
+    "color": "#22c55e",
+    "speed": 2,
+    "country": "pakistan",
+    "missileOptions": [
+      {
+        "name": "Bolide Laser Beam-Riding",
+        "range": 9,
+        "speed": 2,
+        "cost": 0.12,
+        "accuracy": 0.88,
+        "minAlt": 10,
+        "maxAlt": 5000,
+        "description": "Unjammable laser beam-riding VSHORAD fielded by Pakistan Army Air Defence regiments."
+      }
+    ],
+    "composition": [
+      {
+        "name": "Giraffe 1X Search Radar",
+        "type": "3D SHORAD Radar",
+        "qty": 1
+      },
+      {
+        "name": "RBS-70 Optical Firing Posts",
+        "type": "Tripod Launcher",
+        "qty": 4
+      }
+    ]
+  },
+  {
+    "id": "uk_type45_seaviper",
+    "name": "Type 45 Sea Viper (Aster 30/15)",
+    "category": "LONG_RANGE",
+    "batteryCost": 950,
+    "missileCost": 2,
+    "missileName": "Aster 30 Sea Viper",
+    "range": 120,
+    "radarRange": 400,
+    "defaultAmmo": 48,
+    "minAlt": 10,
+    "maxAlt": 35000,
+    "accuracy": 0.9,
+    "color": "#6366f1",
+    "speed": 4.5,
+    "country": "uk",
+    "missileOptions": [
+      {
+        "name": "Aster 30 PIF-PAF Interceptor",
+        "range": 120,
+        "speed": 4.5,
+        "cost": 2,
+        "accuracy": 0.9,
+        "minAlt": 10,
+        "maxAlt": 35000,
+        "description": "Royal Navy SAMPSON AESA + Sylver A50 VLS fleet area air & ballistic defense."
+      }
+    ],
+    "composition": [
+      {
+        "name": "SAMPSON Dual-Face AESA",
+        "type": "Naval AESA Radar",
+        "qty": 1
+      },
+      {
+        "name": "Sylver A50 48-Cell VLS",
+        "type": "Naval VLS",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "fr_sampt_ng",
+    "name": "SAMP/T NG (Aster 30 Block 1NT)",
+    "category": "LONG_RANGE",
+    "batteryCost": 780,
+    "missileCost": 2.2,
+    "missileName": "Aster 30 Block 1NT",
+    "range": 150,
+    "radarRange": 350,
+    "defaultAmmo": 32,
+    "minAlt": 20,
+    "maxAlt": 45000,
+    "accuracy": 0.91,
+    "color": "#a78bfa",
+    "speed": 5.2,
+    "country": "france",
+    "missileOptions": [
+      {
+        "name": "Aster 30 Block 1NT Ka-Band ABM",
+        "range": 150,
+        "speed": 5.2,
+        "cost": 2.2,
+        "accuracy": 0.91,
+        "minAlt": 20,
+        "maxAlt": 45000,
+        "description": "Next-gen French/Italian ABM system with GF300 AESA radar and 1,500 km class MRBM interception."
+      }
+    ],
+    "composition": [
+      {
+        "name": "Thales Ground Fire 300 AESA",
+        "type": "4D AESA Radar",
+        "qty": 1
+      },
+      {
+        "name": "8-Cell Aster Vertical Launcher",
+        "type": "TEL Launcher",
+        "qty": 4
+      }
+    ]
+  },
+  {
+    "id": "de_skynex",
+    "name": "Skynex 35mm C-UAS Air Defence",
+    "category": "VERY_SHORT_RANGE",
+    "batteryCost": 60,
+    "missileCost": 0.02,
+    "missileName": "35mm AHEAD Programmable Burst",
+    "range": 5,
+    "radarRange": 30,
+    "defaultAmmo": 80,
+    "minAlt": 5,
+    "maxAlt": 4000,
+    "accuracy": 0.92,
+    "color": "#facc15",
+    "speed": 3.1,
+    "country": "germany",
+    "missileOptions": [
+      {
+        "name": "35mm Oerlikon AHEAD Submunition",
+        "range": 5,
+        "speed": 3.1,
+        "cost": 0.02,
+        "accuracy": 0.92,
+        "minAlt": 5,
+        "maxAlt": 4000,
+        "description": "Rheinmetall programmable tungsten-submunition cannon battery neutralizing drone swarms and cruise threats."
+      }
+    ],
+    "composition": [
+      {
+        "name": "Oerlikon X-TAR3D Acquisition Radar",
+        "type": "3D SHORAD Radar",
+        "qty": 1
+      },
+      {
+        "name": "Revolver Gun Mk3 Turret",
+        "type": "35mm C-RAM/C-UAS",
+        "qty": 4
+      }
+    ]
+  },
+  {
+    "id": "kr_biho2",
+    "name": "Biho-II Hybrid SPAAG-SAM (ROK)",
+    "category": "SHORT_RANGE",
+    "batteryCost": 42,
+    "missileCost": 0.2,
+    "missileName": "Chiron-ER + Twin 30mm",
+    "range": 15,
+    "radarRange": 35,
+    "defaultAmmo": 24,
+    "minAlt": 10,
+    "maxAlt": 8000,
+    "accuracy": 0.87,
+    "color": "#22d3ee",
+    "speed": 2.8,
+    "country": "south_korea",
+    "missileOptions": [
+      {
+        "name": "Biho-II Wheeled SPAAG-SAM",
+        "range": 15,
+        "speed": 2.8,
+        "cost": 0.2,
+        "accuracy": 0.87,
+        "minAlt": 10,
+        "maxAlt": 8000,
+        "description": "Hanwha 8x8 next-gen short-range air defense combining 30mm guns & quad/hex SAM pods."
+      }
+    ],
+    "composition": [
+      {
+        "name": "Biho-II Hybrid Combat Vehicle",
+        "type": "SPAAG-SAM",
+        "qty": 4
+      }
+    ]
+  },
+  {
+    "id": "jp_asev",
+    "name": "ASEV Aegis System Equipped (SM-3/SM-6)",
+    "category": "LONG_RANGE",
+    "batteryCost": 2200,
+    "missileCost": 11,
+    "missileName": "SM-3 Block IIA + SM-6",
+    "range": 1200,
+    "radarRange": 1000,
+    "defaultAmmo": 32,
+    "minAlt": 50,
+    "maxAlt": 200000,
+    "accuracy": 0.95,
+    "color": "#f97316",
+    "speed": 14,
+    "country": "japan",
+    "missileOptions": [
+      {
+        "name": "SM-3 Block IIA Exo-ABM (JMSDF)",
+        "range": 1200,
+        "speed": 15,
+        "cost": 12,
+        "accuracy": 0.95,
+        "minAlt": 50000,
+        "maxAlt": 200000,
+        "description": "US-Japan jointly developed upper-tier exo-atmospheric ballistic interceptor on JMSDF ASEV."
+      },
+      {
+        "name": "SM-6 Dual II (Endo-ABM / Cruise)",
+        "range": 370,
+        "speed": 3.5,
+        "cost": 4.5,
+        "accuracy": 0.91,
+        "minAlt": 15,
+        "maxAlt": 35000,
+        "description": "Terminal ballistic & hypersonic glide defense interceptor."
+      }
+    ],
+    "composition": [
+      {
+        "name": "AN/SPY-7(V)1 Solid-State AESA",
+        "type": "Strategic ABM Radar",
+        "qty": 1
+      },
+      {
+        "name": "Mk 41 128-Cell VLS",
+        "type": "VLS Battery",
+        "qty": 1
+      }
+    ]
   }
 ]

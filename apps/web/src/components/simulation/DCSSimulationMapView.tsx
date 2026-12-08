@@ -275,8 +275,8 @@ function buildDefenderWeaponSvg(systemName: string, category: string, color: str
     `;
   }
 
-  // Heavy TELAR Vertical Quad Canisters: S-400, S-500, S-300, HQ-9, HQ-19, L-SAM, Arrow-3
-  if (n.includes('S-400') || n.includes('S-500') || n.includes('S-300') || n.includes('HQ-9') || n.includes('HQ-19') || n.includes('L-SAM') || n.includes('ARROW 3') || n.includes('LR-SAM')) {
+  // Heavy TELAR Vertical Quad Canisters: S-400, S-500, S-300, HQ-9, HQ-19, FK-3, L-SAM, Arrow-3
+  if (n.includes('S-400') || n.includes('S-500') || n.includes('S-300') || n.includes('HQ-9') || n.includes('HQ-19') || n.includes('FK-3') || n.includes('L-SAM') || n.includes('ARROW 3') || n.includes('LR-SAM')) {
     return `
       <svg width="30" height="30" viewBox="0 0 28 28" style="filter:drop-shadow(0 0 6px ${c}99);">
         <!-- 8x8 MAZ Chassis & Cab -->
@@ -296,8 +296,8 @@ function buildDefenderWeaponSvg(systemName: string, category: string, color: str
     `;
   }
 
-  // SPAAG Gun-Missile Hybrids: Pantsir, Tunguska, Tor, PGZ-09, Shilka, Skyranger
-  if (n.includes('PANTSIR') || n.includes('TUNGUSKA') || n.includes('TOR') || n.includes('SHILKA') || n.includes('PGZ') || n.includes('ZSU') || n.includes('SKYRANGER')) {
+  // SPAAG Gun-Missile Hybrids & C-UAS: Pantsir, Tunguska, Tor, PGZ-09, Shilka, Skyranger, FK-2000/3000/4000, Skynex, Biho
+  if (n.includes('PANTSIR') || n.includes('TUNGUSKA') || n.includes('TOR') || n.includes('SHILKA') || n.includes('PGZ') || n.includes('ZSU') || n.includes('SKYRANGER') || n.includes('FK-2000') || n.includes('FK-3000') || n.includes('FK-4000') || n.includes('SKYNEX') || n.includes('BIHO')) {
     return `
       <svg width="28" height="28" viewBox="0 0 28 28" style="filter:drop-shadow(0 0 5px ${c}88);">
         <rect x="4" y="17.5" width="20" height="5.5" rx="2" fill="${hull}" stroke="${c}" stroke-width="0.9"/>
@@ -315,8 +315,8 @@ function buildDefenderWeaponSvg(systemName: string, category: string, color: str
     `;
   }
 
-  // MANPADS / VSHORAD shoulder/tripod teams: Anza, Igla, Stinger, Chiron, Starstreak
-  if (n.includes('ANZA') || n.includes('IGLA') || n.includes('STINGER') || n.includes('MANPAD') || n.includes('CHIRON') || n.includes('MISTRAL') || n.includes('VSHORAD')) {
+  // MANPADS / VSHORAD shoulder/tripod teams: Anza, Igla, Stinger, Chiron, Starstreak, RBS-70
+  if (n.includes('ANZA') || n.includes('IGLA') || n.includes('STINGER') || n.includes('MANPAD') || n.includes('CHIRON') || n.includes('MISTRAL') || n.includes('VSHORAD') || n.includes('RBS-70')) {
     return `
       <svg width="26" height="26" viewBox="0 0 28 28" style="filter:drop-shadow(0 0 5px ${c}88);">
         <line x1="14" y1="13" x2="8" y2="24" stroke="${hull}" stroke-width="1.6"/>
@@ -366,8 +366,8 @@ function buildThreatWeaponSvg(name: string, threatType: string, color: string, i
         <ellipse cx="12" cy="7" rx="1.1" ry="2.4" fill="#fbbf24"/>
       `;
     }
-    // F-16 / JF-17 Cropped-Delta Single Engine
-    if (n.includes('F-16') || n.includes('JF-17') || n.includes('TEJAS')) {
+    // F-16 / JF-17 / FC-1 / JL-10 Cropped-Delta Single Engine
+    if (n.includes('F-16') || n.includes('JF-17') || n.includes('FC-1') || n.includes('JL-10') || n.includes('TEJAS')) {
       return `
         <path d="M12 1.5 L13.3 6.5 L14.2 10.5 L21.5 15 L21 16.8 L14 15.2 L13.8 18.2 L17.6 20.8 L16.5 22 L13.2 20.6 L12 22.4 L10.8 20.6 L7.5 22 L6.4 20.8 L10.2 18.2 L10 15.2 L3 16.8 L2.5 15 L9.8 10.5 L10.7 6.5 Z" fill="${color}" stroke="#ffffff" stroke-width="0.8"/>
         <ellipse cx="12" cy="7.2" rx="1.1" ry="2.2" fill="#f59e0b"/>
@@ -380,8 +380,8 @@ function buildThreatWeaponSvg(name: string, threatType: string, color: string, i
     `;
   }
 
-  // Hypersonic Waverider Wedge (DF-17 / Avangard / Kinzhal / Fattah)
-  if (threatType === 'HYPERSONIC' || n.includes('DF-17') || n.includes('HYPERSONIC') || n.includes('FATTAH') || n.includes('KINZHAL') || n.includes('ZIRCON')) {
+  // Hypersonic Waverider Wedge (DF-17 / Avangard / Kinzhal / Oreshnik / Dark Eagle / ET-LDHCM / Dhvani / HVGP)
+  if (threatType === 'HYPERSONIC' || n.includes('DF-17') || n.includes('ORESHNIK') || n.includes('DARK EAGLE') || n.includes('ET-LDHCM') || n.includes('DHVANI') || n.includes('HVGP') || n.includes('HYPERSONIC') || n.includes('FATTAH') || n.includes('KINZHAL') || n.includes('ZIRCON')) {
     return `
       <polygon points="10.2,20.5 12,24 13.8,20.5" fill="#f97316"/>
       <path d="M12 1 L17.5 18.5 L14.5 20.5 L12 18.8 L9.5 20.5 L6.5 18.5 Z" fill="${color}" stroke="#fde68a" stroke-width="0.9"/>
@@ -398,8 +398,8 @@ function buildThreatWeaponSvg(name: string, threatType: string, color: string, i
     `;
   }
 
-  // Supersonic Ramjet (BrahMos / YJ-12)
-  if (n.includes('BRAHMOS') || n.includes('YJ-12') || n.includes('CM-400')) {
+  // Supersonic Ramjet (BrahMos / YJ-12 / YJ-18 / Oniks / Kh-22 / KAL / ASM-3 / ASMPA)
+  if (n.includes('BRAHMOS') || n.includes('YJ-12') || n.includes('YJ-18') || n.includes('ONIKS') || n.includes('KH-22') || n.includes('ASM-3') || n.includes('ASMPA') || n.includes('CM-400')) {
     return `
       <polygon points="10.6,20 12,23.8 13.4,20" fill="#fb923c"/>
       <path d="M12 1.2 L13.8 5 L13.7 12.5 L18 15.8 L17.2 17 L13.7 15.2 L13.7 19.5 L16 21.5 L14.8 22.2 L12 20.2 L9.2 22.2 L8 21.5 L10.3 19.5 L10.3 15.2 L6.8 17 L6 15.8 L10.3 12.5 L10.2 5 Z" fill="${color}" stroke="#ffffff" stroke-width="0.8"/>
@@ -414,8 +414,8 @@ function buildThreatWeaponSvg(name: string, threatType: string, color: string, i
     `;
   }
 
-  // Loitering Delta Wing vs High-Aspect UAV (Shahed-136 vs TB2 / Wing Loong)
-  if (n.includes('SHAHED') || n.includes('HAROP') || n.includes('SWARM') || n.includes('LOITER')) {
+  // Loitering Delta Wing vs High-Aspect UAV (Shahed / Geran / Harop / Sheshnaag / Sunflower / Feilong / ASN-301)
+  if (n.includes('SHAHED') || n.includes('GERAN') || n.includes('HAROP') || n.includes('SHESHNAAG') || n.includes('SUNFLOWER') || n.includes('FEILONG') || n.includes('ASN-301') || n.includes('SWARM') || n.includes('LOITER')) {
     return `
       <path d="M12 3 L21.5 19 L17 20.5 L12 18 L7 20.5 L2.5 19 Z" fill="${color}" stroke="#ffffff" stroke-width="0.8"/>
       <rect x="11" y="18.2" width="2" height="2.4" fill="#fbbf24"/>

@@ -499,6 +499,186 @@ const EXACT_NARRATIVES: Record<string, SystemNarrative> = {
     breakthrough:
       'Full carrier compatibility plus unified F4 standard sensor fusion with the French Air Force Rafale C.',
   },
+  'Iron Dome Battery (IDF Tamir)': {
+    description:
+      'Battle-proven mobile Israeli all-weather SHORAD and C-RAM air defense system engineered by Rafael and IAI to intercept rockets, UAVs, loitering munitions, and cruise missiles.',
+    history:
+      'Declared operational by the Israel Air Force in March 2011; now protects strategic cities, airbases, and naval platforms.',
+    achievements:
+      'Achieved thousands of combat interceptions against artillery rockets, UAVs, and cruise missiles with high trajectory-prediction accuracy.',
+    breakthrough:
+      'Real-time ballistic trajectory prediction ignoring non-threatening impacts while queuing Tamir dual-mode interceptors.',
+  },
+  'Arrow 3 Exo-Atmospheric ABM (IDF)': {
+    description:
+      'Israel’s premier upper-tier exo-atmospheric hit-to-kill interceptor designed by IAI and Boeing to destroy long-range ballistic missiles and IRBMs above the atmosphere.',
+    history:
+      'Inducted into the IAF Air Defense Array in January 2017 and combat-proven in high-altitude intercepts against regional MRBM/IRBM launches.',
+    achievements:
+      'Recorded operational exo-atmospheric kinetic kills against long-range ballistic threats prior to atmospheric re-entry.',
+    breakthrough:
+      'Thrust-vectoring gimbaled kill vehicle (KKV) guided by EL/M-2080S Super Green Pine radar up to 100+ km altitude.',
+  },
+  'THAAD Battery (IDF / US Deployment)': {
+    description:
+      'Terminal High Altitude Area Defense battery deployed in Israel to reinforce multi-tier Arrow-2/3 umbrellas against saturation IRBM and ballistic salvos.',
+    history:
+      'Integrated with Israeli IAF fire-control links and AN/TPY-2 X-band radars during regional high-intensity ballistic defense operations.',
+    achievements:
+      'Provides overlap exo/high-endo hit-to-kill interception alongside Arrow 2 and Arrow 3 batteries.',
+    breakthrough:
+      '1,000+ km AN/TPY-2 X-band discriminator separating genuine warheads from booster debris and decoys.',
+  },
+  'Patriot PAC-3 MSE / Yahalom Battery (IDF)': {
+    description:
+      'Israel Air Force Yahalom (upgraded Patriot PAC-2/GEM+/PAC-3 MSE) terminal missile and aircraft defense system protecting strategic airbases.',
+    history:
+      'Operated by the IAF Air Defense Command since 1991 and continuously upgraded against stealth UAVs, cruise threats, and tactical ballistic missiles.',
+    achievements:
+      'Completed multiple operational air-to-air and anti-missile intercepts guarding northern and southern airspace corridors.',
+    breakthrough:
+      'Agile Ka-band hit-to-kill attitude control motors paired with phased-array AN/MPQ-65 fire control.',
+  },
+  'Oreshnik IRBM (Hypersonic MIRV)': {
+    description:
+      'Russian mobile intermediate-range ballistic missile system fielding multiple independent Mach 10+ hypersonic reentry kinetic blocks.',
+    history:
+      'Derived from RS-26 Rubezh heritage and publicly revealed in November 2024 operational combat employment.',
+    achievements:
+      'Delivers multi-bundle hypersonic payloads across up to 5,500 km theater ranges at extreme terminal kinetic velocity.',
+    breakthrough:
+      'High-speed multiple independent hypersonic reentry bundles designed to saturate multi-tier ABM radar discrimination.',
+  },
+  'Iskander-M (9M723)': {
+    description:
+      'Russian road-mobile short-range quasi-ballistic missile (SS-26 Stone) featuring depressed apogee and high-G terminal evasive maneuvering.',
+    history:
+      'Developed by KBM Kolomna and inducted across Russian Rocket Forces missile brigades as primary theater precision-strike weapon.',
+    achievements:
+      'Operational across regional conflicts carrying high-explosive, bunker-busting, cluster, or electronic-decoy dispenser payloads.',
+    breakthrough:
+      'Optical/radar terminal DSMAC homing plus onboard decoy canisters and 20–30G pull-up reentry maneuvers.',
+  },
+  '3M-14 Kalibr LACM': {
+    description:
+      'Russian long-range precision land-attack cruise missile (SS-N-30A) deployed from naval surface ships, submarines, and containerized launchers.',
+    history:
+      'Entered Russian Navy service from 2012–2015 after extensive NPO Novator development.',
+    achievements:
+      'Fired in large operational salvos across 1,500–2,500 km distances hugging terrain relief at subsonic speeds.',
+    breakthrough:
+      'Turbojet terrain-contour-matching (TERCOM) navigation with terminal active radar/INS precision strike.',
+  },
+  'DF-17 Hypersonic Glide': {
+    description:
+      'Chinese road-mobile medium-range ballistic system carrying the DF-ZF hypersonic glide vehicle waverider engineered to penetrate regional missile defense shields.',
+    history:
+      'Unveiled at the 2019 Beijing National Day Parade and fielded operationally by PLA Rocket Force brigades.',
+    achievements:
+      'Combines Mach 10 glide velocity with non-ballistic cross-range atmospheric skip-glide trajectories.',
+    breakthrough:
+      'Sharp wedge-lift waverider aerodynamics maintaining hypersonic maneuverability inside 30–50 km stratosphere.',
+  },
+  'FK-3A SAM System': {
+    description:
+      'CASIC road-mobile long-range export evolution of China’s HQ-22 surface-to-air missile system combining phased-array fire control and 100 km interceptors.',
+    history:
+      'Developed for international export and operated actively by allied forces alongside layered radar networks.',
+    achievements:
+      'Bridges medium-range HQ-16/LY-80 systems and strategic HQ-9B long-range batteries.',
+    breakthrough:
+      'Dual-mode semi-active radar + command guidance offering strong ECM immunity at affordable battery cost.',
+  },
+  'FK-3B SAM System': {
+    description:
+      'Enhanced 120 km FK-3B SAM system integrating upgraded JSG-100 AESA surveillance radars and active-radar terminal seekers.',
+    history:
+      'Evolved from FK-3A to counter standoff cruise missiles, stealth fighters, and tactical air-to-surface missiles.',
+    achievements:
+      'Extended aerodynamic envelope to 120 km and 30 km ceiling against maneuvering targets.',
+    breakthrough:
+      'Multi-target active terminal homing eliminating continuous illuminator saturation during raid waves.',
+  },
+  'FK-2000A Road-Mobile SPAAG-SAM': {
+    description:
+      'Chinese 8x8 self-propelled combined gun-and-missile SHORAD system analogous to Pantsir-S1 with 12 hyper-velocity SAMs and dual 30mm gatling cannons.',
+    history:
+      'Unveiled at Airshow China Zhuhai by CASIC as an autonomous convoy and point-defense escort shield.',
+    achievements:
+      'Designed to engage low-flying UAVs, helicopters, glide bombs, and cruise missiles down to 10 m altitude.',
+    breakthrough:
+      'Roof-mounted search/tracking radars paired with EO/IR fire control able to fire while moving.',
+  },
+  'FK-3000 Anti-Drone & Swarm System': {
+    description:
+      'Specialized CASIC counter-UAS swarm air defense vehicle housing up to 96 compact micro-interceptor tubes alongside an unmanned wingman defense node.',
+    history:
+      'Engineered to defeat massed saturation attacks by loitering munitions and FPV/Shahed drone swarms.',
+    achievements:
+      'Massive deep-magazine salvo capacity prevents missile exhaustion against low-cost unmanned swarms.',
+    breakthrough:
+      'Miniaturized proximity-fused micro-missiles network-linked to mobile counter-drone radars.',
+  },
+  'FK-4000 High-Power Microwave Shield': {
+    description:
+      'Directed-energy High-Power Microwave (HPM) counter-swarm truck weapon designed by CASIC to neutralize drone swarm flight-control electronics across an area beam.',
+    history:
+      'Introduced to counter saturation drone swarms at near-zero cost per engagement.',
+    achievements:
+      'Neutralizes multiple simultaneous unmanned drones inside an 8 km conical microwave pulse.',
+    breakthrough:
+      'High-peak-power planar phased array HPM emitter requiring no expendable physical interceptor missiles.',
+  },
+  'Buk-M2EK / 9M317 SAM System': {
+    description:
+      'Mobile medium-range 9M317 SAM system integrating 9S36 illumination/engagement radar and 4-rail TELAR vehicles for airbase and armored column defense.',
+    history:
+      'Evolved from Almaz-Antey Buk-M2 architecture for tactical high-speed cruise, fighter, and ballistic target engagement out to 50 km.',
+    achievements:
+      'Highly agile 9M317 semi-active/inertial missile engaging targets pulling up to 12G.',
+    breakthrough:
+      'Autonomous self-propelled TELAR capable of independent target illumination over raised radar booms.',
+  },
+  'ET-LDHCM Hypersonic (Project Vishnu)': {
+    description:
+      'Indian Extended Trajectory-Long Duration Hypersonic Cruise Missile (Project Vishnu) engineered by DRDO using scramjet propulsion above Mach 8.',
+    history:
+      'Next-generation indigenous scramjet hypersonic program building on DRDO’s HSTDV Mach 6+ air-breathing test successes.',
+    achievements:
+      'Sustained atmospheric hypersonic cruise profile dramatically compressing enemy SAM/ABM reaction windows.',
+    breakthrough:
+      'Endothermic scramjet thermal management allowing sustained 1,500 km atmospheric cruise.',
+  },
+  'Dhvani HGV (Hypersonic Glide)': {
+    description:
+      'Indigenous Indian boost-glide hypersonic strike weapon engineered for agile cross-range penetration through heavily contested long-range air defenses.',
+    history:
+      'Developed under DRDO advanced strategic hypersonic technology programs for precision standoff deterrence.',
+    achievements:
+      'Combines upper-stratospheric Mach 6.5+ skip-glide with low thermal/RCS cross-range maneuvers.',
+    breakthrough:
+      'Boost-glide aeroshell eliminating traditional predictable Keplerian ballistic arcs.',
+  },
+  'Sheshnaag-150 Swarm Loitering': {
+    description:
+      'Indian indigenous autonomous long-range collaborative loitering strike swarm developed to saturate hostile SAM radars and airbases out to 1,000+ km.',
+    history:
+      'Developed by Indian deep-tech defense startups alongside domestic drone-swarm tactical doctrines.',
+    achievements:
+      'Swarms coordinate routes dynamically to suppress air defenses via distributed seeker saturation.',
+    breakthrough:
+      'AI-coordinated autonomous target handoff without continuous SATCOM dependency.',
+  },
+  'LRHW Dark Eagle (Hypersonic)': {
+    description:
+      'US Army and US Navy Long-Range Hypersonic Weapon (Dark Eagle) utilizing the Mach 17 Common Hypersonic Glide Body (C-HGB).',
+    history:
+      'Developed jointly by Lockheed Martin and Dynetics to provide conventional global rapid deep-strike capability.',
+    achievements:
+      'Reaches 2,775+ km distances in minutes with maneuverable exo/endo atmospheric glide.',
+    breakthrough:
+      'Booster-lofted Mach 17 kinetic energy warhead requiring no traditional explosive to destroy hardened targets.',
+  },
 };
 
 const FAMILY_NARRATIVES: { country?: string[]; tokens: string[]; exclude?: string[]; data: SystemNarrative }[] = [
@@ -635,6 +815,7 @@ export function resolveSystemNarrative(
     uk: 'United Kingdom',
     france: 'France',
     germany: 'Germany',
+    israel: 'Israel',
     generic: 'International / Generic',
   };
   const nation = countryLabel[c] || countryRaw;

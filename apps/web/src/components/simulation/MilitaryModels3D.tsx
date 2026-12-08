@@ -1661,8 +1661,8 @@ export function AirDefenceLauncherModel({
   const darkSteel = isDestroyed ? '#1c1917' : '#27272a';
   const tubeAccent = isDestroyed ? '#7f1d1d' : color === '#38bdf8' || color === '#0ea5e9' ? '#22c55e' : color;
 
-  // 1) Akash (Legacy Triple-Rail) / SA-6 Tracked SAM Launcher
-  if ((n.includes('AKASH') && !n.includes('AKASH-NG')) || n.includes('TRISHUL') || n.includes('KUB') || n.includes('BUK')) {
+  // 1) Akash (Legacy Triple-Rail) / SA-6 / Buk / 9M317 Tracked SAM Launcher
+  if ((n.includes('AKASH') && !n.includes('AKASH-NG')) || n.includes('TRISHUL') || n.includes('KUB') || n.includes('BUK') || n.includes('9M317')) {
     return (
       <group>
         {/* Tracked Armored Carrier Hull */}
@@ -1738,19 +1738,25 @@ export function AirDefenceLauncherModel({
     );
   }
 
-  // 2) Pantsir / L-70 / Tunguska / PGZ SPAAG Gun-Missile Turret & VSHORAD Teams
+  // 2) Pantsir / L-70 / Tunguska / PGZ / FK-2000/3000/4000 / Skynex / Biho SPAAG Gun-Missile Turret & VSHORAD Teams
   if (
     n.includes('PANTSIR') ||
     n.includes('SHORAD') ||
     n.includes('L-70') ||
     n.includes('ZSU') ||
     n.includes('PGZ') ||
+    n.includes('FK-2000') ||
+    n.includes('FK-3000') ||
+    n.includes('FK-4000') ||
+    n.includes('SKYNEX') ||
+    n.includes('BIHO') ||
     n.includes('SKYRANGER') ||
     n.includes('TUNGUSKA') ||
     n.includes('IGLA') ||
     n.includes('ANZA') ||
     n.includes('STINGER') ||
     n.includes('MISTRAL') ||
+    n.includes('RBS-70') ||
     n.includes('VSHORAD')
   ) {
     return (
@@ -1820,7 +1826,7 @@ export function AirDefenceLauncherModel({
     );
   }
 
-  // 3) Modern Chamfered Rectangular VLS / Canister Bank Launchers (Barak-8, Akash-NG, Patriot, THAAD, Aster 30, David's Sling, Arrow 2, HQ-16)
+  // 3) Modern Chamfered Rectangular VLS / Canister Bank Launchers (Barak-8, Akash-NG, Patriot, THAAD, Aster 30, Sea Viper, David's Sling, Arrow 2, HQ-16, FK-3)
   if (
     n.includes('BARAK') ||
     n.includes('MRSAM') ||
@@ -1832,9 +1838,11 @@ export function AirDefenceLauncherModel({
     n.includes('ARROW 2') ||
     n.includes('ASTER') ||
     n.includes('SAMP') ||
+    n.includes('SEA VIPER') ||
     n.includes('PATRIOT') ||
     n.includes('THAAD') ||
     n.includes('HQ-16') ||
+    n.includes('FK-3') ||
     n.includes('FM-90') ||
     n.includes('LY-80') ||
     n.includes('SPADA') ||

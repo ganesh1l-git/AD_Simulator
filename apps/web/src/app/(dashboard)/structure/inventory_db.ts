@@ -6623,5 +6623,130 @@ export const INVENTORY_DATA: Record<string, SystemInventorySpec[]> = {
         "Guidance": "INS + GPS + Radar terminal"
       }
     }
+  ],
+  "israel": [
+    {
+      "name": "Iron Dome Battery (IDF Tamir)",
+      "category": "Mobile Air Defence Missile System",
+      "cost": "$50 Million",
+      "manufactured": 15,
+      "active": 15,
+      "accidents": 0,
+      "retired": 0,
+      "ordered": 5,
+      "legacy": "Unprotected border sector defense",
+      "variants": [
+        "Block 1 Ground Battery",
+        "C-Dome Naval Variant"
+      ],
+      "samMissiles": [
+        {
+          "name": "Tamir Electro-Optical / RF Interceptor",
+          "range": "70 km",
+          "seeker": "Active RF + Electro-Optical Proximity",
+          "speed": "Mach 2.2",
+          "guidance": "Command uplink + terminal active radar"
+        }
+      ],
+      "operationalHistory": "Developed by Rafael Advanced Defense Systems and Israel Aerospace Industries to intercept short-range rockets, artillery shells, mortar rounds, UAVs, and cruise missiles threatening populated centers.",
+      "combatRecord": "Achieved over 90% combat interception efficiency across thousands of hostile salvo engagements including saturated rocket barrages, cruise missiles, and one-way attack drones.",
+      "futurePlans": "Ongoing software upgrades expanding multi-target swarm discrimination and Iron Beam high-energy laser battery pairing.",
+      "stats": {
+        "Range": "70 km",
+        "Speed": "Mach 2.2",
+        "Track": "1,100 tracks",
+        "Seeker": "Active RF + EO"
+      }
+    },
+    {
+      "name": "Arrow 3 Exo-Atmospheric ABM (IDF)",
+      "category": "Strategic Ballistic Missile Defence",
+      "cost": "$240 Million",
+      "manufactured": 6,
+      "active": 6,
+      "accidents": 0,
+      "retired": 0,
+      "ordered": 4,
+      "legacy": "Endo-atmospheric Arrow 2 only tier",
+      "variants": [
+        "IDF Homa Upper Tier",
+        "Arrow 4 Endo-Atmospheric Follow-on"
+      ],
+      "samMissiles": [
+        {
+          "name": "Arrow-3 Kill Vehicle",
+          "range": "2,400 km",
+          "seeker": "High-resolution EO/IR gimballed seeker",
+          "speed": "Mach 9.0",
+          "guidance": "Hit-to-Kill (Exoatmospheric DACS)"
+        }
+      ],
+      "operationalHistory": "Jointly developed by IAI and Boeing for exoatmospheric midcourse interception of intermediate- and long-range ballistic threats above 100 km altitude.",
+      "combatRecord": "Achieved historic operational exoatmospheric combat interceptions of long-range ballistic threats during Middle East missile salvos.",
+      "futurePlans": "Expanded Super Green Pine radar integration and export deployment alongside European Sky Shield partners.",
+      "stats": {
+        "Range": "2,400 km",
+        "Speed": "Mach 9.0",
+        "Altitude": "100+ km",
+        "Seeker": "Hit-to-Kill EO/IR"
+      }
+    },
+    {
+      "name": "David's Sling Battery (Stunner)",
+      "category": "Medium/Long-Range Air & Missile Defence",
+      "cost": "$95 Million",
+      "manufactured": 8,
+      "active": 8,
+      "accidents": 0,
+      "retired": 0,
+      "ordered": 4,
+      "legacy": "MIM-23 Hawk SAM Batteries",
+      "variants": [
+        "Stunner Dual-Seeker Interceptor",
+        "SkyCeptor Export Variant"
+      ],
+      "samMissiles": [
+        {
+          "name": "Stunner Multi-Stage Hit-to-Kill",
+          "range": "300 km",
+          "seeker": "Dual Asymmetric IR/CCD + Active AESA RF",
+          "speed": "Mach 7.5",
+          "guidance": "Multi-mode datalink + Hit-to-Kill"
+        }
+      ],
+      "operationalHistory": "Developed by Rafael and Raytheon as the middle strategic defense layer bridging Iron Dome and Arrow tiers against tactical ballistic missiles, heavy rockets, and low-RCS cruise threats.",
+      "combatRecord": "Completed combat engagements against medium-range tactical ballistic missiles and maneuvering aerial threats.",
+      "futurePlans": "Integration with F-35I sensor cueing and upgraded multi-target Elta MMR fire-control links.",
+      "stats": {
+        "Range": "300 km",
+        "Speed": "Mach 7.5",
+        "Track": "240 tracks",
+        "Seeker": "Dual EO/IR + RF"
+      }
+    },
+    {
+      "name": "F-35I Adir Stealth Strike Fighter",
+      "category": "5th-Generation Multirole Fighter",
+      "cost": "$105 Million",
+      "manufactured": 50,
+      "active": 39,
+      "accidents": 0,
+      "retired": 0,
+      "ordered": 25,
+      "legacy": "F-16A/B Netz",
+      "variants": [
+        "F-35I Adir Indigenous EW Suite",
+        "Long-Range External Fuel Configuration"
+      ],
+      "operationalHistory": "Customized Israeli derivative of the F-35A Lightning II integrating sovereign C4I software, Elbit helmet displays, and indigenous Israeli electronic warfare pods and stand-off munitions.",
+      "combatRecord": "First F-35 operator worldwide to conduct operational combat strikes and hostile cruise missile interceptions.",
+      "futurePlans": "Third squadron procurement raising total IAF fleet to 75 aircraft with conformal range extensions.",
+      "stats": {
+        "Speed": "Mach 1.6",
+        "Combat Radius": "1,240 km",
+        "Radar": "AN/APG-81 AESA",
+        "Role": "Stealth Strike / DCA"
+      }
+    }
   ]
 };
