@@ -185,6 +185,7 @@ export const REAL_WORLD_SPECS: Record<string, { range: number; warhead: number }
   'Sheshnaag-150 Swarm Loitering': { range: 1000, warhead: 40 },
   'F-35I Adir Stealth Strike (IAF)': { range: 2200, warhead: 8100 },
   "F-15I Ra'am Strike Eagle (IAF)": { range: 3900, warhead: 10400 },
+  'F-16I Sufa Strike Fighter (IAF)': { range: 2100, warhead: 5400 },
   'Jericho III IRBM/ICBM': { range: 6500, warhead: 1000 },
   'Rampage Aeroballistic Missile': { range: 250, warhead: 150 },
   'Delilah Loitering Cruise Missile': { range: 250, warhead: 30 },

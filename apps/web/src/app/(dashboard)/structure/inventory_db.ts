@@ -6747,6 +6747,30 @@ export const INVENTORY_DATA: Record<string, SystemInventorySpec[]> = {
         "Radar": "AN/APG-81 AESA",
         "Role": "Stealth Strike / DCA"
       }
+    },
+    {
+      "name": "F-16I Sufa Strike Fighter (IAF)",
+      "category": "4.5-Gen Deep-Strike Fighter",
+      "cost": "$70 Million",
+      "manufactured": 102,
+      "active": 97,
+      "accidents": 5,
+      "retired": 0,
+      "ordered": 0,
+      "legacy": "F-4E Kurnass / F-16A Netz",
+      "variants": [
+        "Block 52+ Two-Seat Sufa",
+        "CFT Long-Range Strike Configuration"
+      ],
+      "operationalHistory": "Customized Israeli two-seat F-16 Block 52+ derivative equipped with conformal fuel tanks, dorsal EW/avionics spine, and Israeli Rafael/IAI precision munitions.",
+      "combatRecord": "Conducted thousands of operational sorties carrying Delilah, Rampage, and SPICE-2000 standoff weapons across Middle East theaters.",
+      "futurePlans": "Ongoing avionics, radar, and EW self-protection suite life-extension upgrades across multiple IAF strike squadrons.",
+      "stats": {
+        "Speed": "Mach 2.05",
+        "Combat Radius": "1,500+ km (CFT)",
+        "Radar": "AN/APG-68(V)9",
+        "Role": "Long-Range Interdiction"
+      }
     }
   ]
 };

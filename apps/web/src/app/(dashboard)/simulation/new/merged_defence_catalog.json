@@ -3682,47 +3682,6 @@
     ]
   },
   {
-    "id": "pk_rbs70ng",
-    "name": "RBS-70 NG VSHORAD Battery (Pak Army)",
-    "category": "VERY_SHORT_RANGE",
-    "batteryCost": 12,
-    "missileCost": 0.12,
-    "missileName": "Bolide Mk2 Laser-Guided",
-    "range": 9,
-    "radarRange": 25,
-    "defaultAmmo": 16,
-    "minAlt": 10,
-    "maxAlt": 5000,
-    "accuracy": 0.88,
-    "color": "#22c55e",
-    "speed": 2,
-    "country": "pakistan",
-    "missileOptions": [
-      {
-        "name": "Bolide Laser Beam-Riding",
-        "range": 9,
-        "speed": 2,
-        "cost": 0.12,
-        "accuracy": 0.88,
-        "minAlt": 10,
-        "maxAlt": 5000,
-        "description": "Unjammable laser beam-riding VSHORAD fielded by Pakistan Army Air Defence regiments."
-      }
-    ],
-    "composition": [
-      {
-        "name": "Giraffe 1X Search Radar",
-        "type": "3D SHORAD Radar",
-        "qty": 1
-      },
-      {
-        "name": "RBS-70 Optical Firing Posts",
-        "type": "Tripod Launcher",
-        "qty": 4
-      }
-    ]
-  },
-  {
     "id": "uk_type45_seaviper",
     "name": "Type 45 Sea Viper (Aster 30/15)",
     "category": "LONG_RANGE",

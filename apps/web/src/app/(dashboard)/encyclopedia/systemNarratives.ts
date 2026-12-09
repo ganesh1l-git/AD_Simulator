@@ -679,6 +679,16 @@ const EXACT_NARRATIVES: Record<string, SystemNarrative> = {
     breakthrough:
       'Booster-lofted Mach 17 kinetic energy warhead requiring no traditional explosive to destroy hardened targets.',
   },
+  'F-16I Sufa Strike Fighter (IAF)': {
+    description:
+      'Israeli Air Force two-seat Block 52+ deep-strike fighter fitted with conformal fuel tanks (CFTs), indigenous Elbit avionics, Elisra EW suites, and standoff precision munitions.',
+    history:
+      'Derived specifically for IAF long-range strike doctrines under Peace Marble V, adding conformal tanks and dorsal electronics spines.',
+    achievements:
+      'Forms the numerical backbone of Israeli deep-penetration strike squadrons carrying Delilah, Rampage, and SPICE munitions.',
+    breakthrough:
+      'Sovereign Israeli avionics and mission computers integrated seamlessly onto the proven F-16 airframe.',
+  },
 };
 
 const FAMILY_NARRATIVES: { country?: string[]; tokens: string[]; exclude?: string[]; data: SystemNarrative }[] = [

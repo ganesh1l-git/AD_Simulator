@@ -10562,6 +10562,83 @@
     ]
   },
   {
+    "id": "il_f16i",
+    "name": "F-16I Sufa Strike Fighter (IAF)",
+    "type": "FIGHTER",
+    "speed": 2.05,
+    "altitude": 15240,
+    "rcs": 1.2,
+    "threatScore": 84,
+    "cost": 70,
+    "color": "#38bdf8",
+    "country": "israel",
+    "maxSlots": 8,
+    "weaponsCatalog": [
+      {
+        "name": "Delilah ALCM",
+        "type": "CRUISE",
+        "speed": 0.8,
+        "range": 250,
+        "rcs": 0.04,
+        "altitude": 100,
+        "cost": 0.8,
+        "maxQty": 2,
+        "weightSlots": 2,
+        "set": 1
+      },
+      {
+        "name": "Rampage Aeroballistic ALBM",
+        "type": "BALLISTIC",
+        "speed": 4,
+        "range": 250,
+        "rcs": 0.05,
+        "altitude": 40000,
+        "cost": 0.8,
+        "maxQty": 4,
+        "weightSlots": 1,
+        "set": 1
+      },
+      {
+        "name": "SPICE-2000 Precision Glide",
+        "type": "GLIDE_BOMB",
+        "speed": 0.85,
+        "range": 60,
+        "rcs": 0.04,
+        "altitude": 100,
+        "cost": 0.25,
+        "maxQty": 4,
+        "weightSlots": 1,
+        "set": 1
+      },
+      {
+        "name": "AIM-120C-7 AMRAAM",
+        "type": "CRUISE",
+        "speed": 4,
+        "range": 120,
+        "rcs": 0.05,
+        "altitude": 100,
+        "cost": 1.1,
+        "maxQty": 4,
+        "weightSlots": 1,
+        "set": 2,
+        "accuracy": 0.7
+      },
+      {
+        "name": "Python-5 SRAAM",
+        "type": "CRUISE",
+        "speed": 4,
+        "range": 20,
+        "rcs": 0.04,
+        "altitude": 100,
+        "cost": 0.4,
+        "maxQty": 2,
+        "weightSlots": 1,
+        "set": 2,
+        "accuracy": 0.72
+      }
+    ]
+  },
+  {
     "id": "il_jericho3",
     "name": "Jericho III IRBM/ICBM",
     "type": "BALLISTIC",
