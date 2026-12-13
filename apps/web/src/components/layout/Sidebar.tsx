@@ -69,36 +69,6 @@ const icons = {
       <path d="M16 3.13a4 4 0 010 7.75" />
     </svg>
   ),
-  procurement: (
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-      <rect x="2" y="7" width="20" height="14" rx="2" />
-      <path d="M16 7V5a4 4 0 00-8 0v2" />
-      <line x1="12" y1="11" x2="12" y2="17" />
-      <line x1="9" y1="14" x2="15" y2="14" />
-    </svg>
-  ),
-  analytics: (
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-      <line x1="18" y1="20" x2="18" y2="10" />
-      <line x1="12" y1="20" x2="12" y2="4" />
-      <line x1="6" y1="20" x2="6" y2="14" />
-      <line x1="2" y1="20" x2="22" y2="20" />
-    </svg>
-  ),
-  scenarios: (
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-      <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
-      <polyline points="14 2 14 8 20 8" />
-      <line x1="8" y1="13" x2="16" y2="13" />
-      <line x1="8" y1="17" x2="12" y2="17" />
-    </svg>
-  ),
-  replay: (
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-      <polyline points="1 4 1 10 7 10" />
-      <path d="M3.51 15a9 9 0 102.13-9.36L1 10" />
-    </svg>
-  ),
 };
 
 const navItems = [
@@ -108,10 +78,6 @@ const navItems = [
   { href: '/simulation/new', label: 'Simulation', icon: icons.simulation },
   { href: '/campaign', label: 'Campaign Ops', icon: icons.campaign },
   { href: '/multiplayer', label: 'Multiplayer C2', icon: icons.multiplayer },
-  { href: '/procurement', label: 'Procurement', icon: icons.procurement },
-  { href: '/analytics', label: 'Analytics', icon: icons.analytics },
-  { href: '/scenarios', label: 'Scenarios', icon: icons.scenarios },
-  { href: '/replay', label: 'Replay Vault', icon: icons.replay },
 ];
 
 export default function Sidebar() {
@@ -126,7 +92,6 @@ export default function Sidebar() {
     router.prefetch('/simulation/new');
     router.prefetch('/map');
     router.prefetch('/encyclopedia');
-    router.prefetch('/replay');
 
     // Warm up the remaining navigation targets
     const timer = setTimeout(() => {

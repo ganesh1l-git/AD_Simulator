@@ -58,7 +58,7 @@ export interface TheaterOperation {
 }
 
 export interface GameLaunchMode {
-  id: 'hangar' | 'campaign' | 'sandbox' | 'map' | 'multiplayer' | 'scenarios' | 'procurement';
+  id: 'hangar' | 'campaign' | 'sandbox' | 'map' | 'multiplayer';
   label: string;
   tagline: string;
   ctaText: string;
@@ -93,20 +93,6 @@ export const GAME_LAUNCH_MODES: GameLaunchMode[] = [
     tagline: 'Live Socket.IO Combat Rooms & Skirmish',
     ctaText: 'JOIN C2',
     href: '/multiplayer',
-  },
-  {
-    id: 'scenarios',
-    label: 'Scenarios',
-    tagline: 'Preset Briefings & JSON Builder',
-    ctaText: 'SELECT MISSION',
-    href: '/scenarios',
-  },
-  {
-    id: 'procurement',
-    label: 'Arsenal & R&D',
-    tagline: 'Treasury, Upgrades & Tech Tree',
-    ctaText: 'OPEN ARSENAL',
-    href: '/procurement',
   },
 ];
 

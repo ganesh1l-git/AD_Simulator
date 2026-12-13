@@ -6,10 +6,7 @@ import { authRouter } from './routes/auth.routes';
 import { systemsRouter } from './routes/systems.routes';
 import { threatsRouter } from './routes/threats.routes';
 import { simulationsRouter } from './routes/simulations.routes';
-import { scenariosRouter } from './routes/scenarios.routes';
 import { campaignsRouter } from './routes/campaigns.routes';
-import { procurementRouter } from './routes/procurement.routes';
-import { analyticsRouter } from './routes/analytics.routes';
 import { adminRouter } from './routes/admin.routes';
 import { errorHandler } from './middleware/errorHandler';
 
@@ -42,10 +39,7 @@ app.use('/api/v1/auth', authRouter);
 app.use('/api/v1/systems', systemsRouter);
 app.use('/api/v1/threats', threatsRouter);
 app.use('/api/v1/simulations', simulationsRouter);
-app.use('/api/v1/scenarios', scenariosRouter);
 app.use('/api/v1/campaigns', campaignsRouter);
-app.use('/api/v1/procurement', procurementRouter);
-app.use('/api/v1/analytics', analyticsRouter);
 app.use('/api/v1/admin', adminRouter);
 
 // ---- Error Handler ----

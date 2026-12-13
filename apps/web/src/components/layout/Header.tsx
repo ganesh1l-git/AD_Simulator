@@ -11,10 +11,6 @@ const ROUTE_TITLES: Record<string, string> = {
   '/simulation/new': 'Tactical Wargame',
   '/campaign': 'Campaign Ops',
   '/multiplayer': 'Multiplayer C2',
-  '/procurement': 'Procurement',
-  '/analytics': 'Analytics',
-  '/scenarios': 'Scenarios',
-  '/replay': 'Replay Vault',
   '/admin': 'Command Admin',
 };
 
@@ -24,11 +20,8 @@ const QUICK_ROUTES = [
   { title: 'Strategic Airbases Map', subtitle: '113 India, Pakistan & China Airbases', href: '/map', tag: 'MAP' },
   { title: 'Campaign Operations', subtitle: 'Multi-Mission Theater Progression', href: '/campaign', tag: 'CAMPAIGN' },
   { title: 'Multiplayer C2 Rooms', subtitle: '1v1 / 2v2 / 5v5 Real-Time Matches', href: '/multiplayer', tag: 'ONLINE' },
-  { title: 'Instant Scenarios', subtitle: 'Browse & Create Mission Briefings', href: '/scenarios', tag: 'MISSIONS' },
   { title: 'Force Structure & Arsenal', subtitle: 'IAF Aircraft, SAMs & Weapons Inventory', href: '/encyclopedia?tab=structure', tag: 'FLEET' },
   { title: 'Threat Catalog (OPFOR)', subtitle: 'Hostile Missiles, Fighters & Drones', href: '/encyclopedia?tab=threats', tag: 'OPFOR' },
-  { title: 'Procurement Treasury', subtitle: 'Acquire & Upgrade Air Defence Units', href: '/procurement', tag: 'ARMORY' },
-  { title: 'Replay Vault', subtitle: 'Review Past Sorties & Interceptions', href: '/replay', tag: 'AAR' },
 ];
 
 export default function Header() {

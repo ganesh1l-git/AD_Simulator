@@ -3,7 +3,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
-import { api } from '@/lib/api';
 import { STRATEGIC_AIRBASES } from '@/components/map/IndiaGeoData';
 import {
   HANGAR_UNITS,
@@ -33,8 +32,6 @@ const GameLobbyHangar3D = dynamic(
 const CampaignModule = dynamic(() => import('./campaign/page'), { ssr: false });
 const TheaterMapModule = dynamic(() => import('./map/page'), { ssr: false });
 const MultiplayerModule = dynamic(() => import('./multiplayer/page'), { ssr: false });
-const ScenariosModule = dynamic(() => import('./scenarios/page'), { ssr: false });
-const ProcurementModule = dynamic(() => import('./procurement/page'), { ssr: false });
 
 function UnitVectorIcon({
   category,
@@ -90,7 +87,7 @@ function UnitVectorIcon({
 
 const FRONTLINE_BASE_IDS = ['adampur', 'ambala', 'hasimara', 'leh', 'jodhpur', 'sirsa', 'ins-hansa'];
 
-export type ModularShellTab = 'hangar' | 'campaign' | 'map' | 'multiplayer' | 'scenarios' | 'procurement' | 'sandbox';
+export type ModularShellTab = 'hangar' | 'campaign' | 'map' | 'multiplayer' | 'sandbox';
 
 export default function CombatLobbyPage() {
   const router = useRouter();
@@ -107,8 +104,8 @@ export default function CombatLobbyPage() {
   const [engineRunning, setEngineRunning] = useState(false);
   const [hudHidden, setHudHidden] = useState(false);
 
-  const [warChestM, setWarChestM] = useState<number>(2500);
-  const [opsCount, setOpsCount] = useState<number>(14);
+  const warChestM = 2500;
+  const opsCount = 14;
 
   // Warm modular chunks on idle so tab switching and sidebar jumps are near-instantaneous
   useEffect(() => {
@@ -116,39 +113,12 @@ export default function CombatLobbyPage() {
       void import('./campaign/page');
       void import('./map/page');
       void import('./multiplayer/page');
-      void import('./scenarios/page');
-      void import('./procurement/page');
       router.prefetch('/simulation/new');
       router.prefetch('/encyclopedia');
-      router.prefetch('/analytics');
     };
     const timer = setTimeout(preload, 700);
     return () => clearTimeout(timer);
   }, [router]);
-
-  useEffect(() => {
-    let mounted = true;
-    const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
-    if (!token || token === 'undefined') return;
-
-    Promise.allSettled([api.analytics.overview(), api.procurement.budget()]).then(([ovRes, budRes]) => {
-      if (!mounted) return;
-      if (ovRes.status === 'fulfilled' && (ovRes.value as any)?.success) {
-        const d = (ovRes.value as any).data;
-        if (typeof d?.totalSimulations === 'number') setOpsCount(d.totalSimulations);
-      }
-      if (budRes.status === 'fulfilled' && (budRes.value as any)?.success) {
-        const d = (budRes.value as any).data;
-        if (typeof d?.totalSpent === 'number') {
-          setWarChestM(Math.max(0, 5000 - d.totalSpent));
-        }
-      }
-    });
-
-    return () => {
-      mounted = false;
-    };
-  }, []);
 
   const selectedUnit = useMemo(
     () => HANGAR_UNITS.find((u) => u.id === selectedUnitId) || HANGAR_UNITS[0],
@@ -606,8 +576,6 @@ export default function CombatLobbyPage() {
             {activeTab === 'campaign' && <CampaignModule />}
             {activeTab === 'map' && <TheaterMapModule />}
             {activeTab === 'multiplayer' && <MultiplayerModule />}
-            {activeTab === 'scenarios' && <ScenariosModule />}
-            {activeTab === 'procurement' && <ProcurementModule />}
           </div>
         </div>
       )}

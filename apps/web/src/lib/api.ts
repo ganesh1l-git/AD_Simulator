@@ -160,13 +160,6 @@ export const api = {
         return null;
       }
     },
-    getReplay: async (id: string) => {
-      try {
-        return await fetcherSilent<any>(`/simulations/${id}/replay`);
-      } catch {
-        return null;
-      }
-    },
     getReport: async (id: string) => {
       try {
         return await fetcherSilent<any>(`/simulations/${id}/report`);
@@ -180,31 +173,6 @@ export const api = {
         method: 'POST',
         body: JSON.stringify(simulationData),
       });
-    }
-  },
-
-  // Scenarios API
-  scenarios: {
-    list: async () => {
-      return fetcher<any[]>('/scenarios');
-    },
-    get: async (id: string) => {
-      return fetcher<any>(`/scenarios/${id}`);
-    },
-    create: async (scenarioData: any) => {
-      return fetcher<any>('/scenarios', {
-        method: 'POST',
-        body: JSON.stringify(scenarioData),
-      });
-    },
-    import: async (scenarioJson: any) => {
-      return fetcher<any>('/scenarios/import', {
-        method: 'POST',
-        body: scenarioJson,
-      });
-    },
-    export: (id: string) => {
-      return `${API_BASE_URL}/scenarios/${id}/export`;
     }
   },
 
@@ -236,44 +204,6 @@ export const api = {
         method: 'POST',
         body: JSON.stringify(dailyOutcome),
       });
-    }
-  },
-
-  // Procurement API
-  procurement: {
-    catalog: async () => {
-      return fetcher<any[]>('/procurement/catalog');
-    },
-    purchase: async (systemId: string) => {
-      return fetcher<any>('/procurement/purchase', {
-        method: 'POST',
-        body: JSON.stringify({ systemId }),
-      });
-    },
-    upgrade: async (systemId: string, upgradeType: string) => {
-      return fetcher<any>('/procurement/upgrade', {
-        method: 'POST',
-        body: JSON.stringify({ systemId, upgradeType }),
-      });
-    },
-    budget: async () => {
-      return fetcher<{ budget: number; spent: number }>('/procurement/budget');
-    }
-  },
-
-  // Analytics API
-  analytics: {
-    overview: async () => {
-      return fetcher<any>('/analytics/overview');
-    },
-    simulations: async () => {
-      return fetcher<any>('/analytics/simulations');
-    },
-    costs: async () => {
-      return fetcher<any>('/analytics/costs');
-    },
-    systems: async () => {
-      return fetcher<any>('/analytics/systems');
     }
   },
 
